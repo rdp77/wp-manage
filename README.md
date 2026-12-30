@@ -23,7 +23,7 @@ Pemakaian harian tanpa mode dev: `pnpm build && pnpm start`, lalu buka http://lo
 
 ## Cara kerja Prompt
 
-Server menjalankan `claude` yang terpasang di komputer ini, dengan login dan model dari `~/.claude/settings.json`. Hook, plugin, aturan izin, dan tool bawaan Claude Code tidak ikut dipakai. Claude hanya melihat tool situs lewat server perantara di `server/chat.ts`, yang menahan setiap perubahan sampai disetujui.
+Server menjalankan `claude` yang terpasang di komputer ini, dengan login dan model dari `~/.claude/settings.json`. Hook, plugin, aturan izin, dan tool bawaan Claude Code tidak ikut dipakai. Claude berjalan dengan izin dilewati (setara `--dangerously-skip-permissions`), jadi perubahan di situs langsung dijalankan tanpa konfirmasi. Tool yang tersedia hanya tool situs, bukan file atau terminal komputer ini.
 
 Model bisa diganti khusus untuk aplikasi ini lewat `.env`, lihat `.env.example`.
 
@@ -32,7 +32,7 @@ Model bisa diganti khusus untuk aplikasi ini lewat `.env`, lihat `.env.example`.
 - Aplikasi tidak punya login dan hanya menerima koneksi dari komputer ini. Jangan dibuka ke internet.
 - Application Password disimpan tanpa enkripsi di `data/wp-manage.db`, yang hanya bisa dibaca akun komputermu.
 - Prompt dan isi situs yang dibaca AI dikirim ke layanan yang dipakai Claude Code-mu.
-- Tool yang mengubah situs selalu menunggu persetujuan. Lihat `isReadOnly` di `server/mcp.ts`.
+- Prompt bisa langsung mengubah, menerbitkan, atau menghapus isi situs. Siapkan backup, dan coba di staging dulu.
 - Aplikasi tidak membuat backup sebelum update.
 
 ## Database

@@ -40,14 +40,6 @@ import {
   InputGroupButton,
   InputGroupTextarea,
 } from '@/components/ui/input-group'
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemFooter,
-  ItemTitle,
-} from '@/components/ui/item'
 import { Message, MessageContent } from '@/components/ui/message'
 import {
   MessageScroller,
@@ -67,12 +59,7 @@ import {
   TraceLine,
   TraceTitle,
 } from '@/components/ui/trace'
-import type {
-  Approval,
-  ChatPart,
-  ChatSummary,
-  ChatView,
-} from '../../shared/types'
+import type { ChatPart, ChatSummary, ChatView } from '../../shared/types'
 
 export const Route = createFileRoute('/sites/$siteId/prompt')({
   validateSearch: (search): { chat?: number } =>
@@ -167,7 +154,6 @@ function Prompt() {
   }
 
   const running = run !== null && run.chatId === chat?.id
-  const waiting = running && chat.approval
 
   return (
     <div className="mx-auto flex h-full max-w-3xl flex-col gap-4 p-4">
@@ -256,7 +242,7 @@ function Prompt() {
                       )}
                     </MessageScrollerItem>
                   ))}
-                  {running && !waiting && (
+                  {running && (
                     <MessageScrollerItem messageId="live">
                       {run.text ? (
                         <AssistantMessage
@@ -284,7 +270,8 @@ function Prompt() {
               <EmptyTitle>Apa yang mau diubah?</EmptyTitle>
               <EmptyDescription>
                 Misalnya “Buat halaman Kontak dengan Elementor, simpan sebagai
-                draft”. Setiap perubahan menunggu persetujuanmu dulu.
+                draft”. Perubahan langsung dijalankan di situs, tanpa
+                konfirmasi.
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
@@ -293,20 +280,6 @@ function Prompt() {
 
       {error && error.chatId === chat?.id && (
         <ErrorNote>{error.text}</ErrorNote>
-      )}
-      {waiting && (
-        <ApprovalItem
-          key={waiting.id}
-          approval={waiting}
-          onAnswer={(approve) =>
-            act(() =>
-              api('POST', `${path}/${chat.id}/approval`, {
-                id: waiting.id,
-                approve,
-              }),
-            )
-          }
-        />
       )}
 
       <form
@@ -455,48 +428,5 @@ function ToolRow({
         </CodeBlock>
       </TraceCollapsibleContent>
     </TraceCollapsible>
-  )
-}
-
-function ApprovalItem({
-  approval,
-  onAnswer,
-}: {
-  approval: Approval
-  onAnswer: (approve: boolean) => Promise<void>
-}) {
-  const [answered, setAnswered] = useState(false)
-  const answer = (approve: boolean) => {
-    setAnswered(true)
-    onAnswer(approve).finally(() => setAnswered(false))
-  }
-  return (
-    <Item variant="outline" role="group" aria-label="Persetujuan">
-      <ItemContent>
-        <ItemTitle role="status">Jalankan {approval.name}?</ItemTitle>
-        <ItemDescription>
-          Aksi ini mengubah situsmu. Periksa isinya dulu.
-        </ItemDescription>
-      </ItemContent>
-      <ItemActions>
-        <Button
-          variant="outline"
-          disabled={answered}
-          onClick={() => answer(false)}
-        >
-          Tolak
-        </Button>
-        <Button disabled={answered} onClick={() => answer(true)}>
-          Setujui
-        </Button>
-      </ItemActions>
-      <ItemFooter>
-        <CodeBlock size="sm">
-          <CodeBlockContent wrap className="max-h-48">
-            {json(approval.input)}
-          </CodeBlockContent>
-        </CodeBlock>
-      </ItemFooter>
-    </Item>
   )
 }

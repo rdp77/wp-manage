@@ -1,31 +1,49 @@
-import { createRootRoute, Outlet } from '@tanstack/react-router'
-import { api } from '@/api'
-import { AppSidebar } from '@/components/app-sidebar'
 import {
-  SidebarInset,
-  SidebarProvider,
-  SidebarTrigger,
-} from '@/components/ui/sidebar'
-import type { SiteView } from '../../shared/types'
+  createRootRoute,
+  Link,
+  Outlet,
+  useParams,
+} from '@tanstack/react-router'
+import { buttonVariants } from '@/components/ui/button'
 
-export const Route = createRootRoute({
-  loader: () => api<SiteView[]>('GET', '/sites'),
-  component: Root,
-})
+export const Route = createRootRoute({ component: Root })
+
+const PAGES = [
+  { to: '/sites/$siteId', label: 'Update' },
+  { to: '/sites/$siteId/prompt', label: 'Prompt' },
+  { to: '/sites/$siteId/settings', label: 'Pengaturan' },
+] as const
 
 function Root() {
+  const { siteId } = useParams({ strict: false })
   return (
-    <SidebarProvider className="h-dvh">
-      <AppSidebar sites={Route.useLoaderData()} />
-      <SidebarInset className="min-w-0">
-        <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4 md:hidden">
-          <SidebarTrigger aria-label="Buka menu" />
-          <span className="font-semibold">WP Manage</span>
-        </header>
-        <div className="min-h-0 flex-1">
-          <Outlet />
+    <div className="flex h-dvh flex-col">
+      <header className="shrink-0 border-b">
+        <div className="mx-auto flex min-h-14 max-w-4xl items-center justify-between gap-2 px-4 md:px-8">
+          <Link to="/" className="whitespace-nowrap font-semibold">
+            WP Manage
+          </Link>
+          {siteId && (
+            <nav aria-label="Menu situs" className="flex sm:gap-1">
+              {PAGES.map(({ to, label }) => (
+                <Link
+                  key={to}
+                  to={to}
+                  params={{ siteId }}
+                  className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+                  activeOptions={{ exact: true, includeSearch: false }}
+                  activeProps={{ className: 'bg-muted' }}
+                >
+                  {label}
+                </Link>
+              ))}
+            </nav>
+          )}
         </div>
-      </SidebarInset>
-    </SidebarProvider>
+      </header>
+      <main className="min-h-0 flex-1">
+        <Outlet />
+      </main>
+    </div>
   )
 }

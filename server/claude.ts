@@ -61,6 +61,8 @@ export function claudeOptions(): Options {
     settingSources: [],
     strictMcpConfig: true,
     tools: [],
-    permissionMode: 'dontAsk',
+    // Same as --dangerously-skip-permissions: site tools run without asking.
+    permissionMode: 'bypassPermissions',
+    allowDangerouslySkipPermissions: true,
   }
 }

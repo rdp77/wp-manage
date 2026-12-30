@@ -9,21 +9,8 @@ import { authorization, WordPressError } from './wordpress.ts'
 
 export type SiteTool = {
   definition: Tool
-  readOnly: boolean
   call: (args: Record<string, unknown>) => Promise<CallToolResult>
 }
-
-/**
- * The hint alone is not enough: Elementor 4.4 marks tools that delete site
- * parts as read-only. The name has to say so as well.
- */
-export const isReadOnly = (tool: Pick<Tool, 'name' | 'annotations'>) =>
-  tool.annotations?.readOnlyHint === true &&
-  tool.annotations.destructiveHint !== true &&
-  /(^|[-_])(get|list|find|read|search|discover)([-_]|$)/.test(tool.name) &&
-  !/(^|[-_])(create|update|delete|set|save|write|publish)([-_]|$)/.test(
-    tool.name,
-  )
 
 async function connect(site: Site, url: string) {
   const transport = new StreamableHTTPClientTransport(new URL(url), {
@@ -74,7 +61,6 @@ export async function withTools<T>(
         if (!tools.has(tool.name))
           tools.set(tool.name, {
             definition: tool,
-            readOnly: isReadOnly(tool),
             call: (args) =>
               client.callTool(
                 { name: tool.name, arguments: args },

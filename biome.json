@@ -7,8 +7,11 @@
       "!**/routeTree.gen.ts",
       "!public/**/*.svg",
       "!src/components/ui",
-      "!src/hooks",
-      "!!**/.remember"
+      "!!**/.remember",
+      "!!.agents",
+      "!!.claude",
+      "!!.junie",
+      "!!.kiro"
     ]
   },
   "formatter": { "indentStyle": "space" },

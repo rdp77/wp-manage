@@ -40,15 +40,11 @@ export type ChatPart =
       result: { isError: boolean; text: string } | null
     }
 
-export type Approval = { id: string; name: string; input: unknown }
-
 export type ChatView = {
   id: number
   title: string
   messages: { id: number; role: 'user' | 'assistant'; parts: ChatPart[] }[]
   running: boolean
-  /** The change that waits for the user, while the chat is running. */
-  approval: Approval | null
 }
 
 /** Server-sent events of a chat run. `saved` means: reload the chat. */

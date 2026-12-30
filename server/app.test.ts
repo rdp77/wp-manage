@@ -17,7 +17,6 @@ process.env.ANTHROPIC_API_KEY = 'test'
 process.env.DATABASE_PATH = ':memory:'
 
 const { app } = await import('./app.ts')
-const { isReadOnly } = await import('./mcp.ts')
 const { siteInput } = await import('./site-input.ts')
 
 const readJson = async (request: IncomingMessage) => {
@@ -174,34 +173,15 @@ async function startChat() {
   const view = async () => (await (await call(path)).json()) as ChatView
   return {
     view,
-    start: (text: string) => call(`${path}/run`, { text }),
     run: async (text: string) => (await call(`${path}/run`, { text })).text(),
-    approval: async () => {
-      for (let i = 0; i < 200; i++) {
-        const { approval } = await view()
-        if (approval) return approval
-        await new Promise((done) => setTimeout(done, 50))
-      }
-      throw new Error('no approval was requested')
-    },
-    answer: async (id: string, approve: boolean) =>
-      (await call(`${path}/approval`, { id, approve })).status,
   }
 }
 
-test('read-only tools run at once, changes wait for approval', async () => {
+test('tool calls run without asking, and are saved with the reply', async () => {
   script = [{ tool: 'list-pages' }, { tool: 'delete-page' }, { text: 'Beres.' }]
   const chat = await startChat()
-  const run = chat.run('hapus halaman')
-  const approval = await chat.approval()
-  assert.equal(approval.name, 'delete-page')
-  assert.deepEqual(toolCalls, ['list-pages'])
-
-  assert.equal(await chat.answer('something else', true), 409)
-  assert.equal(await chat.answer(approval.id, true), 200)
-  assert.match(await run, /Beres\./)
+  assert.match(await chat.run('hapus halaman'), /Beres\./)
   assert.deepEqual(toolCalls, ['list-pages', 'delete-page'])
-  assert.equal(await chat.answer(approval.id, true), 409)
 
   const { running, messages } = await chat.view()
   assert.equal(running, false)
@@ -220,30 +200,12 @@ test('read-only tools run at once, changes wait for approval', async () => {
   )
 })
 
-test('a declined change never runs, and the chat remembers it', async () => {
-  script = [{ tool: 'delete-page' }, { text: 'Oke.' }, { text: 'Ya.' }]
+test('a chat remembers its earlier messages', async () => {
+  script = [{ text: 'Oke.' }, { text: 'Ya.' }]
   const chat = await startChat()
-  const run = chat.run('hapus')
-  await chat.answer((await chat.approval()).id, false)
-  await run
-  assert.deepEqual(toolCalls, [])
+  await chat.run('namaku Budi')
   await chat.run('masih ingat?')
-  assert.match(
-    JSON.stringify(requests.at(-1)?.messages),
-    /declined this action/,
-  )
-})
-
-test('stopping a run never runs the waiting change', async () => {
-  script = [{ tool: 'delete-page' }]
-  const chat = await startChat()
-  const response = await chat.start('hapus')
-  const { id } = await chat.approval()
-  await response.body?.cancel()
-  while ((await chat.view()).running)
-    await new Promise((done) => setTimeout(done, 50))
-  assert.equal(await chat.answer(id, true), 409)
-  assert.deepEqual(toolCalls, [])
+  assert.match(JSON.stringify(requests.at(-1)?.messages), /namaku Budi/)
 })
 
 test('Claude gets the tools of the site and nothing else', async () => {
@@ -256,19 +218,6 @@ test('Claude gets the tools of the site and nothing else', async () => {
     names?.filter((name) => name !== 'DeferredToolPlaceholder').sort(),
     ['mcp__site__delete-page', 'mcp__site__list-pages'],
   )
-})
-
-test('misleading read-only hints still need approval', () => {
-  const annotations = { readOnlyHint: true, destructiveHint: false }
-  const check = (name: string) => isReadOnly({ name, annotations })
-  assert.equal(check('elementor-get-page-structure'), true)
-  assert.equal(check('elementor-manage-site-parts'), false)
-  assert.equal(check('elementor-manage-form-submissions'), false)
-  assert.equal(check('wp-manage-list-content'), true)
-  assert.equal(check('mcp-adapter-get-ability-info'), true)
-  assert.equal(check('elementor-find-icons'), true)
-  assert.equal(check('get-or-create-page'), false)
-  assert.equal(isReadOnly({ name: 'get-page' }), false)
 })
 
 test('requests from other websites are refused', async () => {

@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ChevronRightIcon, GlobeIcon, PlusIcon } from 'lucide-react'
+import { api } from '@/api'
 import { Page } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import {
@@ -19,12 +20,15 @@ import {
   ItemMedia,
   ItemTitle,
 } from '@/components/ui/item'
-import { Route as rootRoute } from './__root'
+import type { SiteView } from '../../shared/types'
 
-export const Route = createFileRoute('/')({ component: Sites })
+export const Route = createFileRoute('/')({
+  loader: () => api<SiteView[]>('GET', '/sites'),
+  component: Sites,
+})
 
 function Sites() {
-  const sites = rootRoute.useLoaderData()
+  const sites = Route.useLoaderData()
   const add = (
     <Button render={<Link to="/sites/new" />} nativeButton={false}>
       <PlusIcon data-icon="inline-start" />

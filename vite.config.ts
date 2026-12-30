@@ -15,6 +15,9 @@ export default defineConfig({
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
   server: {
-    proxy: { '/api': 'http://127.0.0.1:8787' },
+    proxy: {
+      // Keep the browser's Host header: the server compares it with Origin.
+      '/api': { target: 'http://127.0.0.1:8787', changeOrigin: false },
+    },
   },
 })

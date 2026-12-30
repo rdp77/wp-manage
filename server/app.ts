@@ -6,7 +6,7 @@ import { type Context, Hono } from 'hono'
 import { streamSSE } from 'hono/streaming'
 import { z } from 'zod'
 import type { SiteView } from '../shared/types.ts'
-import { answerApproval, forgetSession, runChat, viewChat } from './chat.ts'
+import { forgetSession, runChat, viewChat } from './chat.ts'
 import { db } from './db.ts'
 import { withTools } from './mcp.ts'
 import { chats, type Site, sites } from './schema.ts'
@@ -233,17 +233,6 @@ app.delete('/api/sites/:siteId/chats/:chatId', async (c) => {
   const { chat } = findChat(c)
   await forgetSession(chat)
   db.delete(chats).where(eq(chats.id, chat.id)).run()
-  return c.json({})
-})
-
-app.post('/api/sites/:siteId/chats/:chatId/approval', async (c) => {
-  const { chat } = findChat(c)
-  const input = await body(
-    c,
-    z.object({ id: z.string(), approve: z.boolean() }),
-  )
-  if (!answerApproval(chat.id, input.id, input.approve))
-    throw new HttpError(409, 'Aksi ini sudah tidak menunggu persetujuan.')
   return c.json({})
 })
 
