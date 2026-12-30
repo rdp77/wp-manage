@@ -4,7 +4,7 @@ import { api, useApi, usePolling } from './api'
 import { updatablePlugins } from './site-status'
 
 export const BACKUP =
-  'Pastikan backup situs sudah ada. Aplikasi ini tidak membuat backup situs.'
+  'Pastikan backup situs sudah ada. Aplikasi ini hanya bisa mengembalikan file plugin, bukan database atau WordPress.'
 
 /** What an update of everything on a site would change, in words. */
 export const describeUpdates = (status: SiteStatus) =>

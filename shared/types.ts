@@ -15,6 +15,8 @@ export type PluginStatus = {
   newVersion: string | null
   canUpdate: boolean
   autoUpdate: boolean
+  /** Can be put back. Missing in connectors before 1.7.0. */
+  previousVersion?: string | null
   self: boolean
 }
 

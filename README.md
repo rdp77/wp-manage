@@ -32,7 +32,7 @@ For daily use without dev mode, run `pnpm build && pnpm start` and open http://l
 
 [EMCP Tools](https://github.com/msrbuilds/elementor-mcp) also works, through the "MCP tambahan" field.
 
-Search Console, SEO and Security need connector 1.2.0 or newer, Turnau and Shortsmith need 1.3.0, the index status and "Perbaiki SEO" need 1.4.0, "Rapikan konten" needs 1.5.0, the Elementor preview needs 1.6.0. From 1.6.0 on, update the connector from the "Update" page of the site, like any other plugin. To update an older one, download it again and upload it in wp-admin under Plugins > Add New > Upload Plugin, then choose "Replace current with uploaded".
+Search Console, SEO and Security need connector 1.2.0 or newer, Turnau and Shortsmith need 1.3.0, the index status and "Perbaiki SEO" need 1.4.0, "Rapikan konten" needs 1.5.0, the Elementor preview needs 1.6.0, and putting back an old plugin version needs 1.7.0. From 1.6.0 on, update the connector from the "Update" page of the site, like any other plugin. To update an older one, download it again and upload it in wp-admin under Plugins > Add New > Upload Plugin, then choose "Replace current with uploaded".
 
 ## Dashboards
 
@@ -49,7 +49,11 @@ The "Update" page of a site updates WordPress, a single plugin, or everything at
 
 "Update banyak situs" on the main dashboard does the same for the sites you select, one after the other. A failure on one site does not stop the others.
 
-After every update the app opens the home page and up to three other pages that worked before. When one of them is broken, it stops at once, also for the sites that still wait, and says which update did it. It cannot restore the old version: do that in wp-admin or the hosting panel.
+After every update the app opens the home page and up to three other pages that worked before. When one of them is broken, it puts the old version of the plugin back, turns off automatic updates of that plugin, and checks again. The sites that still wait are left alone.
+
+After an update that went well, "Kembalikan ke ..." on the same page puts the old version back by hand, for 30 days.
+
+This needs connector 1.7.0. It restores the files of a plugin, not the database, and never WordPress itself. The connector keeps the copies in a closed folder in `wp-content`. During an update it also places a small must-use plugin, `wp-manage-recovery.php`, which can restore the plugin when WordPress no longer loads, and removes itself within an hour.
 
 Updates run in the server of this app, so you can close the page, but not the app.
 
@@ -135,7 +139,7 @@ While the app runs, it opens every site every 5 minutes. The main dashboard show
 - Application Passwords are encrypted in `data/wp-manage.db`. The key is in `~/.config/wp-manage/key` (or `WP_MANAGE_KEY_FILE`), so a copy of the database alone is useless. Someone with access to your user account can read both. If you move the app to another computer, copy the key too, or enter the passwords again.
 - Your prompts, and the site content and search data the AI reads, are sent to the service your Claude Code uses.
 - A prompt can change, publish, or delete site content, and update WordPress and plugins, right away. Keep backups, and try it on a staging site first.
-- The app does not make a backup of a site before an update.
+- The app does not make a backup of a site before an update. It only keeps the replaced files of a plugin.
 
 ## Database
 

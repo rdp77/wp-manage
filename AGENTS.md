@@ -74,7 +74,8 @@ These rules apply to every change. When two rules conflict, choose the simpler c
 - `server/content-plugins.ts`: Turnau and Shortsmith.
 - `server/site-routes.ts`: API routes of one site. A route that changes a site needs a line in `ACTIONS` in `activity.ts`.
 - `server/reports.ts`: latest stored results. `monitor.ts`: checks while the app runs. `secrets.ts`: encryption.
-- `server/updates.ts`: updates with a check afterwards, for one or more sites. `health.ts`: whether pages open.
+- `server/updates.ts`: updates with a check afterwards, for one or more sites. `health.ts`: whether pages open. `rollback.ts`: puts an old plugin version back.
+- `includes/recovery.php` in the connector runs before all plugins, without login or admin functions. Test every change to it with a plugin that stops WordPress from loading.
 - `server/merge.ts`: proposals to merge similar posts.
 - `server/backup.ts`: backup and restore of the database. List a new table in `TABLES`.
 - `server/elementor.ts`: calls to Elementor MCP, and the Atomic Editor.

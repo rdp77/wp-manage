@@ -186,6 +186,11 @@ function UpdateList({ status }: { status: SiteStatus }) {
                     post('update-plugin', { plugin: plugin.file }),
                   )
                 }
+                onRestore={() =>
+                  act(`Mengembalikan ${plugin.name}`, () =>
+                    post('restore-plugin', { plugin: plugin.file }),
+                  )
+                }
                 onActive={(active) =>
                   act(`Menyimpan ${plugin.name}`, () =>
                     post('plugin-active', { plugin: plugin.file, active }),

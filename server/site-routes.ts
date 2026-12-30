@@ -27,7 +27,7 @@ import {
   suggestSeo,
 } from './seo-suggestions.ts'
 
-import { updateCore, updatePlugin } from './updates.ts'
+import { restorePlugin, updateCore, updatePlugin } from './updates.ts'
 
 /** What the app reads from a site and changes on it, below /api/sites/:siteId. */
 export const siteRoutes = new Hono()
@@ -113,6 +113,12 @@ const pluginInput = z.object({ plugin: z.string().min(1) })
 siteRoutes.post('/update-plugin', async (c) => {
   const { plugin } = await body(c, pluginInput)
   await updatePlugin(findSite(c), plugin)
+  return c.json({})
+})
+
+siteRoutes.post('/restore-plugin', async (c) => {
+  const { plugin } = await body(c, pluginInput)
+  await restorePlugin(findSite(c), plugin)
   return c.json({})
 })
 

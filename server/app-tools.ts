@@ -68,7 +68,7 @@ export const appTools = (site: Site): [string, SiteTool][] => [
   ),
   tool(
     'wp-manage-update-plugin',
-    'Updates one plugin to its newest version, and checks that the site still works. Makes no backup.',
+    'Updates one plugin to its newest version, and checks that the site still works. If not, it puts the old version back. Makes no backup of the database.',
     z.object({
       plugin: z
         .string()

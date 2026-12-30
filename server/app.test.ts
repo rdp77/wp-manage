@@ -46,11 +46,13 @@ const schema = await import('./schema.ts')
 const { indexHistory, sites } = schema
 const { siteInput } = await import('./site-input.ts')
 
-const readJson = async (request: IncomingMessage) => {
+const readText = async (request: IncomingMessage) => {
   let text = ''
   for await (const chunk of request) text += chunk
-  return text ? JSON.parse(text) : null
+  return text
 }
+const readJson = async (request: IncomingMessage) =>
+  JSON.parse((await readText(request)) || 'null')
 const listen = async (server: Server) => {
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}`
@@ -66,6 +68,7 @@ let previewUrl = ''
 let editorActive = false
 let updated: string[] = []
 let homeStatus = 200
+let canRestore = false
 let editorStuck = false
 type Answer = { data: unknown; status?: number }
 
@@ -90,6 +93,10 @@ const routes: Record<string, (message: unknown, url: URL) => Answer> = {
       ? { data: { message: 'Tidak bisa' }, status: 500 }
       : { data: {} }
   },
+  '/wp-manage/v1/prepare-rollback': () =>
+    canRestore
+      ? { data: { key: 'kunci' } }
+      : { data: { code: 'rest_no_route', message: 'No' }, status: 404 },
   '/wp-manage/v1/update-connector': (message) => {
     sentConnector = message
     return { data: { version: '1' } }
@@ -239,8 +246,13 @@ function answerMcp({ id, method, params }: McpMessage): Answer {
 }
 
 const wordpress = createServer(async (request, response) => {
-  const message = await readJson(request)
   const url = new URL(request.url ?? '/', 'http://localhost')
+  if (url.searchParams.has('wpmc-recover')) {
+    assert.equal(await readText(request), 'wpmc_recovery_key=kunci')
+    homeStatus = 200
+    return response.end(JSON.stringify({ version: '1' }))
+  }
+  const message = await readJson(request)
   const [site, path] = url.pathname.split('/wp-json')
   if (url.pathname === '/' && request.method === 'GET')
     return response.writeHead(homeStatus).end('Beranda')
@@ -641,9 +653,18 @@ test('updates go on after a failure, and stop when the site breaks', async () =>
   installed = [plugin('perusak'), plugin('b')]
   const [broken, next] = await finish()
   assert.deepEqual(updated, ['perusak'])
-  assert.match(String(broken[1]), /error setelah update perusak.*HTTP 500/)
+  assert.match(String(broken[1]), /perusak membuat situs error.*HTTP 500/)
   assert.deepEqual(next, ['skipped', null])
 
+  homeStatus = 200
+  canRestore = true
+  const [undone, later] = await finish()
+  assert.deepEqual(updated, ['perusak', 'b'], 'the rest of the site goes on')
+  assert.match(String(undone[1]), /dikembalikan dan situs normal lagi/)
+  assert.deepEqual(later, ['skipped', null])
+  canRestore = false
+
+  homeStatus = 500
   const [closed] = await finish()
   assert.match(String(closed[1]), /sedang error/)
   assert.deepEqual(updated, [])

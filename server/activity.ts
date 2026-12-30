@@ -53,6 +53,10 @@ const ACTIONS: Record<string, (input: Input) => [string, string?]> = {
   'update-core': () => ['Update WordPress'],
   'upgrade-database': () => ['Upgrade database'],
   'update-plugin': ({ plugin }) => ['Update plugin', String(plugin)],
+  'restore-plugin': ({ plugin }) => [
+    'Mengembalikan versi lama plugin',
+    String(plugin),
+  ],
   'plugin-active': ({ plugin, active }) => [
     active ? 'Mengaktifkan plugin' : 'Menonaktifkan plugin',
     String(plugin),

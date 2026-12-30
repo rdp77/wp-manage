@@ -19,12 +19,14 @@ export function PluginItem({
   onUpdate,
   onActive,
   onAutoUpdate,
+  onRestore,
 }: {
   plugin: PluginStatus
   disabled: boolean
   onUpdate: () => void
   onActive: (active: boolean) => void
   onAutoUpdate: (enabled: boolean) => void
+  onRestore: () => void
 }) {
   const switchId = `auto-${plugin.file}`
   const forPlugin = <span className="sr-only"> {plugin.name}</span>
@@ -63,6 +65,20 @@ export function PluginItem({
           <Button size="sm" disabled={disabled} onClick={onUpdate}>
             Update{forPlugin}
           </Button>
+        )}
+        {plugin.previousVersion && !plugin.self && (
+          <ConfirmButton
+            variant="outline"
+            size="sm"
+            disabled={disabled}
+            title={`Kembalikan ${plugin.name} ke ${plugin.previousVersion}?`}
+            description="Hanya file plugin yang kembali. Databasenya tidak, jadi cek situsmu sesudahnya. Update otomatis plugin ini juga dimatikan."
+            confirmLabel="Kembalikan"
+            onConfirm={onRestore}
+          >
+            Kembalikan ke {plugin.previousVersion}
+            {forPlugin}
+          </ConfirmButton>
         )}
         {plugin.self && plugin.newVersion && !plugin.canUpdate && (
           <ConnectorDownload />
