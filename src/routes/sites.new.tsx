@@ -21,16 +21,23 @@ function NewSite() {
     <Page title="Tambah situs">
       <Card>
         <CardHeader>
-          <CardTitle>1. Pasang plugin di WordPress</CardTitle>
+          <CardTitle>1. Siapkan plugin sesuai kebutuhan</CardTitle>
           <CardDescription>
-            Unduh connector, lalu unggah di wp-admin lewat Plugins, Add New,
-            Upload Plugin. Butuh WordPress 6.9 atau lebih baru.
+            Keduanya opsional untuk menghubungkan situs, dan bisa dipasang
+            belakangan. Butuh WordPress 6.9 atau lebih baru.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          Untuk fitur prompt, aktifkan juga Elementor MCP di menu Elementor,
-          Elementor MCP. Kalau situsnya tidak memakai Elementor, pasang plugin
-          MCP Adapter.
+          <ul className="flex list-disc flex-col gap-2 pl-5">
+            <li>
+              Menu Update dan edit artikel lewat Prompt: WP Manage Connector.
+              Unggah di wp-admin lewat Plugins, Add New, Upload Plugin.
+            </li>
+            <li>
+              Menu Prompt: aktifkan Elementor MCP di menu Elementor, Elementor
+              MCP. Kalau tidak memakai Elementor, pasang MCP Adapter.
+            </li>
+          </ul>
         </CardContent>
         <CardFooter className="flex-wrap gap-2">
           <Button

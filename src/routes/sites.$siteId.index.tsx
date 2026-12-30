@@ -1,7 +1,8 @@
 import { createFileRoute, getRouteApi, useRouter } from '@tanstack/react-router'
-import { ExternalLinkIcon, RefreshCwIcon } from 'lucide-react'
+import { DownloadIcon, ExternalLinkIcon, RefreshCwIcon } from 'lucide-react'
 import { api, errorMessage, useAction } from '@/api'
 import { ConfirmButton, ErrorNote, Page } from '@/components/page'
+import { PluginReports } from '@/components/plugin-reports'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -10,6 +11,7 @@ import {
   CardAction,
   CardContent,
   CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
@@ -28,7 +30,7 @@ import type { PluginStatus, SiteStatus } from '../../shared/types'
 
 export const Route = createFileRoute('/sites/$siteId/')({
   loader: ({ params }) =>
-    api<SiteStatus>('GET', `/sites/${params.siteId}/status`),
+    api<SiteStatus | null>('GET', `/sites/${params.siteId}/status`),
   component: Updates,
 })
 const siteRoute = getRouteApi('/sites/$siteId')
@@ -37,8 +39,67 @@ const BACKUP =
   'Pastikan backup situs sudah ada. Aplikasi ini tidak membuat backup.'
 
 function Updates() {
+  const status = Route.useLoaderData()
+  return status ? <UpdateList {...status} /> : <ConnectorMissing />
+}
+
+function SiteLink({ url }: { url: string }) {
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noreferrer"
+      className="inline-flex items-center gap-1 underline underline-offset-4"
+    >
+      {url}
+      <ExternalLinkIcon className="size-3.5" aria-hidden />
+    </a>
+  )
+}
+
+function ConnectorMissing() {
   const site = siteRoute.useLoaderData()
-  const { core, php, plugins } = Route.useLoaderData()
+  const router = useRouter()
+  const { busy, run } = useAction()
+  return (
+    <Page title={site.name} description={<SiteLink url={site.url} />}>
+      <Card>
+        <CardHeader>
+          <CardTitle>Update belum tersedia</CardTitle>
+          <CardDescription>
+            Situs ini sudah terhubung. Untuk mengatur update WordPress dan
+            plugin dari sini, pasang plugin WP Manage Connector: unduh, unggah
+            di wp-admin lewat Plugins, Add New, Upload Plugin, lalu aktifkan.
+          </CardDescription>
+        </CardHeader>
+        <CardFooter className="flex-wrap gap-2">
+          <Button
+            render={<a href="/api/connector.zip" download />}
+            nativeButton={false}
+          >
+            <DownloadIcon data-icon="inline-start" />
+            Unduh connector
+          </Button>
+          <Button
+            variant="outline"
+            disabled={busy !== null}
+            onClick={() => run('check', () => router.invalidate())}
+          >
+            {busy ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <RefreshCwIcon data-icon="inline-start" />
+            )}
+            Cek lagi
+          </Button>
+        </CardFooter>
+      </Card>
+    </Page>
+  )
+}
+
+function UpdateList({ core, php, plugins }: SiteStatus) {
+  const site = siteRoute.useLoaderData()
   const router = useRouter()
   const { busy, error, run } = useAction()
   const disabled = busy !== null
@@ -55,12 +116,24 @@ function Updates() {
   const post = (path: string, body = {}) =>
     api('POST', `/sites/${site.id}/${path}`, body)
 
+  const everything = [
+    updatable.length > 0 && `${updatable.length} plugin`,
+    core.newVersion && `WordPress ${core.newVersion}`,
+  ]
+    .filter(Boolean)
+    .join(' dan ')
+
+  // Plugins first, in the order WordPress uses for its automatic updates.
   const updateAll = () =>
-    act(`Mengupdate ${updatable.length} plugin`, async () => {
+    act(`Mengupdate ${everything}`, async () => {
       const failures: string[] = []
       for (const { file, name } of updatable)
         await post('update-plugin', { plugin: file }).catch((cause) =>
           failures.push(`${name}: ${errorMessage(cause)}`),
+        )
+      if (core.newVersion)
+        await post('update-core').catch((cause) =>
+          failures.push(`WordPress: ${errorMessage(cause)}`),
         )
       if (failures.length) throw new Error(failures.join(' '))
     })
@@ -68,30 +141,33 @@ function Updates() {
   return (
     <Page
       title={site.name}
-      description={
-        <a
-          href={site.url}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1 underline underline-offset-4"
-        >
-          {site.url}
-          <ExternalLinkIcon className="size-3.5" aria-hidden />
-        </a>
-      }
+      description={<SiteLink url={site.url} />}
       actions={
-        <Button
-          variant="outline"
-          disabled={disabled}
-          onClick={() =>
-            act('Mengecek update', () =>
-              api('GET', `/sites/${site.id}/status?refresh=1`),
-            )
-          }
-        >
-          <RefreshCwIcon data-icon="inline-start" />
-          Cek update
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            disabled={disabled}
+            onClick={() =>
+              act('Mengecek update', () =>
+                api('GET', `/sites/${site.id}/status?refresh=1`),
+              )
+            }
+          >
+            <RefreshCwIcon data-icon="inline-start" />
+            Cek update
+          </Button>
+          {updatable.length + Number(core.newVersion !== null) > 1 && (
+            <ConfirmButton
+              disabled={disabled}
+              title={`Update ${everything}?`}
+              description={BACKUP}
+              confirmLabel="Update semua"
+              onConfirm={updateAll}
+            >
+              Update semua
+            </ConfirmButton>
+          )}
+        </div>
       }
     >
       <div role="status" className="empty:hidden">
@@ -147,25 +223,14 @@ function Updates() {
         </CardHeader>
       </Card>
 
+      <PluginReports key={site.id} site={site} />
+
       <Card>
         <CardHeader>
           <CardTitle>Plugin</CardTitle>
           <CardDescription>
             {plugins.length} terpasang, {updatable.length} bisa diupdate.
           </CardDescription>
-          {updatable.length > 1 && (
-            <CardAction>
-              <ConfirmButton
-                disabled={disabled}
-                title={`Update ${updatable.length} plugin?`}
-                description={BACKUP}
-                confirmLabel="Update semua"
-                onConfirm={updateAll}
-              >
-                Update semua
-              </ConfirmButton>
-            </CardAction>
-          )}
         </CardHeader>
         <CardContent>
           <ItemGroup>

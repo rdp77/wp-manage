@@ -47,4 +47,9 @@ export const messages = sqliteTable(
   (t) => [index('messages_chat_id_idx').on(t.chatId)],
 )
 
+export const settings = sqliteTable('settings', {
+  key: text().primaryKey(),
+  value: text().notNull(),
+})
+
 export type Site = typeof sites.$inferSelect

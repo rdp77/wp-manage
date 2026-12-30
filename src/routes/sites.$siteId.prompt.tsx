@@ -59,7 +59,12 @@ import {
   TraceLine,
   TraceTitle,
 } from '@/components/ui/trace'
-import type { ChatPart, ChatSummary, ChatView } from '../../shared/types'
+import type {
+  ChatPart,
+  ChatSummary,
+  ChatView,
+  ClaudeSettings,
+} from '../../shared/types'
 
 export const Route = createFileRoute('/sites/$siteId/prompt')({
   validateSearch: (search): { chat?: number } =>
@@ -67,11 +72,12 @@ export const Route = createFileRoute('/sites/$siteId/prompt')({
   loaderDeps: ({ search }) => ({ chat: search.chat }),
   loader: async ({ params, deps }) => {
     const path = `/sites/${params.siteId}/chats`
-    const [chats, chat] = await Promise.all([
+    const [chats, chat, claude] = await Promise.all([
       api<ChatSummary[]>('GET', path),
       deps.chat ? api<ChatView>('GET', `${path}/${deps.chat}`) : null,
+      api<ClaudeSettings>('GET', '/claude'),
     ])
-    return { chats, chat }
+    return { chats, chat, claude }
   },
   component: Prompt,
 })
@@ -81,7 +87,7 @@ type Run = { chatId: number; text: string; abort: AbortController }
 
 function Prompt() {
   const site = siteRoute.useLoaderData()
-  const { chats, chat } = Route.useLoaderData()
+  const { chats, chat, claude } = Route.useLoaderData()
   const { siteId } = Route.useParams()
   const router = useRouter()
   const navigate = useNavigate()
@@ -307,7 +313,12 @@ function Prompt() {
             }}
           />
           <InputGroupAddon align="block-end">
-            <span className="text-xs">Memakai Claude Code di komputer ini</span>
+            <Link
+              to="/"
+              className="min-w-0 truncate text-xs underline underline-offset-4"
+            >
+              Model: {claude.model ?? claude.defaultModel}
+            </Link>
             {run ? (
               <InputGroupButton
                 variant="outline"

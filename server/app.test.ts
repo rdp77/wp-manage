@@ -17,6 +17,8 @@ process.env.ANTHROPIC_API_KEY = 'test'
 process.env.DATABASE_PATH = ':memory:'
 
 const { app } = await import('./app.ts')
+const { getSearchReport } = await import('./search-console.ts')
+const { getSecurity, getSeo, saveSeo } = await import('./wordpress.ts')
 const { siteInput } = await import('./site-input.ts')
 
 const readJson = async (request: IncomingMessage) => {
@@ -30,14 +32,61 @@ const listen = async (server: Server) => {
 }
 
 const toolCalls: string[] = []
+let searchError: string | null = null
+let savedSeo: unknown
 const wordpress = createServer(async (request, response) => {
   const message = await readJson(request)
   const json = (data: unknown, status = 200) => {
     response.writeHead(status, { 'Content-Type': 'application/json' })
     response.end(JSON.stringify(data))
   }
+  // A site at /plain has WordPress, but not the connector.
+  if (request.url?.startsWith('/plain/')) {
+    if (!request.url.includes('/wp/v2/users/me'))
+      return json({ code: 'rest_no_route', message: 'No route' }, 404)
+    const valid = `Basic ${Buffer.from('admin:secret').toString('base64')}`
+    return request.headers.authorization === valid
+      ? json({ id: 1 })
+      : json({ code: 'rest_not_logged_in' }, 401)
+  }
   if (request.url?.includes('/wp-manage/v1/status'))
     return json({ core: { version: '7.2' }, php: '8.3', plugins: [] })
+  if (/\/wp-manage\/v1\/(update-|upgrade-)/.test(request.url ?? '')) {
+    toolCalls.push(request.url?.match(/v1\/([a-z-]+)/)?.[1] ?? '')
+    return json({ version: '7.3' })
+  }
+  if (request.url?.includes('/wp-manage/v1/seo'))
+    return json({ code: 'wpmc_no_rank_math', message: 'no' }, 409)
+  if (request.url?.includes('/wp-manage/v1/security'))
+    return json({
+      inactive: [
+        { id: 'login-honeypot' },
+        { id: 'disable-application-password' },
+      ],
+    })
+  if (request.url?.includes('/rankmath/v1/updateMeta')) {
+    savedSeo = message
+    return json({ slug: true })
+  }
+  if (request.url?.includes('/wp-manage/v1/search-console')) {
+    if (searchError) return json({ code: searchError, message: 'no' }, 409)
+    const { searchParams } = new URL(request.url, 'http://localhost')
+    if (searchParams.get('dimensions') !== 'date') return json({ rows: [] })
+    const day = (date: string, clicks: number, position: number) => ({
+      keys: [date],
+      clicks,
+      impressions: clicks * 10,
+      ctr: 0.1,
+      position,
+    })
+    return json({
+      rows: [
+        day('2026-01-29', 5, 9),
+        day('2026-01-30', 10, 4),
+        day('2026-02-26', 30, 2),
+      ],
+    })
+  }
   if (request.method !== 'POST') return json({}, 405)
   if (message.id === undefined) return response.writeHead(202).end()
 
@@ -74,7 +123,11 @@ const wordpress = createServer(async (request, response) => {
 let callCount = 0
 /** Replies of the fake model, in order: a tool name, or text. */
 let script: ({ tool: string } | { text: string })[] = []
-let requests: { tools?: { name: string }[]; messages: unknown[] }[] = []
+let requests: {
+  model: string
+  tools?: { name: string }[]
+  messages: unknown[]
+}[] = []
 const model = createServer(async (request, response) => {
   const body = await readJson(request)
   if (!request.url?.startsWith('/v1/messages?') || !body?.tools?.length)
@@ -200,12 +253,111 @@ test('tool calls run without asking, and are saved with the reply', async () => 
   )
 })
 
+test('a prompt can update WordPress', async () => {
+  script = [{ tool: 'wp-manage-update-wordpress' }, { text: 'Beres.' }]
+  const chat = await startChat()
+  await chat.run('update wordpress')
+  assert.deepEqual(toolCalls, ['update-core', 'upgrade-database'])
+})
+
+test('search data is split into two periods, or says what is missing', async () => {
+  const site = {
+    url: `http://127.0.0.1:${(wordpress.address() as AddressInfo).port}`,
+    username: 'admin',
+    appPassword: 'secret',
+  }
+  const now = Date.parse('2026-03-01T12:00:00Z')
+  const result = await getSearchReport(site, now)
+  assert.ok('report' in result)
+  const { report } = result
+  assert.deepEqual(
+    [report.startDate, report.endDate, report.days.length],
+    ['2026-01-30', '2026-02-26', 28],
+  )
+  assert.deepEqual(report.current, {
+    clicks: 40,
+    impressions: 400,
+    ctr: 0.1,
+    position: 2.5,
+  })
+  assert.equal(report.previous.clicks, 5)
+
+  searchError = 'wpmc_no_site_kit'
+  assert.deepEqual(await getSearchReport(site), { missing: 'site-kit' })
+  searchError = null
+  const plain = { ...site, url: `${site.url}/plain` }
+  assert.deepEqual(await getSearchReport(plain), { missing: 'connector' })
+})
+
+test('plugin reports say what is missing, and warn about lockouts', async () => {
+  const url = `http://127.0.0.1:${(wordpress.address() as AddressInfo).port}`
+  const site = { url, username: 'admin', appPassword: 'secret' }
+  assert.deepEqual(await getSeo(site), { missing: 'plugin' })
+  assert.deepEqual(await getSecurity({ ...site, url: `${url}/plain` }), {
+    missing: 'connector',
+  })
+  const security = await getSecurity(site)
+  assert.ok('report' in security)
+  assert.deepEqual(
+    security.report.inactive.map((item) => item.blocksThisApp),
+    [false, true],
+  )
+})
+
+test('saving SEO fields leaves the others alone', async () => {
+  const url = `http://127.0.0.1:${(wordpress.address() as AddressInfo).port}`
+  const site = { url, username: 'admin', appPassword: 'secret' }
+  await saveSeo(site, 7, { description: 'Baru', title: '' })
+  assert.deepEqual(savedSeo, {
+    objectType: 'post',
+    objectID: 7,
+    meta: { rank_math_description: 'Baru', rank_math_title: '' },
+  })
+})
+
 test('a chat remembers its earlier messages', async () => {
   script = [{ text: 'Oke.' }, { text: 'Ya.' }]
   const chat = await startChat()
   await chat.run('namaku Budi')
   await chat.run('masih ingat?')
   assert.match(JSON.stringify(requests.at(-1)?.messages), /namaku Budi/)
+})
+
+test('a site without the connector connects, but has no updates', async () => {
+  const site = {
+    url: `http://127.0.0.1:${(wordpress.address() as AddressInfo).port}/plain`,
+    username: 'admin',
+  }
+  const wrong = await call('/api/sites', { ...site, appPassword: 'wrong' })
+  assert.equal(wrong.status, 502)
+  assert.match(await wrong.text(), /menolak login/)
+
+  const created = await call('/api/sites', { ...site, appPassword: 'secret' })
+  assert.equal(created.status, 201)
+  const { id } = (await created.json()) as { id: number }
+  const status = await call(`/api/sites/${id}/status`)
+  assert.equal(await status.json(), null)
+  const update = await call(`/api/sites/${id}/update-core`, {})
+  assert.match(await update.text(), /butuh plugin WP Manage Connector/)
+})
+
+test('the chosen model is used, and unknown models are refused', async () => {
+  const put = (model: string | null) =>
+    app.request('http://localhost/api/claude', {
+      method: 'PUT',
+      headers: { host: 'localhost', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model }),
+    })
+  assert.equal((await put('no-such-model')).status, 400)
+  assert.equal((await put('haiku')).status, 200)
+  script = [{ text: 'Hai.' }, { text: 'Hai.' }]
+  const chat = await startChat()
+  await chat.run('halo')
+  assert.match(requests[0].model, /haiku/)
+
+  assert.equal((await put(null)).status, 200)
+  await chat.run('halo lagi')
+  assert.doesNotMatch(requests[1].model, /haiku/)
 })
 
 test('Claude gets the tools of the site and nothing else', async () => {
@@ -216,7 +368,17 @@ test('Claude gets the tools of the site and nothing else', async () => {
   assert.deepEqual(
     // Claude Code adds this inert entry itself.
     names?.filter((name) => name !== 'DeferredToolPlaceholder').sort(),
-    ['mcp__site__delete-page', 'mcp__site__list-pages'],
+    [
+      'mcp__site__delete-page',
+      'mcp__site__list-pages',
+      'mcp__site__wp-manage-check-updates',
+      'mcp__site__wp-manage-save-seo',
+      'mcp__site__wp-manage-search-console',
+      'mcp__site__wp-manage-security-status',
+      'mcp__site__wp-manage-unlock-ip',
+      'mcp__site__wp-manage-update-plugin',
+      'mcp__site__wp-manage-update-wordpress',
+    ],
   )
 })
 

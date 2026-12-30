@@ -7,9 +7,11 @@ import { streamSSE } from 'hono/streaming'
 import { z } from 'zod'
 import type { SiteView } from '../shared/types.ts'
 import { forgetSession, runChat, viewChat } from './chat.ts'
+import { getClaudeSettings, listModels, setModel } from './claude.ts'
 import { db } from './db.ts'
 import { withTools } from './mcp.ts'
 import { chats, type Site, sites } from './schema.ts'
+import { getSearchReport } from './search-console.ts'
 import { siteInput } from './site-input.ts'
 import * as wordpress from './wordpress.ts'
 
@@ -109,6 +111,35 @@ app.get('/api/connector.zip', (c) => {
   return c.body(new Uint8Array(zipSync({ [path]: strToU8(source) })))
 })
 
+app.get('/api/claude', (c) => c.json(getClaudeSettings()))
+
+app.get('/api/claude/models', async (c) => c.json(await listModels()))
+
+app.put('/api/claude', async (c) => {
+  const { model } = await body(c, z.object({ model: z.string().nullable() }))
+  if (model !== null && !(await listModels()).some(({ id }) => id === model))
+    throw new HttpError(400, 'Model ini tidak tersedia di Claude Code.')
+  setModel(model)
+  return c.json(getClaudeSettings())
+})
+
+app.get('/api/recent-chats', (c) =>
+  c.json(
+    db
+      .select({
+        id: chats.id,
+        title: chats.title,
+        siteId: sites.id,
+        siteName: sites.name,
+      })
+      .from(chats)
+      .innerJoin(sites, eq(chats.siteId, sites.id))
+      .orderBy(desc(chats.id))
+      .limit(5)
+      .all(),
+  ),
+)
+
 app.get('/api/sites', (c) =>
   c.json(db.select().from(sites).orderBy(sites.name).all().map(viewSite)),
 )
@@ -117,7 +148,7 @@ app.post('/api/sites', async (c) => {
   const input = await body(c, siteInput)
   if (!input.appPassword) throw new HttpError(400, 'Isi Application Password.')
   assertUrlFree(input.url)
-  await wordpress.getStatus(input)
+  await wordpress.checkConnection(input)
   return c.json(viewSite(db.insert(sites).values(input).returning().get()), 201)
 })
 
@@ -140,7 +171,7 @@ app.put('/api/sites/:siteId', async (c) => {
     ...input,
     appPassword: input.appPassword || site.appPassword,
   }
-  await wordpress.getStatus(changed)
+  await wordpress.checkConnection(changed)
   return c.json(
     viewSite(
       db
@@ -166,6 +197,28 @@ app.get('/api/sites/:siteId/status', async (c) =>
     await wordpress.getStatus(findSite(c), c.req.query('refresh') === '1'),
   ),
 )
+
+app.get('/api/sites/:siteId/search-console', async (c) =>
+  c.json(await getSearchReport(findSite(c))),
+)
+
+app.get('/api/sites/:siteId/seo', async (c) =>
+  c.json(await wordpress.getSeo(findSite(c))),
+)
+
+app.post('/api/sites/:siteId/seo-audit', async (c) =>
+  c.json(await wordpress.getSeo(findSite(c), true)),
+)
+
+app.get('/api/sites/:siteId/security', async (c) =>
+  c.json(await wordpress.getSecurity(findSite(c))),
+)
+
+app.post('/api/sites/:siteId/unlock-ip', async (c) => {
+  const { ip } = await body(c, z.object({ ip: z.string().min(1) }))
+  await wordpress.unlockIp(findSite(c), ip)
+  return c.json({})
+})
 
 app.post('/api/sites/:siteId/update-core', async (c) =>
   c.json(await wordpress.updateCore(findSite(c))),

@@ -1,8 +1,11 @@
 import { accessSync, constants, mkdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { delimiter, join } from 'node:path'
-import type { Options } from '@anthropic-ai/claude-agent-sdk'
-import { dataDir } from './db.ts'
+import { type Options, query } from '@anthropic-ai/claude-agent-sdk'
+import { eq } from 'drizzle-orm'
+import type { ClaudeModel, ClaudeSettings } from '../shared/types.ts'
+import { dataDir, db } from './db.ts'
+import { settings } from './schema.ts'
 import { WordPressError } from './wordpress.ts'
 
 /** Claude Code keeps its sessions per folder, so this must stay the same. */
@@ -43,6 +46,81 @@ function readUserSettings(): UserSettings {
   }
 }
 
+const MODEL_KEY = 'claude_model'
+
+const chosenModel = () =>
+  db.select().from(settings).where(eq(settings.key, MODEL_KEY)).get()?.value ??
+  null
+
+/** The model Claude Code itself would use, in its own order of precedence. */
+function defaultModel() {
+  const { env, model } = readUserSettings()
+  return (
+    process.env.WP_MANAGE_MODEL ||
+    env?.ANTHROPIC_MODEL ||
+    process.env.ANTHROPIC_MODEL ||
+    model ||
+    'default'
+  )
+}
+
+export const getClaudeSettings = (): ClaudeSettings => ({
+  model: chosenModel(),
+  defaultModel: defaultModel(),
+})
+
+export function setModel(model: string | null) {
+  if (model === null)
+    db.delete(settings).where(eq(settings.key, MODEL_KEY)).run()
+  else
+    db.insert(settings)
+      .values({ key: MODEL_KEY, value: model })
+      .onConflictDoUpdate({ target: settings.key, set: { value: model } })
+      .run()
+}
+
+/** The models Claude Code offers for the user's account or gateway. */
+export async function listModels(): Promise<ClaudeModel[]> {
+  const abortController = new AbortController()
+  const { signal } = abortController
+  // Keeps the session open without sending a prompt, so this costs nothing.
+  async function* noPrompt() {
+    await new Promise((done) => signal.addEventListener('abort', done))
+  }
+  const timer = setTimeout(() => abortController.abort(), 30_000)
+  const session = query({
+    prompt: noPrompt(),
+    options: { ...claudeOptions(), abortController },
+  })
+  try {
+    const models = new Map<string, ClaudeModel>()
+    for (const {
+      value,
+      resolvedModel,
+      displayName,
+    } of await session.supportedModels())
+      if (value !== 'default' && !models.has(value))
+        models.set(value, {
+          id: value,
+          name:
+            resolvedModel && resolvedModel !== value
+              ? `${value} (${resolvedModel})`
+              : displayName === value
+                ? value
+                : `${displayName} (${value})`,
+        })
+    return [...models.values()]
+  } catch (error) {
+    console.error(error)
+    throw new WordPressError(
+      'Daftar model tidak bisa diambil dari Claude Code. Pastikan perintah claude bisa dijalankan di terminal.',
+    )
+  } finally {
+    clearTimeout(timer)
+    abortController.abort()
+  }
+}
+
 /**
  * Runs the user's own Claude Code with their login and model, but without
  * their hooks, plugins, permission rules, MCP servers or built-in tools.
@@ -57,7 +135,8 @@ export function claudeOptions(): Options {
     env: { ...process.env, ...env, CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' },
     settingsDelivery: 'initialize',
     settings: { model, effortLevel, apiKeyHelper } as Options['settings'],
-    model: process.env.WP_MANAGE_MODEL || undefined,
+    // Always explicit: a resumed session would otherwise keep its old model.
+    model: chosenModel() ?? defaultModel(),
     settingSources: [],
     strictMcpConfig: true,
     tools: [],

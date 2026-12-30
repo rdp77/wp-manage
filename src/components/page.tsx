@@ -137,7 +137,7 @@ export function Loading() {
 export function NotFound() {
   return (
     <Page title="Halaman tidak ditemukan">
-      <p>Kembali ke daftar situs lewat WP Manage di atas.</p>
+      <p>Kembali ke dashboard lewat menu di atas.</p>
     </Page>
   )
 }
