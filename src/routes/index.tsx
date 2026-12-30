@@ -6,6 +6,7 @@ import { api, errorMessage } from '@/api'
 import { ModelCard } from '@/components/model-card'
 import { Page } from '@/components/page'
 import { SearchConsoleCard } from '@/components/search-console-card'
+import { Stat } from '@/components/stat'
 import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
 import {
@@ -96,6 +97,7 @@ function Dashboard() {
   )
   const failed = known.filter((check) => 'error' in check).length
 
+  const spinner = <Spinner aria-label="Mengecek" />
   const add = (
     <Link to="/sites/new" className={buttonVariants()}>
       <PlusIcon data-icon="inline-start" />
@@ -122,9 +124,12 @@ function Dashboard() {
       ) : (
         <>
           <dl className="grid grid-cols-3 gap-3" aria-busy={checking}>
-            <Total label="Situs" value={sites.length} />
-            <Total label="Update tersedia" value={updates} busy={checking} />
-            <Total label="Gagal dicek" value={failed} busy={checking} />
+            <Stat label="Situs" value={sites.length} />
+            <Stat
+              label="Update tersedia"
+              value={checking ? spinner : updates}
+            />
+            <Stat label="Gagal dicek" value={checking ? spinner : failed} />
           </dl>
           <Card>
             <CardHeader>
@@ -174,25 +179,6 @@ function Dashboard() {
         </Card>
       )}
     </Page>
-  )
-}
-
-function Total({
-  label,
-  value,
-  busy,
-}: {
-  label: string
-  value: number
-  busy?: boolean
-}) {
-  return (
-    <div className="flex flex-col-reverse justify-end gap-1 rounded-xl border p-4">
-      <dt className="text-muted-foreground text-sm">{label}</dt>
-      <dd className="flex h-8 items-center font-semibold text-2xl tabular-nums">
-        {busy ? <Spinner aria-label="Mengecek" /> : value}
-      </dd>
-    </div>
   )
 }
 

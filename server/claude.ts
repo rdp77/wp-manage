@@ -1,7 +1,11 @@
 import { accessSync, constants, mkdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { delimiter, join } from 'node:path'
-import { type Options, query } from '@anthropic-ai/claude-agent-sdk'
+import {
+  type ModelInfo,
+  type Options,
+  query,
+} from '@anthropic-ai/claude-agent-sdk'
 import { eq } from 'drizzle-orm'
 import type { ClaudeModel, ClaudeSettings } from '../shared/types.ts'
 import { dataDir, db } from './db.ts'
@@ -79,6 +83,13 @@ export function setModel(model: string | null) {
       .run()
 }
 
+/** Includes the id, because several models can share a display name. */
+function modelName({ value, resolvedModel, displayName }: ModelInfo) {
+  if (resolvedModel && resolvedModel !== value)
+    return `${value} (${resolvedModel})`
+  return displayName === value ? value : `${displayName} (${value})`
+}
+
 /** The models Claude Code offers for the user's account or gateway. */
 export async function listModels(): Promise<ClaudeModel[]> {
   const abortController = new AbortController()
@@ -94,21 +105,9 @@ export async function listModels(): Promise<ClaudeModel[]> {
   })
   try {
     const models = new Map<string, ClaudeModel>()
-    for (const {
-      value,
-      resolvedModel,
-      displayName,
-    } of await session.supportedModels())
-      if (value !== 'default' && !models.has(value))
-        models.set(value, {
-          id: value,
-          name:
-            resolvedModel && resolvedModel !== value
-              ? `${value} (${resolvedModel})`
-              : displayName === value
-                ? value
-                : `${displayName} (${value})`,
-        })
+    for (const model of await session.supportedModels())
+      if (model.value !== 'default' && !models.has(model.value))
+        models.set(model.value, { id: model.value, name: modelName(model) })
     return [...models.values()]
   } catch (error) {
     console.error(error)

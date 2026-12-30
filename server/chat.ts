@@ -3,28 +3,23 @@ import {
   getSessionInfo,
   type McpSdkServerConfigWithInstance,
   query,
+  type SDKMessage,
 } from '@anthropic-ai/claude-agent-sdk'
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import {
-  CallToolRequestSchema,
-  type CallToolResult,
-  ListToolsRequestSchema,
-  type ListToolsResult,
-} from '@modelcontextprotocol/sdk/types.js'
-import { asc, eq } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import type { ChatPart, ChatView, RunEvent } from '../shared/types.ts'
 import { appTools } from './app-tools.ts'
+import { history, save, saveResult } from './chat-store.ts'
 import { claudeDir, claudeOptions } from './claude.ts'
 import { db } from './db.ts'
-import { type SiteTool, withTools } from './mcp.ts'
-import { chats, messages, type Site } from './schema.ts'
+import { withTools } from './mcp.ts'
+import { chats, type Site } from './schema.ts'
+import { siteServer } from './site-server.ts'
 import { WordPressError } from './wordpress.ts'
 
 type Chat = typeof chats.$inferSelect
 type Emit = (event: RunEvent) => Promise<unknown>
 
 const TOOL_PREFIX = 'mcp__site__'
-const HOUR = 60 * 60 * 1000
 
 const systemPrompt = (site: Site) =>
   `You manage the WordPress site "${site.name}" (${site.url}) for its owner, using the tools of that site.
@@ -46,85 +41,6 @@ You can read All-In-One Security and unlock an address, but not change its setti
 Today is ${new Date().toISOString().slice(0, 10)}.`
 
 const running = new Set<number>()
-
-const history = (chatId: number) =>
-  db
-    .select()
-    .from(messages)
-    .where(eq(messages.chatId, chatId))
-    .orderBy(asc(messages.id))
-    .all()
-
-const save = (chatId: number, role: 'user' | 'assistant', parts: ChatPart[]) =>
-  db.insert(messages).values({ chatId, role, parts }).run()
-
-function saveResult(
-  chatId: number,
-  toolId: string,
-  result: { isError: boolean; text: string },
-) {
-  for (const { id, parts } of history(chatId)) {
-    if (!parts.some((part) => part.type === 'tool' && part.id === toolId))
-      continue
-    db.update(messages)
-      .set({
-        parts: parts.map((part) =>
-          part.type === 'tool' && part.id === toolId
-            ? { ...part, result }
-            : part,
-        ),
-      })
-      .where(eq(messages.id, id))
-      .run()
-  }
-}
-
-const failure = (text: string): CallToolResult => ({
-  content: [{ type: 'text', text }],
-  isError: true,
-})
-
-/** The only MCP server Claude sees. It forwards calls to the site. */
-function siteServer(
-  tools: Map<string, SiteTool>,
-  signal: AbortSignal,
-): McpSdkServerConfigWithInstance {
-  const instance = new McpServer(
-    { name: 'site', version: '1.0.0' },
-    { capabilities: { tools: {} } },
-  )
-
-  async function call(name: string, args: Record<string, unknown>) {
-    const tool = tools.get(name)
-    if (!tool) return failure(`Unknown tool: ${name}`)
-    if (signal.aborted) return failure('The user stopped this run.')
-    try {
-      return (await tool.call(args)) as CallToolResult
-    } catch (error) {
-      return failure(error instanceof Error ? error.message : String(error))
-    }
-  }
-
-  instance.server.setRequestHandler(ListToolsRequestSchema, () => ({
-    // Without output schemas: the SDK would check results against them again.
-    tools: [...tools.values()].map(
-      ({ definition: { name, description, inputSchema } }) => ({
-        name,
-        description,
-        inputSchema,
-      }),
-    ) as ListToolsResult['tools'],
-  }))
-  // One at a time: edits to the same page must not overtake each other.
-  let queue: Promise<unknown> = Promise.resolve()
-  instance.server.setRequestHandler(CallToolRequestSchema, ({ params }) => {
-    const result = queue.then(() => call(params.name, params.arguments ?? {}))
-    queue = result
-    return result
-  })
-
-  return { type: 'sdk', name: 'site', instance, timeout: HOUR }
-}
 
 /** Claude Code deletes old sessions, so a chat can outlive its session. */
 async function startOrResume(chat: Chat, text: string) {
@@ -163,6 +79,40 @@ const resultText = (content: unknown): string =>
         .join('\n')
     : String(content ?? '')
 
+type AssistantMessage = Extract<SDKMessage, { type: 'assistant' }>
+type UserMessage = Extract<SDKMessage, { type: 'user' }>
+type ResultMessage = Extract<SDKMessage, { type: 'result' }>
+
+const chatParts = (message: AssistantMessage) =>
+  message.message.content.flatMap((block): ChatPart[] => {
+    if (block.type === 'text') return [{ type: 'text', text: block.text }]
+    if (block.type !== 'tool_use') return []
+    const { id, input } = block
+    const name = block.name.replace(TOOL_PREFIX, '')
+    return [{ type: 'tool', id, name, input, result: null }]
+  })
+
+function assistantProblem({ error }: AssistantMessage, parts: ChatPart[]) {
+  if (!error) return
+  const detail = parts.find((part) => part.type === 'text')?.text
+  return AI_ERRORS[error] ?? `Claude gagal menjawab. ${detail ?? error}`
+}
+
+function saveToolResults(chatId: number, { message }: UserMessage) {
+  if (typeof message.content === 'string') return
+  for (const block of message.content)
+    if (block.type === 'tool_result')
+      saveResult(chatId, block.tool_use_id, {
+        isError: block.is_error === true,
+        text: resultText(block.content),
+      })
+}
+
+const resultProblem = (message: ResultMessage) =>
+  message.is_error
+    ? `Claude berhenti: ${message.subtype === 'success' ? message.result : message.errors.join(' ')}`
+    : undefined
+
 async function askClaude(
   chat: Chat,
   site: Site,
@@ -175,7 +125,43 @@ async function askClaude(
   save(chat.id, 'user', [{ type: 'text', text }])
   await emit({ type: 'saved' })
 
+  // The first problem explains the later ones best.
   let problem: string | undefined
+
+  /** Stores one message of Claude Code, and passes it on to the browser. */
+  async function handle(message: SDKMessage) {
+    switch (message.type) {
+      case 'system':
+        if (message.subtype === 'init')
+          db.update(chats)
+            .set({ sessionId: message.session_id })
+            .where(eq(chats.id, chat.id))
+            .run()
+        return
+      case 'stream_event': {
+        const { event } = message
+        if (
+          event.type === 'content_block_delta' &&
+          event.delta.type === 'text_delta'
+        )
+          await emit({ type: 'delta', text: event.delta.text })
+        return
+      }
+      case 'assistant': {
+        const parts = chatParts(message)
+        problem ??= assistantProblem(message, parts)
+        if (message.error || !parts.length) return
+        save(chat.id, 'assistant', parts)
+        return emit({ type: 'saved' })
+      }
+      case 'user':
+        saveToolResults(chat.id, message)
+        return emit({ type: 'saved' })
+      case 'result':
+        problem ??= resultProblem(message)
+    }
+  }
+
   for await (const message of query({
     prompt,
     options: {
@@ -186,52 +172,8 @@ async function askClaude(
       mcpServers: { site: server },
       includePartialMessages: true,
     },
-  })) {
-    if (message.type === 'system' && message.subtype === 'init') {
-      db.update(chats)
-        .set({ sessionId: message.session_id })
-        .where(eq(chats.id, chat.id))
-        .run()
-    } else if (message.type === 'stream_event') {
-      const { event } = message
-      if (
-        event.type === 'content_block_delta' &&
-        event.delta.type === 'text_delta'
-      )
-        await emit({ type: 'delta', text: event.delta.text })
-    } else if (message.type === 'assistant') {
-      const parts = message.message.content.flatMap((block): ChatPart[] => {
-        if (block.type === 'text') return [{ type: 'text', text: block.text }]
-        if (block.type !== 'tool_use') return []
-        const { id, input } = block
-        const name = block.name.replace(TOOL_PREFIX, '')
-        return [{ type: 'tool', id, name, input, result: null }]
-      })
-      if (message.error) {
-        const detail = parts.find((part) => part.type === 'text')?.text
-        problem = AI_ERRORS[message.error] ?? `Claude gagal menjawab. ${detail}`
-      } else if (parts.length) {
-        save(chat.id, 'assistant', parts)
-        await emit({ type: 'saved' })
-      }
-    } else if (message.type === 'user') {
-      const { content } = message.message
-      if (typeof content === 'string') continue
-      for (const block of content)
-        if (block.type === 'tool_result')
-          saveResult(chat.id, block.tool_use_id, {
-            isError: block.is_error === true,
-            text: resultText(block.content),
-          })
-      await emit({ type: 'saved' })
-    } else if (message.type === 'result' && message.is_error) {
-      const detail =
-        message.subtype === 'success'
-          ? message.result
-          : message.errors.join(' ')
-      throw new WordPressError(problem ?? `Claude berhenti: ${detail}`)
-    }
-  }
+  }))
+    await handle(message)
   if (problem) throw new WordPressError(problem)
 }
 

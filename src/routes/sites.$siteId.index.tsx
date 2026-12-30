@@ -1,32 +1,24 @@
 import { createFileRoute, getRouteApi, useRouter } from '@tanstack/react-router'
-import { DownloadIcon, ExternalLinkIcon, RefreshCwIcon } from 'lucide-react'
+import { RefreshCwIcon } from 'lucide-react'
 import { api, errorMessage, useAction } from '@/api'
+import { TextLink } from '@/components/links'
 import { ConfirmButton, ErrorNote, Page } from '@/components/page'
+import { PluginItem } from '@/components/plugin-item'
 import { PluginReports } from '@/components/plugin-reports'
+import { ConnectorNotice } from '@/components/setup-notice'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Card,
   CardAction,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import { Field, FieldLabel } from '@/components/ui/field'
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemTitle,
-} from '@/components/ui/item'
+import { ItemGroup } from '@/components/ui/item'
 import { Spinner } from '@/components/ui/spinner'
-import { Switch } from '@/components/ui/switch'
-import type { PluginStatus, SiteStatus } from '../../shared/types'
+import type { SiteStatus } from '../../shared/types'
 
 export const Route = createFileRoute('/sites/$siteId/')({
   loader: ({ params }) =>
@@ -43,57 +35,18 @@ function Updates() {
   return status ? <UpdateList {...status} /> : <ConnectorMissing />
 }
 
-function SiteLink({ url }: { url: string }) {
-  return (
-    <a
-      href={url}
-      target="_blank"
-      rel="noreferrer"
-      className="inline-flex items-center gap-1 underline underline-offset-4"
-    >
-      {url}
-      <ExternalLinkIcon className="size-3.5" aria-hidden />
-    </a>
-  )
-}
-
 function ConnectorMissing() {
   const site = siteRoute.useLoaderData()
   const router = useRouter()
-  const { busy, run } = useAction()
   return (
-    <Page title={site.name} description={<SiteLink url={site.url} />}>
-      <Card>
-        <CardHeader>
-          <CardTitle>Update belum tersedia</CardTitle>
-          <CardDescription>
-            Situs ini sudah terhubung. Untuk mengatur update WordPress dan
-            plugin dari sini, pasang plugin WP Manage Connector: unduh, unggah
-            di wp-admin lewat Plugins, Add New, Upload Plugin, lalu aktifkan.
-          </CardDescription>
-        </CardHeader>
-        <CardFooter className="flex-wrap gap-2">
-          <Button
-            render={<a href="/api/connector.zip" download />}
-            nativeButton={false}
-          >
-            <DownloadIcon data-icon="inline-start" />
-            Unduh connector
-          </Button>
-          <Button
-            variant="outline"
-            disabled={busy !== null}
-            onClick={() => run('check', () => router.invalidate())}
-          >
-            {busy ? (
-              <Spinner data-icon="inline-start" />
-            ) : (
-              <RefreshCwIcon data-icon="inline-start" />
-            )}
-            Cek lagi
-          </Button>
-        </CardFooter>
-      </Card>
+    <Page
+      title={site.name}
+      description={<TextLink href={site.url}>{site.url}</TextLink>}
+    >
+      <ConnectorNotice
+        feature="update WordPress dan plugin, data SEO, dan keamanan"
+        onRetry={() => router.invalidate()}
+      />
     </Page>
   )
 }
@@ -141,7 +94,7 @@ function UpdateList({ core, php, plugins }: SiteStatus) {
   return (
     <Page
       title={site.name}
-      description={<SiteLink url={site.url} />}
+      description={<TextLink href={site.url}>{site.url}</TextLink>}
       actions={
         <div className="flex flex-wrap gap-2">
           <Button
@@ -263,82 +216,5 @@ function UpdateList({ core, php, plugins }: SiteStatus) {
         </CardContent>
       </Card>
     </Page>
-  )
-}
-
-function PluginItem({
-  plugin,
-  disabled,
-  onUpdate,
-  onActive,
-  onAutoUpdate,
-}: {
-  plugin: PluginStatus
-  disabled: boolean
-  onUpdate: () => void
-  onActive: (active: boolean) => void
-  onAutoUpdate: (enabled: boolean) => void
-}) {
-  const switchId = `auto-${plugin.file}`
-  const forPlugin = <span className="sr-only"> {plugin.name}</span>
-  return (
-    <Item variant="outline" role="listitem">
-      <ItemContent className="min-w-48">
-        <ItemTitle className="flex-wrap">
-          {plugin.name}
-          {!plugin.active && <Badge variant="outline">Nonaktif</Badge>}
-          {plugin.newVersion && (
-            <Badge variant="secondary">Versi {plugin.newVersion}</Badge>
-          )}
-        </ItemTitle>
-        <ItemDescription>
-          Versi {plugin.version}
-          {plugin.newVersion &&
-            !plugin.canUpdate &&
-            '. Update butuh lisensi aktif.'}
-        </ItemDescription>
-      </ItemContent>
-      <ItemActions className="flex-wrap">
-        <Field orientation="horizontal" className="w-auto">
-          <Switch
-            id={switchId}
-            checked={plugin.autoUpdate}
-            disabled={disabled}
-            onCheckedChange={onAutoUpdate}
-          />
-          <FieldLabel htmlFor={switchId}>
-            Otomatis<span className="sr-only"> update {plugin.name}</span>
-          </FieldLabel>
-        </Field>
-        {plugin.newVersion && plugin.canUpdate && (
-          <Button size="sm" disabled={disabled} onClick={onUpdate}>
-            Update{forPlugin}
-          </Button>
-        )}
-        {!plugin.self &&
-          (plugin.active ? (
-            <ConfirmButton
-              variant="outline"
-              size="sm"
-              disabled={disabled}
-              title={`Nonaktifkan ${plugin.name}?`}
-              description="Fitur dari plugin ini langsung berhenti di situsmu."
-              confirmLabel="Nonaktifkan"
-              onConfirm={() => onActive(false)}
-            >
-              Nonaktifkan{forPlugin}
-            </ConfirmButton>
-          ) : (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={disabled}
-              onClick={() => onActive(true)}
-            >
-              Aktifkan{forPlugin}
-            </Button>
-          ))}
-      </ItemActions>
-    </Item>
   )
 }

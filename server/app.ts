@@ -1,19 +1,18 @@
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import { and, desc, eq } from 'drizzle-orm'
-import { strToU8, zipSync } from 'fflate'
 import { type Context, Hono } from 'hono'
 import { streamSSE } from 'hono/streaming'
 import { z } from 'zod'
 import type { SiteView } from '../shared/types.ts'
 import { forgetSession, runChat, viewChat } from './chat.ts'
 import { getClaudeSettings, listModels, setModel } from './claude.ts'
+import * as connector from './connector.ts'
+import { connectorZip } from './connector-zip.ts'
 import { db } from './db.ts'
 import { withTools } from './mcp.ts'
 import { chats, type Site, sites } from './schema.ts'
 import { getSearchReport } from './search-console.ts'
 import { siteInput } from './site-input.ts'
-import * as wordpress from './wordpress.ts'
+import { WordPressError } from './wordpress.ts'
 
 class HttpError extends Error {
   readonly status: 400 | 403 | 404 | 409
@@ -32,7 +31,7 @@ app.onError((error, c) => {
     return c.json({ message: error.message }, error.status)
   if (error instanceof z.ZodError)
     return c.json({ message: error.issues[0]?.message }, 400)
-  if (error instanceof wordpress.WordPressError)
+  if (error instanceof WordPressError)
     return c.json({ message: error.message }, 502)
   console.error(error)
   return c.json({ message: 'Terjadi error di aplikasi.' }, 500)
@@ -98,17 +97,12 @@ function assertUrlFree(url: string, ownId?: number) {
 }
 
 app.get('/api/connector.zip', (c) => {
-  const path = 'wp-manage-connector/wp-manage-connector.php'
-  const source = readFileSync(
-    fileURLToPath(new URL(`../wordpress/${path}`, import.meta.url)),
-    'utf8',
-  )
   c.header('Content-Type', 'application/zip')
   c.header(
     'Content-Disposition',
     'attachment; filename="wp-manage-connector.zip"',
   )
-  return c.body(new Uint8Array(zipSync({ [path]: strToU8(source) })))
+  return c.body(connectorZip())
 })
 
 app.get('/api/claude', (c) => c.json(getClaudeSettings()))
@@ -148,7 +142,7 @@ app.post('/api/sites', async (c) => {
   const input = await body(c, siteInput)
   if (!input.appPassword) throw new HttpError(400, 'Isi Application Password.')
   assertUrlFree(input.url)
-  await wordpress.checkConnection(input)
+  await connector.checkConnection(input)
   return c.json(viewSite(db.insert(sites).values(input).returning().get()), 201)
 })
 
@@ -171,7 +165,7 @@ app.put('/api/sites/:siteId', async (c) => {
     ...input,
     appPassword: input.appPassword || site.appPassword,
   }
-  await wordpress.checkConnection(changed)
+  await connector.checkConnection(changed)
   return c.json(
     viewSite(
       db
@@ -194,7 +188,7 @@ app.delete('/api/sites/:siteId', async (c) => {
 
 app.get('/api/sites/:siteId/status', async (c) =>
   c.json(
-    await wordpress.getStatus(findSite(c), c.req.query('refresh') === '1'),
+    await connector.getStatus(findSite(c), c.req.query('refresh') === '1'),
   ),
 )
 
@@ -203,29 +197,29 @@ app.get('/api/sites/:siteId/search-console', async (c) =>
 )
 
 app.get('/api/sites/:siteId/seo', async (c) =>
-  c.json(await wordpress.getSeo(findSite(c))),
+  c.json(await connector.getSeo(findSite(c))),
 )
 
 app.post('/api/sites/:siteId/seo-audit', async (c) =>
-  c.json(await wordpress.getSeo(findSite(c), true)),
+  c.json(await connector.getSeo(findSite(c), true)),
 )
 
 app.get('/api/sites/:siteId/security', async (c) =>
-  c.json(await wordpress.getSecurity(findSite(c))),
+  c.json(await connector.getSecurity(findSite(c))),
 )
 
 app.post('/api/sites/:siteId/unlock-ip', async (c) => {
   const { ip } = await body(c, z.object({ ip: z.string().min(1) }))
-  await wordpress.unlockIp(findSite(c), ip)
+  await connector.unlockIp(findSite(c), ip)
   return c.json({})
 })
 
 app.post('/api/sites/:siteId/update-core', async (c) =>
-  c.json(await wordpress.updateCore(findSite(c))),
+  c.json(await connector.updateCore(findSite(c))),
 )
 
 app.post('/api/sites/:siteId/upgrade-database', async (c) => {
-  await wordpress.upgradeDatabase(findSite(c))
+  await connector.upgradeDatabase(findSite(c))
   return c.json({})
 })
 
@@ -233,19 +227,19 @@ const pluginInput = z.object({ plugin: z.string().min(1) })
 
 app.post('/api/sites/:siteId/update-plugin', async (c) => {
   const { plugin } = await body(c, pluginInput)
-  await wordpress.updatePlugin(findSite(c), plugin)
+  await connector.updatePlugin(findSite(c), plugin)
   return c.json({})
 })
 
 app.post('/api/sites/:siteId/plugin-active', async (c) => {
   const input = await body(c, pluginInput.extend({ active: z.boolean() }))
-  await wordpress.setPluginActive(findSite(c), input.plugin, input.active)
+  await connector.setPluginActive(findSite(c), input.plugin, input.active)
   return c.json({})
 })
 
 app.post('/api/sites/:siteId/plugin-auto-update', async (c) => {
   const input = await body(c, pluginInput.extend({ enabled: z.boolean() }))
-  await wordpress.setPluginAutoUpdate(findSite(c), input.plugin, input.enabled)
+  await connector.setPluginAutoUpdate(findSite(c), input.plugin, input.enabled)
   return c.json({})
 })
 

@@ -1,8 +1,7 @@
 import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
-import { DownloadIcon, ExternalLinkIcon } from 'lucide-react'
+import { ButtonLink, ConnectorDownload } from '@/components/links'
 import { Page } from '@/components/page'
 import { SiteForm } from '@/components/site-form'
-import { Button } from '@/components/ui/button'
 import {
   Card,
   CardContent,
@@ -30,8 +29,9 @@ function NewSite() {
         <CardContent>
           <ul className="flex list-disc flex-col gap-2 pl-5">
             <li>
-              Menu Update dan edit artikel lewat Prompt: WP Manage Connector.
-              Unggah di wp-admin lewat Plugins, Add New, Upload Plugin.
+              Update, SEO, keamanan, Search Console, dan edit artikel lewat
+              Prompt: WP Manage Connector. Unggah di wp-admin lewat Plugins, Add
+              New, Upload Plugin.
             </li>
             <li>
               Menu Prompt: aktifkan Elementor MCP di menu Elementor, Elementor
@@ -40,27 +40,10 @@ function NewSite() {
           </ul>
         </CardContent>
         <CardFooter className="flex-wrap gap-2">
-          <Button
-            render={<a href="/api/connector.zip" download />}
-            nativeButton={false}
-          >
-            <DownloadIcon data-icon="inline-start" />
-            Unduh connector
-          </Button>
-          <Button
-            variant="outline"
-            render={
-              <a
-                href="https://github.com/WordPress/mcp-adapter/releases/latest"
-                target="_blank"
-                rel="noreferrer"
-              />
-            }
-            nativeButton={false}
-          >
+          <ConnectorDownload />
+          <ButtonLink href="https://github.com/WordPress/mcp-adapter/releases/latest">
             MCP Adapter
-            <ExternalLinkIcon data-icon="inline-end" />
-          </Button>
+          </ButtonLink>
         </CardFooter>
       </Card>
       <Card>

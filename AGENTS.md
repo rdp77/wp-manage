@@ -1,0 +1,76 @@
+# WP Manage: rules for agents
+
+A local web app to manage WordPress sites. Read `README.md` for what it does and how it runs.
+
+These rules apply to every change. When two rules conflict, choose the simpler code.
+
+## Code
+
+**Keep it simple**
+
+- Write the least code that solves the actual request. Add no options, layers or abstractions for later.
+- Use the platform and the installed libraries before writing your own helper or adding a dependency.
+- Return early instead of nesting. Give a function one job. Biome rejects a cognitive complexity above 15 and nested ternaries; split the function instead of silencing the rule.
+
+**Keep it readable**
+
+- Choose names that say what a thing is or does. Avoid abbreviations.
+- Comment only what the code cannot say: a reason, a limit, or odd behaviour of WordPress or a plugin.
+- Write code, comments and documentation in English. Write text the user sees in plain Indonesian.
+
+**Keep it maintainable**
+
+- Put one topic in a file. Consider a split at about 300 lines.
+- Search for an existing helper or component before writing one. Do not keep the same logic in two places.
+- Types used by both server and browser belong in `shared/types.ts`.
+- Remove code that is no longer used. `pnpm knip` finds it.
+
+**Keep it robust**
+
+- Validate everything that enters the server with Zod. In the connector, use REST `args` and a `permission_callback` on every route.
+- Handle the failures that really happen: site unreachable, plugin missing or outdated, login refused, timeout. Tell the user what happened and what to do next.
+- Never hide an error or report success without checking. One failing site or plugin must not break the rest of the page.
+- Internal classes of other plugins can change with any update. Catch `Throwable` around them in the connector.
+- Never send a stored Application Password to the browser, to Claude, or to another domain.
+- Add or adjust a test in `server/app.test.ts` when server behaviour changes.
+
+## Interface
+
+- Build with shadcn/ui from `src/components/ui`. Add a missing one with `pnpm dlx shadcn@latest add <name>`, and do not edit those files.
+- Use the shared components, so the same thing looks the same everywhere:
+
+| Need                              | Use                                                      |
+| --------------------------------- | -------------------------------------------------------- |
+| Page with title and actions       | `Page` in `page.tsx`                                     |
+| Section of a page                 | `Card` with header, content and footer                   |
+| Key number                        | `Stat` in `stat.tsx`                                     |
+| Error                             | `ErrorNote` in `page.tsx`                                |
+| Something missing on the site     | `SetupNotice` or `ConnectorNotice` in `setup-notice.tsx` |
+| Long list that starts closed      | `Details` in `details.tsx`                               |
+| Link to another website           | `TextLink` or `ButtonLink` in `links.tsx`                |
+| Risky action                      | `ConfirmButton` in `page.tsx`                            |
+| Numbers and dates                 | `src/format.ts`                                          |
+| Loading data after the page opens | `useApi` in `src/api.ts`                                 |
+| Running an action                 | `useAction` in `src/api.ts`                              |
+
+- Use theme colours such as `text-muted-foreground`, never fixed ones. Space with `gap-*`.
+- Every view needs a loading, an empty and an error state.
+- It must work at 360 px wide, in dark mode, and with the keyboard.
+- Keep the menu at the top. Do not add a sidebar.
+
+## Where things are
+
+- `server/app.ts`: API routes. `wordpress.ts`: calls to a site and their errors. `connector.ts`: what the app asks of a site.
+- `server/chat.ts`: a prompt run. `app-tools.ts`: tools this app gives Claude.
+- `src/routes`: pages. `src/components`: shared parts.
+- `wordpress/wp-manage-connector`: the WordPress plugin, one file per feature in `includes`. Raise its version when its behaviour changes.
+
+## Before you finish
+
+```sh
+pnpm lint && pnpm build && pnpm knip && pnpm test
+```
+
+- Look at interface changes in a real browser. Try connector changes on a throwaway WordPress, never on a site of the user.
+- Update `README.md` when usage changes.
+- Say what you did not test. Commit only when the user asks.

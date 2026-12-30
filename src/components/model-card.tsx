@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react'
-import { api, errorMessage, useAction } from '@/api'
+import { api, useAction, useApi } from '@/api'
 import { ErrorNote } from '@/components/page'
 import {
   Card,
@@ -17,6 +16,7 @@ import {
   ComboboxList,
 } from '@/components/ui/combobox'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
+import { formatNumber } from '@/format'
 import type { ClaudeModel, ClaudeSettings } from '../../shared/types'
 
 type Option = { id: string | null; name: string }
@@ -28,15 +28,10 @@ export function ModelCard({
   settings: ClaudeSettings
   onSaved: () => unknown
 }) {
-  const [models, setModels] = useState<ClaudeModel[] | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
+  const { result } = useApi<ClaudeModel[]>('/claude/models')
   const { busy, error, run } = useAction()
-
-  useEffect(() => {
-    api<ClaudeModel[]>('GET', '/claude/models')
-      .then(setModels)
-      .catch((cause) => setLoadError(errorMessage(cause)))
-  }, [])
+  const models = result && 'data' in result ? result.data : null
+  const loadError = result && 'error' in result ? result.error : null
 
   const automatic: Option = {
     id: null,
@@ -49,6 +44,12 @@ export function ModelCard({
         name: settings.model,
       })
     : automatic
+
+  let status = 'Mengambil daftar model dari Claude Code…'
+  if (busy) status = 'Menyimpan…'
+  else if (models)
+    status = `${formatNumber(models.length)} model tersedia. Ketik untuk mencari.`
+  else if (loadError) status = ''
 
   return (
     <Card>
@@ -93,13 +94,7 @@ export function ModelCard({
             </ComboboxContent>
           </Combobox>
           <FieldDescription id="model-status" role="status">
-            {busy
-              ? 'Menyimpan…'
-              : models
-                ? `${models.length} model tersedia. Ketik untuk mencari.`
-                : loadError
-                  ? ''
-                  : 'Mengambil daftar model dari Claude Code…'}
+            {status}
           </FieldDescription>
         </Field>
         <ErrorNote>{error ?? loadError}</ErrorNote>

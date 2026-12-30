@@ -12,14 +12,12 @@ import {
   PlusIcon,
   SquareIcon,
   Trash2Icon,
-  WrenchIcon,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api, errorMessage, runChat } from '@/api'
+import { ChatMessages } from '@/components/chat-messages'
 import { ConfirmButton, ErrorNote } from '@/components/page'
-import { Bubble, BubbleContent } from '@/components/ui/bubble'
 import { Button } from '@/components/ui/button'
-import { CodeBlock, CodeBlockContent } from '@/components/ui/code-block'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -40,31 +38,7 @@ import {
   InputGroupButton,
   InputGroupTextarea,
 } from '@/components/ui/input-group'
-import { Message, MessageContent } from '@/components/ui/message'
-import {
-  MessageScroller,
-  MessageScrollerButton,
-  MessageScrollerContent,
-  MessageScrollerItem,
-  MessageScrollerProvider,
-  MessageScrollerViewport,
-} from '@/components/ui/message-scroller'
-import {
-  Trace,
-  TraceCollapsible,
-  TraceCollapsibleContent,
-  TraceCollapsibleTrigger,
-  TraceDescription,
-  TraceIcon,
-  TraceLine,
-  TraceTitle,
-} from '@/components/ui/trace'
-import type {
-  ChatPart,
-  ChatSummary,
-  ChatView,
-  ClaudeSettings,
-} from '../../shared/types'
+import type { ChatSummary, ChatView, ClaudeSettings } from '../../shared/types'
 
 export const Route = createFileRoute('/sites/$siteId/prompt')({
   validateSearch: (search): { chat?: number } =>
@@ -224,49 +198,11 @@ function Prompt() {
 
       <div className="min-h-0 flex-1">
         {chat ? (
-          <MessageScrollerProvider
+          <ChatMessages
             key={chat.id}
-            autoScroll
-            defaultScrollPosition="end"
-          >
-            <MessageScroller>
-              <MessageScrollerViewport>
-                <MessageScrollerContent aria-busy={running} className="gap-5">
-                  {chat.messages.map((message) => (
-                    <MessageScrollerItem
-                      key={message.id}
-                      messageId={String(message.id)}
-                      scrollAnchor={message.role === 'user'}
-                    >
-                      {message.role === 'user' ? (
-                        <UserMessage parts={message.parts} />
-                      ) : (
-                        <AssistantMessage
-                          parts={message.parts}
-                          running={running}
-                        />
-                      )}
-                    </MessageScrollerItem>
-                  ))}
-                  {running && (
-                    <MessageScrollerItem messageId="live">
-                      {run.text ? (
-                        <AssistantMessage
-                          parts={[{ type: 'text', text: run.text }]}
-                          running
-                        />
-                      ) : (
-                        <p role="status" className="shimmer text-sm">
-                          Claude sedang bekerja…
-                        </p>
-                      )}
-                    </MessageScrollerItem>
-                  )}
-                </MessageScrollerContent>
-              </MessageScrollerViewport>
-              <MessageScrollerButton aria-label="Ke pesan terakhir" />
-            </MessageScroller>
-          </MessageScrollerProvider>
+            messages={chat.messages}
+            liveText={running ? run.text : null}
+          />
         ) : (
           <Empty className="h-full">
             <EmptyHeader>
@@ -344,100 +280,5 @@ function Prompt() {
         </InputGroup>
       </form>
     </div>
-  )
-}
-
-function UserMessage({ parts }: { parts: ChatPart[] }) {
-  return (
-    <Message align="end">
-      <MessageContent>
-        <span className="sr-only">Kamu:</span>
-        <Bubble align="end" variant="muted">
-          <BubbleContent className="whitespace-pre-wrap">
-            {parts.map((part) => (part.type === 'text' ? part.text : ''))}
-          </BubbleContent>
-        </Bubble>
-      </MessageContent>
-    </Message>
-  )
-}
-
-function AssistantMessage({
-  parts,
-  running,
-}: {
-  parts: ChatPart[]
-  running: boolean
-}) {
-  return (
-    <Message>
-      <MessageContent>
-        <span className="sr-only">Claude:</span>
-        {parts.map((part, index) =>
-          part.type === 'text' ? (
-            // biome-ignore lint/suspicious/noArrayIndexKey: parts keep their order
-            <p key={index} className="whitespace-pre-wrap leading-relaxed">
-              {part.text}
-            </p>
-          ) : (
-            <Trace key={part.id}>
-              <ToolRow part={part} running={running} />
-            </Trace>
-          ),
-        )}
-      </MessageContent>
-    </Message>
-  )
-}
-
-const json = (value: unknown) => JSON.stringify(value, null, 2)
-
-function ToolRow({
-  part: { name, input, result },
-  running,
-}: {
-  part: Extract<ChatPart, { type: 'tool' }>
-  running: boolean
-}) {
-  const active = !result && running
-  const line = (
-    <TraceLine
-      status={active ? 'running' : result?.isError ? 'error' : undefined}
-    >
-      <TraceIcon>
-        <WrenchIcon />
-      </TraceIcon>
-      <TraceTitle>{name}</TraceTitle>
-      <TraceDescription>
-        {active
-          ? 'berjalan'
-          : !result
-            ? 'dihentikan'
-            : result.isError
-              ? 'tidak berhasil'
-              : 'selesai'}
-      </TraceDescription>
-    </TraceLine>
-  )
-  if (!result) return line
-  return (
-    <TraceCollapsible>
-      <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
-      <TraceCollapsibleContent className="flex flex-col gap-2">
-        <CodeBlock size="sm">
-          <CodeBlockContent wrap className="max-h-64">
-            {json(input)}
-          </CodeBlockContent>
-        </CodeBlock>
-        <CodeBlock
-          size="sm"
-          variant={result.isError ? 'destructive' : 'default'}
-        >
-          <CodeBlockContent wrap className="max-h-64">
-            {result.text}
-          </CodeBlockContent>
-        </CodeBlock>
-      </TraceCollapsibleContent>
-    </TraceCollapsible>
   )
 }

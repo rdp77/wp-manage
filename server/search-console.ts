@@ -4,11 +4,11 @@ import type {
   SearchResult,
 } from '../shared/types.ts'
 import {
-  type Credentials,
+  reportOrMissing,
   type SearchConsoleRow,
   searchConsole,
-  WordPressError,
-} from './wordpress.ts'
+} from './connector.ts'
+import type { Credentials } from './wordpress.ts'
 
 const DAYS = 28
 const DAY = 24 * 60 * 60 * 1000
@@ -74,21 +74,11 @@ async function getReport(
   }
 }
 
-const MISSING = {
-  rest_no_route: 'connector',
-  wpmc_no_site_kit: 'site-kit',
-  wpmc_site_kit_disconnected: 'google-account',
-} as const
-
-export async function getSearchReport(
+export const getSearchReport = (
   site: Credentials,
   now = Date.now(),
-): Promise<SearchResult> {
-  try {
-    return { report: await getReport(site, now) }
-  } catch (error) {
-    if (error instanceof WordPressError && error.code && error.code in MISSING)
-      return { missing: MISSING[error.code as keyof typeof MISSING] }
-    throw error
-  }
-}
+): Promise<SearchResult> =>
+  reportOrMissing(getReport(site, now), {
+    wpmc_no_site_kit: 'site-kit',
+    wpmc_site_kit_disconnected: 'google-account',
+  })

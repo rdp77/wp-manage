@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { RunEvent } from '../shared/types'
 
 async function send(
@@ -71,4 +71,33 @@ export function useAction() {
     }
   }
   return { busy, error, run }
+}
+
+export type Loaded<T> = { data: T } | { error: string } | null
+
+/** Loads data after the page is shown. The result is null while loading. */
+export function useApi<T>(path: string) {
+  const [result, setResult] = useState<Loaded<T>>(null)
+  const [attempt, setAttempt] = useState(0)
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new attempt loads again
+  useEffect(() => {
+    let active = true
+    setResult(null)
+    api<T>('GET', path)
+      .then(
+        (data) => ({ data }),
+        (cause) => ({ error: errorMessage(cause) }),
+      )
+      .then((loaded) => {
+        if (active) setResult(loaded)
+      })
+    return () => {
+      active = false
+    }
+  }, [path, attempt])
+
+  const reload = useCallback(() => setAttempt((n) => n + 1), [])
+  const setData = useCallback((data: T) => setResult({ data }), [])
+  return { result, reload, setData }
 }

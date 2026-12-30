@@ -1,7 +1,7 @@
 import { z } from 'zod'
+import * as connector from './connector.ts'
 import type { SiteTool } from './mcp.ts'
 import type { Site } from './schema.ts'
-import * as wordpress from './wordpress.ts'
 
 const date = z.iso.date()
 
@@ -42,7 +42,7 @@ export const appTools = (site: Site): [string, SiteTool][] => [
         .describe('Ask wordpress.org again instead of using cached results.'),
     }),
     async ({ refresh }) => {
-      const status = await wordpress.getStatus(site, refresh)
+      const status = await connector.getStatus(site, refresh)
       return (
         status ?? 'The WP Manage Connector plugin is not active on this site.'
       )
@@ -52,7 +52,7 @@ export const appTools = (site: Site): [string, SiteTool][] => [
     'wp-manage-update-wordpress',
     'Updates WordPress itself to the newest version, including its database. Makes no backup.',
     z.object({}),
-    () => wordpress.updateCore(site),
+    () => connector.updateCore(site),
   ),
   tool(
     'wp-manage-update-plugin',
@@ -63,7 +63,7 @@ export const appTools = (site: Site): [string, SiteTool][] => [
         .min(1)
         .describe('The "file" of the plugin, from wp-manage-check-updates.'),
     }),
-    ({ plugin }) => wordpress.updatePlugin(site, plugin),
+    ({ plugin }) => connector.updatePlugin(site, plugin),
   ),
   tool(
     'wp-manage-search-console',
@@ -76,7 +76,7 @@ export const appTools = (site: Site): [string, SiteTool][] => [
         .optional(),
       limit: z.number().int().min(1).max(1000).default(100),
     }),
-    (query) => wordpress.searchConsole(site, query),
+    (query) => connector.searchConsole(site, query),
   ),
   tool(
     'wp-manage-save-seo',
@@ -94,7 +94,7 @@ export const appTools = (site: Site): [string, SiteTool][] => [
         .describe('Separate several with commas. The first is the main one.'),
     }),
     async ({ postId, ...fields }) => {
-      await wordpress.saveSeo(site, postId, fields)
+      await connector.saveSeo(site, postId, fields)
       return { saved: fields }
     },
   ),
@@ -102,12 +102,12 @@ export const appTools = (site: Site): [string, SiteTool][] => [
     'wp-manage-security-status',
     'Reads All-In-One Security: its score, the protections that are off, the locked IP addresses, and the failed logins of the last week. Never recommend a protection with blocksThisApp: it would lock this app out of the site.',
     z.object({}),
-    () => wordpress.getSecurity(site),
+    () => connector.getSecurity(site),
   ),
   tool(
     'wp-manage-unlock-ip',
     'Unlocks an IP address that All-In-One Security locked out after failed logins.',
     z.object({ ip: z.string().describe('One of the locked addresses.') }),
-    ({ ip }) => wordpress.unlockIp(site, ip),
+    ({ ip }) => connector.unlockIp(site, ip),
   ),
 ]

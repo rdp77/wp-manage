@@ -18,7 +18,7 @@ process.env.DATABASE_PATH = ':memory:'
 
 const { app } = await import('./app.ts')
 const { getSearchReport } = await import('./search-console.ts')
-const { getSecurity, getSeo, saveSeo } = await import('./wordpress.ts')
+const { getSecurity, getSeo, saveSeo } = await import('./connector.ts')
 const { siteInput } = await import('./site-input.ts')
 
 const readJson = async (request: IncomingMessage) => {
@@ -34,90 +34,125 @@ const listen = async (server: Server) => {
 const toolCalls: string[] = []
 let searchError: string | null = null
 let savedSeo: unknown
-const wordpress = createServer(async (request, response) => {
-  const message = await readJson(request)
-  const json = (data: unknown, status = 200) => {
-    response.writeHead(status, { 'Content-Type': 'application/json' })
-    response.end(JSON.stringify(data))
-  }
-  // A site at /plain has WordPress, but not the connector.
-  if (request.url?.startsWith('/plain/')) {
-    if (!request.url.includes('/wp/v2/users/me'))
-      return json({ code: 'rest_no_route', message: 'No route' }, 404)
-    const valid = `Basic ${Buffer.from('admin:secret').toString('base64')}`
-    return request.headers.authorization === valid
-      ? json({ id: 1 })
-      : json({ code: 'rest_not_logged_in' }, 401)
-  }
-  if (request.url?.includes('/wp-manage/v1/status'))
-    return json({ core: { version: '7.2' }, php: '8.3', plugins: [] })
-  if (/\/wp-manage\/v1\/(update-|upgrade-)/.test(request.url ?? '')) {
-    toolCalls.push(request.url?.match(/v1\/([a-z-]+)/)?.[1] ?? '')
-    return json({ version: '7.3' })
-  }
-  if (request.url?.includes('/wp-manage/v1/seo'))
-    return json({ code: 'wpmc_no_rank_math', message: 'no' }, 409)
-  if (request.url?.includes('/wp-manage/v1/security'))
-    return json({
+type Answer = { data: unknown; status?: number }
+
+const day = (date: string, clicks: number, position: number) => ({
+  keys: [date],
+  clicks,
+  impressions: clicks * 10,
+  ctr: 0.1,
+  position,
+})
+
+/** The REST routes of the fake site, by path. */
+const routes: Record<string, (message: unknown, url: URL) => Answer> = {
+  '/wp-manage/v1/status': () => ({
+    data: { core: { version: '7.2' }, php: '8.3', plugins: [] },
+  }),
+  '/wp-manage/v1/update-core': () => {
+    toolCalls.push('update-core')
+    return { data: { version: '7.3' } }
+  },
+  '/wp-manage/v1/upgrade-database': () => {
+    toolCalls.push('upgrade-database')
+    return { data: {} }
+  },
+  '/wp-manage/v1/seo': () => ({
+    data: { code: 'wpmc_no_rank_math', message: 'no' },
+    status: 409,
+  }),
+  '/wp-manage/v1/security': () => ({
+    data: {
       inactive: [
         { id: 'login-honeypot' },
         { id: 'disable-application-password' },
       ],
-    })
-  if (request.url?.includes('/rankmath/v1/updateMeta')) {
+    },
+  }),
+  '/wp-manage/v1/search-console': (_, { searchParams }) => {
+    if (searchError)
+      return { data: { code: searchError, message: 'no' }, status: 409 }
+    if (searchParams.get('dimensions') !== 'date') return { data: { rows: [] } }
+    return {
+      data: {
+        rows: [
+          day('2026-01-29', 5, 9),
+          day('2026-01-30', 10, 4),
+          day('2026-02-26', 30, 2),
+        ],
+      },
+    }
+  },
+  '/rankmath/v1/updateMeta': (message) => {
     savedSeo = message
-    return json({ slug: true })
-  }
-  if (request.url?.includes('/wp-manage/v1/search-console')) {
-    if (searchError) return json({ code: searchError, message: 'no' }, 409)
-    const { searchParams } = new URL(request.url, 'http://localhost')
-    if (searchParams.get('dimensions') !== 'date') return json({ rows: [] })
-    const day = (date: string, clicks: number, position: number) => ({
-      keys: [date],
-      clicks,
-      impressions: clicks * 10,
-      ctr: 0.1,
-      position,
-    })
-    return json({
-      rows: [
-        day('2026-01-29', 5, 9),
-        day('2026-01-30', 10, 4),
-        day('2026-02-26', 30, 2),
-      ],
-    })
-  }
-  if (request.method !== 'POST') return json({}, 405)
-  if (message.id === undefined) return response.writeHead(202).end()
+    return { data: { slug: true } }
+  },
+}
 
-  const reply = (result: unknown) =>
-    json({ jsonrpc: '2.0', id: message.id, result })
-  if (message.method === 'initialize')
-    return reply({
-      protocolVersion: message.params.protocolVersion,
-      capabilities: { tools: {} },
-      serverInfo: { name: 'fake', version: '1' },
-    })
-  if (message.method === 'tools/list')
-    return reply({
-      tools: [
-        {
-          name: 'list-pages',
-          inputSchema: { type: 'object' },
-          annotations: { readOnlyHint: true },
-        },
-        { name: 'delete-page', inputSchema: { type: 'object' } },
-      ],
-    })
-  if (message.method === 'tools/call') {
-    toolCalls.push(message.params.name)
-    return reply({ content: [{ type: 'text', text: 'done' }] })
+/** A site that has WordPress, but not the connector. */
+function answerPlainSite(path: string, authorization?: string): Answer {
+  if (path !== '/wp/v2/users/me')
+    return { data: { code: 'rest_no_route', message: 'No route' }, status: 404 }
+  const valid = `Basic ${Buffer.from('admin:secret').toString('base64')}`
+  return authorization === valid
+    ? { data: { id: 1 } }
+    : { data: { code: 'rest_not_logged_in' }, status: 401 }
+}
+
+type McpMessage = {
+  id?: number
+  method: string
+  params: { name: string; protocolVersion: string }
+}
+
+const mcpMethods: Record<string, (params: McpMessage['params']) => unknown> = {
+  initialize: ({ protocolVersion }) => ({
+    protocolVersion,
+    capabilities: { tools: {} },
+    serverInfo: { name: 'fake', version: '1' },
+  }),
+  'tools/list': () => ({
+    tools: [
+      {
+        name: 'list-pages',
+        inputSchema: { type: 'object' },
+        annotations: { readOnlyHint: true },
+      },
+      { name: 'delete-page', inputSchema: { type: 'object' } },
+    ],
+  }),
+  'tools/call': ({ name }) => {
+    toolCalls.push(name)
+    return { content: [{ type: 'text', text: 'done' }] }
+  },
+}
+
+function answerMcp({ id, method, params }: McpMessage): Answer {
+  const result = mcpMethods[method]?.(params)
+  return {
+    data: result
+      ? { jsonrpc: '2.0', id, result }
+      : { jsonrpc: '2.0', id, error: { code: -32601, message: 'no' } },
   }
-  json({
-    jsonrpc: '2.0',
-    id: message.id,
-    error: { code: -32601, message: 'no' },
+}
+
+const wordpress = createServer(async (request, response) => {
+  const message = await readJson(request)
+  const url = new URL(request.url ?? '/', 'http://localhost')
+  const [site, path] = url.pathname.split('/wp-json')
+
+  let answer: Answer
+  if (site === '/plain')
+    answer = answerPlainSite(path, request.headers.authorization)
+  else if (routes[path]) answer = routes[path](message, url)
+  else if (request.method !== 'POST') answer = { data: {}, status: 405 }
+  else if (message.id === undefined) return response.writeHead(202).end()
+  else answer = answerMcp(message)
+
+  response.writeHead(answer.status ?? 200, {
+    'Content-Type': 'application/json',
   })
+  response.end(JSON.stringify(answer.data))
 })
 
 let callCount = 0
