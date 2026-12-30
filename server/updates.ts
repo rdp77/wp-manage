@@ -2,10 +2,10 @@ import type { SiteStatus, UpdateItem, UpdateJob } from '../shared/types.ts'
 import { recordActivity } from './activity.ts'
 import * as connector from './connector.ts'
 import { findBrokenPage, findWorkingPages } from './health.ts'
-import { HttpError } from './http.ts'
 import { saveReport } from './reports.ts'
 import { prepareRollback, restorePreviousVersion } from './rollback.ts'
 import type { Site } from './schema.ts'
+import { assertSitesFree, lockSites } from './site-lock.ts'
 import { WordPressError } from './wordpress.ts'
 
 const RETRY_AFTER = 10_000
@@ -78,15 +78,6 @@ async function recover(
 let job: UpdateJob | null = null
 
 export const getUpdateJob = () => job
-export const isUpdating = () => job !== null && job.finishedAt === null
-
-function assertIdle() {
-  if (isUpdating())
-    throw new HttpError(
-      409,
-      'Update lain masih berjalan. Tunggu sampai selesai.',
-    )
-}
 
 /** The folder of a plugin, for when its name is not at hand. */
 const slug = (plugin: string) => plugin.split('/')[0]
@@ -102,18 +93,18 @@ const pluginUpdate = (
 })
 
 export async function updatePlugin(site: Site, plugin: string) {
-  assertIdle()
+  assertSitesFree()
   return runChecked(pluginUpdate(site, plugin), await findWorkingPages(site))
 }
 
 export async function updateCore(site: Site) {
-  assertIdle()
+  assertSitesFree()
   const run = () => connector.updateCore(site)
   return runChecked({ name: 'WordPress', run }, await findWorkingPages(site))
 }
 
 export async function restorePlugin(site: Site, plugin: string) {
-  assertIdle()
+  assertSitesFree()
   const run = () => restorePreviousVersion(site, plugin)
   return runChecked(
     { name: `Versi lama ${slug(plugin)}`, run },
@@ -226,7 +217,7 @@ export function startUpdates(
   sites: Site[],
   retryAfter = RETRY_AFTER,
 ): UpdateJob {
-  assertIdle()
+  const release = lockSites('Update')
   const items = sites.map(
     ({ id }): UpdateItem => ({
       siteId: id,
@@ -241,6 +232,7 @@ export function startUpdates(
     for (const item of items)
       if (item.state === 'waiting') item.state = 'skipped'
     started.finishedAt = new Date().toISOString()
+    release()
   })
   return started
 }

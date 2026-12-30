@@ -1,10 +1,11 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { listActivities } from './activity.ts'
+import { isAnyChatRunning } from './chat.ts'
 import * as connector from './connector.ts'
 import * as contentPlugins from './content-plugins.ts'
 import { getAtomicEditor, setAtomicEditor } from './elementor.ts'
-import { body, findSite } from './http.ts'
+import { body, findSite, HttpError } from './http.ts'
 import {
   checkAllPages,
   getIndexHistory,
@@ -26,6 +27,9 @@ import {
   suggestionsInput,
   suggestSeo,
 } from './seo-suggestions.ts'
+import { startBackup, startRestore } from './site-backup/job.ts'
+import { listBackups, removeBackup } from './site-backup/store.ts'
+import { assertSitesFree } from './site-lock.ts'
 
 import { restorePlugin, updateCore, updatePlugin } from './updates.ts'
 
@@ -178,6 +182,30 @@ siteRoutes.post('/merge-posts', async (c) => {
 siteRoutes.post('/restore-post', async (c) => {
   const { id } = await body(c, z.object({ id: z.number().int().positive() }))
   await restorePost(findSite(c), id)
+  return c.json({})
+})
+
+siteRoutes.get('/backups', async (c) => c.json(await listBackups(findSite(c))))
+
+siteRoutes.post('/backups', (c) => c.json(startBackup(findSite(c)).job, 202))
+
+siteRoutes.post('/restore-backup', async (c) => {
+  const site = findSite(c)
+  const { name, files, database } = await body(
+    c,
+    z
+      .object({ name: z.string(), files: z.boolean(), database: z.boolean() })
+      .refine((input) => input.files || input.database, 'Pilih isi backup.'),
+  )
+  if (isAnyChatRunning())
+    throw new HttpError(409, 'Tunggu sampai prompt yang berjalan selesai.')
+  return c.json(startRestore(site, name, { files, database }).job, 202)
+})
+
+siteRoutes.post('/delete-backup', async (c) => {
+  const { name } = await body(c, z.object({ name: z.string() }))
+  assertSitesFree()
+  await removeBackup(findSite(c), name)
   return c.json({})
 })
 

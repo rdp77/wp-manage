@@ -1,3 +1,4 @@
+import { gunzipSync } from 'node:zlib'
 import type { Site } from './schema.ts'
 
 export type Credentials = Pick<Site, 'url' | 'username' | 'appPassword'>
@@ -122,6 +123,34 @@ async function explainFailure(
     data?.message ?? `Situs menjawab dengan error HTTP ${status}.`,
     data?.code,
   )
+}
+
+/** Bytes from the connector, with what it says about them. */
+export type Part<T> = { header: T; bytes: Buffer }
+
+/** Calls a route of the connector that answers with bytes instead of JSON. */
+export async function requestParts<T>(
+  site: Credentials,
+  path: string,
+  body: Record<string, unknown>,
+): Promise<Part<T>[]> {
+  const route = CONNECTOR + path
+  const response = await send(site, route, body)
+  if (!response.ok || !response.headers.has('x-wpmc-bytes')) {
+    const data = (await response.json().catch(() => null)) as ErrorBody
+    throw await explainFailure(site, route, response, data)
+  }
+  const bytes = gunzipSync(Buffer.from(await response.arrayBuffer()))
+  const parts: Part<T>[] = []
+  for (let at = 0; at < bytes.length; ) {
+    const start = at + 4 + bytes.readUInt32BE(at)
+    const header = JSON.parse(bytes.toString('utf8', at + 4, start)) as T & {
+      length?: number
+    }
+    at = header.length === undefined ? bytes.length : start + header.length
+    parts.push({ header, bytes: bytes.subarray(start, at) })
+  }
+  return parts
 }
 
 /** Calls the REST API of the site. Every failure becomes a WordPressError. */

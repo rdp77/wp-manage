@@ -56,6 +56,7 @@ These rules apply to every change. When two rules conflict, choose the simpler c
 | Numbers and dates                            | `src/format.ts`                                          |
 | Loading data after the page opens            | `useApi` in `src/api.ts`                                 |
 | Updating everything on one or more sites     | `useUpdateJob` in `src/updates.ts`                       |
+| Following a backup or restore                | `useBackupJob` in `src/backup-job.ts`                    |
 | Following a prompt run                       | `useChatRun` in `src/chat-run.ts`                        |
 | Report of a plugin                           | `ReportCard` in `report-card.tsx`                        |
 | Showing the stored result while loading      | second argument of `useApi`                              |
@@ -76,6 +77,9 @@ These rules apply to every change. When two rules conflict, choose the simpler c
 - `server/reports.ts`: latest stored results. `monitor.ts`: checks while the app runs. `secrets.ts`: encryption.
 - `server/updates.ts`: updates with a check afterwards, for one or more sites. `health.ts`: whether pages open. `rollback.ts`: puts an old plugin version back.
 - `includes/recovery.php` in the connector runs before all plugins, without login or admin functions. Test every change to it with a plugin that stops WordPress from loading.
+- `server/site-backup`: backups of sites. `create.ts` makes one, `restore.ts` puts one back, `archive.ts` is the file format, `store.ts` the places and the limit, `job.ts` the one that runs. `server/backup.ts` is only the database of this app.
+- `server/site-lock.ts`: only one update, backup or restore at a time.
+- `restore/agent.php` in the connector restores without WordPress. Every action must survive being repeated or cut off. Test changes by stopping the app during the swap, and compare files and tables with the state before.
 - `server/merge.ts`: proposals to merge similar posts.
 - `server/backup.ts`: backup and restore of the database. List a new table in `TABLES`.
 - `server/elementor.ts`: calls to Elementor MCP, and the Atomic Editor.

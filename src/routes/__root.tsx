@@ -5,7 +5,7 @@ import {
   useParams,
 } from '@tanstack/react-router'
 import { cn } from 'cn'
-import { HouseIcon, SettingsIcon } from 'lucide-react'
+import { ArchiveIcon, HouseIcon, SettingsIcon } from 'lucide-react'
 import { buttonVariants } from '@/components/ui/button'
 
 export const Route = createRootRoute({ component: Root })
@@ -15,6 +15,12 @@ const PAGES = [
   { to: '/sites/$siteId/updates', label: 'Update' },
   { to: '/sites/$siteId/prompt', label: 'Prompt' },
   { to: '/sites/$siteId/seo', label: 'SEO' },
+] as const
+
+/** Only an icon on a phone, where the menu has little room. */
+const TOOLS = [
+  { to: '/sites/$siteId/backup', label: 'Backup', Icon: ArchiveIcon },
+  { to: '/sites/$siteId/settings', label: 'Pengaturan', Icon: SettingsIcon },
 ] as const
 
 function Root() {
@@ -51,19 +57,22 @@ function Root() {
                   {label}
                 </Link>
               ))}
-              <Link
-                to="/sites/$siteId/settings"
-                params={{ siteId }}
-                aria-label="Pengaturan"
-                className={cn(
-                  buttonVariants({ variant: 'ghost', size: 'sm' }),
-                  'max-sm:px-2',
-                )}
-                activeProps={{ className: 'bg-muted' }}
-              >
-                <SettingsIcon data-icon="inline-start" />
-                <span className="max-sm:hidden">Pengaturan</span>
-              </Link>
+              {TOOLS.map(({ to, label, Icon }) => (
+                <Link
+                  key={to}
+                  to={to}
+                  params={{ siteId }}
+                  aria-label={label}
+                  className={cn(
+                    buttonVariants({ variant: 'ghost', size: 'sm' }),
+                    'max-sm:px-1.5',
+                  )}
+                  activeProps={{ className: 'bg-muted' }}
+                >
+                  <Icon data-icon="inline-start" />
+                  <span className="max-sm:hidden">{label}</span>
+                </Link>
+              ))}
             </nav>
           )}
         </div>

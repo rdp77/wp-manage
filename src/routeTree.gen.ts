@@ -15,6 +15,7 @@ import { Route as SitesSiteIdRouteImport } from './routes/sites.$siteId'
 import { Route as SitesNewRouteImport } from './routes/sites.new'
 import { Route as SitesSiteIdIndexRouteImport } from './routes/sites.$siteId.index'
 import { Route as SitesSiteIdActivityRouteImport } from './routes/sites.$siteId.activity'
+import { Route as SitesSiteIdBackupRouteImport } from './routes/sites.$siteId.backup'
 import { Route as SitesSiteIdCleanupRouteImport } from './routes/sites.$siteId.cleanup'
 import { Route as SitesSiteIdPromptRouteImport } from './routes/sites.$siteId.prompt'
 import { Route as SitesSiteIdSeoRouteImport } from './routes/sites.$siteId.seo'
@@ -50,6 +51,11 @@ const SitesSiteIdIndexRoute = SitesSiteIdIndexRouteImport.update({
 const SitesSiteIdActivityRoute = SitesSiteIdActivityRouteImport.update({
   id: '/activity',
   path: '/activity',
+  getParentRoute: () => SitesSiteIdRoute,
+} as any)
+const SitesSiteIdBackupRoute = SitesSiteIdBackupRouteImport.update({
+  id: '/backup',
+  path: '/backup',
   getParentRoute: () => SitesSiteIdRoute,
 } as any)
 const SitesSiteIdCleanupRoute = SitesSiteIdCleanupRouteImport.update({
@@ -89,6 +95,7 @@ export interface FileRoutesByFullPath {
   '/sites/$siteId': typeof SitesSiteIdRouteWithChildren
   '/sites/new': typeof SitesNewRoute
   '/sites/$siteId/activity': typeof SitesSiteIdActivityRoute
+  '/sites/$siteId/backup': typeof SitesSiteIdBackupRoute
   '/sites/$siteId/cleanup': typeof SitesSiteIdCleanupRoute
   '/sites/$siteId/prompt': typeof SitesSiteIdPromptRoute
   '/sites/$siteId/seo': typeof SitesSiteIdSeoRoute
@@ -102,6 +109,7 @@ export interface FileRoutesByTo {
   '/updates': typeof UpdatesRoute
   '/sites/new': typeof SitesNewRoute
   '/sites/$siteId/activity': typeof SitesSiteIdActivityRoute
+  '/sites/$siteId/backup': typeof SitesSiteIdBackupRoute
   '/sites/$siteId/cleanup': typeof SitesSiteIdCleanupRoute
   '/sites/$siteId/prompt': typeof SitesSiteIdPromptRoute
   '/sites/$siteId/seo': typeof SitesSiteIdSeoRoute
@@ -117,6 +125,7 @@ export interface FileRoutesById {
   '/sites/$siteId': typeof SitesSiteIdRouteWithChildren
   '/sites/new': typeof SitesNewRoute
   '/sites/$siteId/activity': typeof SitesSiteIdActivityRoute
+  '/sites/$siteId/backup': typeof SitesSiteIdBackupRoute
   '/sites/$siteId/cleanup': typeof SitesSiteIdCleanupRoute
   '/sites/$siteId/prompt': typeof SitesSiteIdPromptRoute
   '/sites/$siteId/seo': typeof SitesSiteIdSeoRoute
@@ -133,6 +142,7 @@ export interface FileRouteTypes {
     | '/sites/$siteId'
     | '/sites/new'
     | '/sites/$siteId/activity'
+    | '/sites/$siteId/backup'
     | '/sites/$siteId/cleanup'
     | '/sites/$siteId/prompt'
     | '/sites/$siteId/seo'
@@ -146,6 +156,7 @@ export interface FileRouteTypes {
     | '/updates'
     | '/sites/new'
     | '/sites/$siteId/activity'
+    | '/sites/$siteId/backup'
     | '/sites/$siteId/cleanup'
     | '/sites/$siteId/prompt'
     | '/sites/$siteId/seo'
@@ -160,6 +171,7 @@ export interface FileRouteTypes {
     | '/sites/$siteId'
     | '/sites/new'
     | '/sites/$siteId/activity'
+    | '/sites/$siteId/backup'
     | '/sites/$siteId/cleanup'
     | '/sites/$siteId/prompt'
     | '/sites/$siteId/seo'
@@ -220,6 +232,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitesSiteIdActivityRouteImport
       parentRoute: typeof SitesSiteIdRoute
     }
+    '/sites/$siteId/backup': {
+      id: '/sites/$siteId/backup'
+      path: '/backup'
+      fullPath: '/sites/$siteId/backup'
+      preLoaderRoute: typeof SitesSiteIdBackupRouteImport
+      parentRoute: typeof SitesSiteIdRoute
+    }
     '/sites/$siteId/cleanup': {
       id: '/sites/$siteId/cleanup'
       path: '/cleanup'
@@ -267,6 +286,7 @@ declare module '@tanstack/react-router' {
 
 interface SitesSiteIdRouteChildren {
   SitesSiteIdActivityRoute: typeof SitesSiteIdActivityRoute
+  SitesSiteIdBackupRoute: typeof SitesSiteIdBackupRoute
   SitesSiteIdCleanupRoute: typeof SitesSiteIdCleanupRoute
   SitesSiteIdPromptRoute: typeof SitesSiteIdPromptRoute
   SitesSiteIdSeoRoute: typeof SitesSiteIdSeoRoute
@@ -278,6 +298,7 @@ interface SitesSiteIdRouteChildren {
 
 const SitesSiteIdRouteChildren: SitesSiteIdRouteChildren = {
   SitesSiteIdActivityRoute: SitesSiteIdActivityRoute,
+  SitesSiteIdBackupRoute: SitesSiteIdBackupRoute,
   SitesSiteIdCleanupRoute: SitesSiteIdCleanupRoute,
   SitesSiteIdPromptRoute: SitesSiteIdPromptRoute,
   SitesSiteIdSeoRoute: SitesSiteIdSeoRoute,

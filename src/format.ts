@@ -20,6 +20,17 @@ export const formatTime = (date: string) =>
     timeStyle: 'short',
   })
 
+const UNITS = ['byte', 'KB', 'MB', 'GB', 'TB']
+
+export function formatBytes(bytes: number) {
+  const step = Math.min(
+    Math.floor(Math.log10(Math.max(bytes, 1)) / 3),
+    UNITS.length - 1,
+  )
+  const value = bytes / 1000 ** step
+  return `${formatNumber(value, { maximumFractionDigits: value < 10 ? 1 : 0 })} ${UNITS[step]}`
+}
+
 /** A number and its limit, such as "2 dari 3". A limit of 0 means no limit. */
 export const formatLimit = (value: number, limit: number) =>
   limit

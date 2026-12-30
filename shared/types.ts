@@ -306,6 +306,52 @@ export type Activity = {
   createdAt: string
 }
 
+export type BackupSettings = {
+  /** A level of zstd, or a smaller and slower format: LZMA by 7-Zip, or zpaq. */
+  level: 3 | 12 | 19 | 'lzma' | 'zpaq'
+  destination: 'local' | 's3' | 'both'
+  schedule: 'off' | 'daily' | 'weekly'
+  /** How many backups of a site stay in each place. */
+  keep: number
+  s3: {
+    /** Empty for Amazon itself. */
+    endpoint: string
+    region: string
+    bucket: string
+    folder: string
+    accessKeyId: string
+  } | null
+}
+
+export type SiteBackup = {
+  name: string
+  createdAt: string
+  size: number
+  local: boolean
+  s3: boolean
+}
+
+export type SiteBackups = {
+  backups: SiteBackup[]
+  folder: string
+  /** Why the backups in S3 are not in the list. */
+  s3Error: string | null
+}
+
+/** The backup or restore that runs, or ran last. Bytes are of the present step. */
+export type BackupJob = {
+  siteId: number
+  kind: 'backup' | 'restore'
+  step: string
+  doneBytes: number
+  totalBytes: number
+  canCancel: boolean
+  finishedAt: string | null
+  error: string | null
+  /** What the user should know although it worked. */
+  notes: string[]
+}
+
 export type RestoreResult = {
   sites: number
   /** Sites whose password was encrypted with another key. */

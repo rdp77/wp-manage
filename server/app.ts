@@ -22,9 +22,20 @@ import { body, findSite, HttpError } from './http.ts'
 import { withTools } from './mcp.ts'
 import { forgetReports, getOverview } from './reports.ts'
 import { chats, type Site, sites } from './schema.ts'
+import {
+  cancelBackupJob,
+  getBackupJob,
+  isRestoring,
+} from './site-backup/job.ts'
+import {
+  backupSettingsInput,
+  saveBackupSettings,
+  viewBackupSettings,
+} from './site-backup/settings.ts'
 import { siteInput } from './site-input.ts'
+import { assertSitesFree } from './site-lock.ts'
 import { siteRoutes } from './site-routes.ts'
-import { getUpdateJob, isUpdating, startUpdates } from './updates.ts'
+import { getUpdateJob, startUpdates } from './updates.ts'
 import { WordPressError } from './wordpress.ts'
 
 const LOCAL_NAMES = new Set(['localhost', '127.0.0.1', '[::1]'])
@@ -119,7 +130,7 @@ app.post('/api/restore', async (c) => {
   const { file } = await body(c, z.object({ file: z.string().min(1) }))
   if (isAnyChatRunning())
     throw new HttpError(409, 'Tunggu sampai prompt yang berjalan selesai.')
-  if (isUpdating()) throw new HttpError(409, 'Tunggu sampai update selesai.')
+  assertSitesFree()
   return c.json(restoreBackup(Buffer.from(file, 'base64')))
 })
 
@@ -136,6 +147,20 @@ app.put('/api/claude', async (c) => {
 })
 
 app.get('/api/overview', (c) => c.json(getOverview()))
+
+app.get('/api/backup-job', (c) => c.json(getBackupJob()))
+
+app.post('/api/backup-job/cancel', (c) => {
+  cancelBackupJob()
+  return c.json(getBackupJob())
+})
+
+app.get('/api/backup-settings', (c) => c.json(viewBackupSettings()))
+
+app.put('/api/backup-settings', async (c) => {
+  await saveBackupSettings(await body(c, backupSettingsInput))
+  return c.json(viewBackupSettings())
+})
 
 app.get('/api/updates', (c) => c.json(getUpdateJob()))
 
@@ -215,7 +240,7 @@ app.delete('/api/sites/:siteId', async (c) => {
   const site = findSite(c)
   const owned = db.select().from(chats).where(eq(chats.siteId, site.id)).all()
   assertChatsIdle(owned)
-  if (isUpdating()) throw new HttpError(409, 'Tunggu sampai update selesai.')
+  assertSitesFree()
   await Promise.all(owned.map(forgetSession))
   db.delete(sites).where(eq(sites.id, site.id)).run()
   return c.json({})
@@ -267,6 +292,8 @@ app.delete('/api/sites/:siteId/chats/:chatId', async (c) => {
 app.post('/api/sites/:siteId/chats/:chatId/run', async (c) => {
   const { site, chat } = findChat(c)
   const { text } = await body(c, z.object({ text: promptText }))
+  if (isRestoring(site.id))
+    throw new HttpError(409, 'Situs ini sedang dipulihkan dari backup.')
   startChat(chat, site, text)
   return c.json({}, 202)
 })

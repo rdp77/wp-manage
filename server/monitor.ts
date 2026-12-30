@@ -6,10 +6,13 @@ import { findOutage } from './health.ts'
 import { checkAllPages, isIndexCheckDue } from './index-status.ts'
 import { readReport, saveReport } from './reports.ts'
 import { type Site, sites } from './schema.ts'
+import { undoInterruptedRestore } from './site-backup/restore.ts'
+import { backUpWhenDue } from './site-backup/schedule.ts'
 
 const MINUTE = 60_000
 const UPTIME_EVERY = 5 * MINUTE
 const INDEX_EVERY = 60 * MINUTE
+const BACKUP_EVERY = 15 * MINUTE
 const RETRY_AFTER = 20_000
 
 const isOnline = () =>
@@ -64,4 +67,7 @@ export function startMonitor() {
   repeat((site) => checkUptime(site), UPTIME_EVERY)
   // Apart from the others: this takes minutes for a large site.
   repeat(checkIndex, INDEX_EVERY)
+  undoInterruptedRestore()
+    .catch((error) => console.error('Could not undo the restore:', error))
+    .finally(() => repeat(backUpWhenDue, BACKUP_EVERY))
 }

@@ -114,7 +114,7 @@ function Settings() {
           <CardTitle>Hapus dari aplikasi</CardTitle>
           <CardDescription>
             Situs WordPress tidak berubah. Riwayat prompt dan password yang
-            tersimpan di aplikasi ini terhapus.
+            tersimpan di aplikasi ini terhapus. File backup situs tetap ada.
           </CardDescription>
         </CardHeader>
         <CardContent>

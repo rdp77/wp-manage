@@ -32,7 +32,7 @@ For daily use without dev mode, run `pnpm build && pnpm start` and open http://l
 
 [EMCP Tools](https://github.com/msrbuilds/elementor-mcp) also works, through the "MCP tambahan" field.
 
-Search Console, SEO and Security need connector 1.2.0 or newer, Turnau and Shortsmith need 1.3.0, the index status and "Perbaiki SEO" need 1.4.0, "Rapikan konten" needs 1.5.0, the Elementor preview needs 1.6.0, and putting back an old plugin version needs 1.7.0. From 1.6.0 on, update the connector from the "Update" page of the site, like any other plugin. To update an older one, download it again and upload it in wp-admin under Plugins > Add New > Upload Plugin, then choose "Replace current with uploaded".
+Search Console, SEO and Security need connector 1.2.0 or newer, Turnau and Shortsmith need 1.3.0, the index status and "Perbaiki SEO" need 1.4.0, "Rapikan konten" needs 1.5.0, the Elementor preview needs 1.6.0, and putting back an old plugin version needs 1.7.0, and backups need 1.8.0. From 1.6.0 on, update the connector from the "Update" page of the site, like any other plugin. To update an older one, download it again and upload it in wp-admin under Plugins > Add New > Upload Plugin, then choose "Replace current with uploaded".
 
 ## Dashboards
 
@@ -58,6 +58,24 @@ This needs connector 1.7.0. It restores the files of a plugin, not the database,
 Updates run in the server of this app, so you can close the page, but not the app.
 
 You can also ask for updates in Prompt, for example "update WordPress and all plugins".
+
+## Backups
+
+The "Backup" page of a site makes a complete backup: WordPress, themes, plugins, media and the database. It needs connector 1.8.0.
+
+- The connector only reads. This app downloads everything, compresses it, and reads the result back to check it, so the hosting needs no extra room.
+- **Compression**: fast, high or maximum (zstd 3, 12 or 19), or smallest (LZMA2 with [7-Zip](https://www.7-zip.org), which must be installed on this computer, also to restore). On WordPress with plugins, smallest was 8% smaller than maximum, in 2.5 times the time, with about 1.5 GB of memory. Images and videos hardly get smaller. The result is a normal `.tar.zst` or `.tar.xz` file, which `tar` can open too.
+- **Places**: `data/sites` on this computer (or `WP_MANAGE_SITE_BACKUP_DIR`), S3, or both. S3 also means services with the same API, such as Cloudflare R2 or MinIO.
+- **Maximum number**: after a good backup, the oldest ones above the limit are deleted, in each place by itself.
+- **Schedule**: every day or week, while the app runs.
+
+Left out are caches, the folders of other backup plugins, links, and folders next to WordPress that do not belong to it. Multisite, and a `wp-content` in another place, are not supported.
+
+A restore first sends only what differs, next to the present site. Then it swaps files and tables, which closes the site for a moment. When the home page fails afterwards, or the app was closed halfway, the old state comes back; in the second case when the app starts again. Files and tables that are not in the backup are removed. `wp-config.php` and the connector stay as they are.
+
+To restore a site that is lost, install WordPress at the same address with the same table prefix, add the connector, and connect it here. Backups are found by that address.
+
+**A backup holds the whole database and `wp-config.php`, and is not encrypted.** Never put it in a public bucket.
 
 ## Search Console
 
@@ -136,13 +154,13 @@ While the app runs, it opens every site every 5 minutes. The main dashboard show
 ## Security
 
 - The app has no login and only accepts connections from this computer. Do not expose it to the internet.
-- Application Passwords are encrypted in `data/wp-manage.db`. The key is in `~/.config/wp-manage/key` (or `WP_MANAGE_KEY_FILE`), so a copy of the database alone is useless. Someone with access to your user account can read both. If you move the app to another computer, copy the key too, or enter the passwords again.
+- Application Passwords and the S3 key are encrypted in `data/wp-manage.db`. The key is in `~/.config/wp-manage/key` (or `WP_MANAGE_KEY_FILE`), so a copy of the database alone is useless. Someone with access to your user account can read both. If you move the app to another computer, copy the key too, or enter the passwords again.
 - Your prompts, and the site content and search data the AI reads, are sent to the service your Claude Code uses.
 - A prompt can change, publish, or delete site content, and update WordPress and plugins, right away. Keep backups, and try it on a staging site first.
-- The app does not make a backup of a site before an update. It only keeps the replaced files of a plugin.
+- An update does not make a backup of the site first. It only keeps the replaced files of a plugin.
 
 ## Database
 
-"Backup data aplikasi" on the main dashboard downloads the database as one SQLite file, and restores such a file. It holds the sites, chats, history and settings of this app, not the content of the sites. A restore first saves the current data in `data/backups` (or `WP_MANAGE_BACKUP_DIR`), which keeps the last five. Backups of older versions of this app are upgraded. The encryption key is not in the file.
+"Backup data aplikasi" on the main dashboard downloads the database as one SQLite file, and restores such a file. It holds the sites, chats, history and settings of this app, not the content of the sites. For that, see [Backups](#backups). A restore first saves the current data in `data/backups` (or `WP_MANAGE_BACKUP_DIR`), which keeps the last five. Backups of older versions of this app are upgraded. The encryption key is not in the file.
 
 The schema is in `server/schema.ts`. After changing it, run `pnpm db:generate`. Migrations are applied when the server starts.
