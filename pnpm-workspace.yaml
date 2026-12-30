@@ -1,0 +1,6 @@
+allowBuilds:
+  # The platform binary ships as an optional dependency; the script is not needed.
+  esbuild: false
+# The app runs the Claude Code that is already installed on this computer.
+overrides:
+  "@anthropic-ai/claude-agent-sdk-*:optional": "-"
