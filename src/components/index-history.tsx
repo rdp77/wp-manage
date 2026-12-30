@@ -12,8 +12,8 @@ import { formatDay } from '@/format'
 import type { IndexPoint, SiteView } from '../../shared/types'
 
 const CONFIG = {
-  indexed: { label: 'Masuk Google', color: 'var(--primary)' },
-  total: { label: 'Semua halaman', color: 'var(--muted-foreground)' },
+  indexed: { label: 'In Google', color: 'var(--primary)' },
+  total: { label: 'All pages', color: 'var(--muted-foreground)' },
 }
 
 /** How the number of indexed pages develops, one point per complete check. */
@@ -26,8 +26,8 @@ export function IndexHistory({ site }: { site: SiteView }) {
   if (points.length === 1)
     return (
       <p className="text-muted-foreground text-sm">
-        Grafik muncul setelah pengecekan berikutnya. Aplikasi mengecek otomatis
-        seminggu sekali selama menyala.
+        The chart appears after the next check. The app checks once a week while
+        it runs.
       </p>
     )
   // Real distances in time, because checks can also be started by hand.
@@ -38,9 +38,7 @@ export function IndexHistory({ site }: { site: SiteView }) {
   const showDay = (time: number) => formatDay(new Date(time).toISOString())
   return (
     <figure className="flex min-w-0 flex-col gap-2">
-      <figcaption className="font-medium text-sm">
-        Halaman yang masuk Google
-      </figcaption>
+      <figcaption className="font-medium text-sm">Pages in Google</figcaption>
       <ChartContainer config={CONFIG} className="aspect-auto h-56 w-full">
         <LineChart data={data} margin={{ left: 0, right: 16 }}>
           <CartesianGrid vertical={false} />

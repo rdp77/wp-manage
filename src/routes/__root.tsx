@@ -12,15 +12,17 @@ export const Route = createRootRoute({ component: Root })
 
 const PAGES = [
   { to: '/sites/$siteId', label: 'Dashboard' },
-  { to: '/sites/$siteId/updates', label: 'Update' },
+  { to: '/sites/$siteId/updates', label: 'Updates' },
   { to: '/sites/$siteId/prompt', label: 'Prompt' },
   { to: '/sites/$siteId/seo', label: 'SEO' },
+  { to: '/sites/$siteId/turnau', label: 'Turnau' },
+  { to: '/sites/$siteId/shortsmith', label: 'Shortsmith' },
 ] as const
 
 /** Only an icon on a phone, where the menu has little room. */
 const TOOLS = [
   { to: '/sites/$siteId/backup', label: 'Backup', Icon: ArchiveIcon },
-  { to: '/sites/$siteId/settings', label: 'Pengaturan', Icon: SettingsIcon },
+  { to: '/sites/$siteId/settings', label: 'Settings', Icon: SettingsIcon },
 ] as const
 
 function Root() {
@@ -38,10 +40,13 @@ function Root() {
             )}
           >
             <HouseIcon data-icon="inline-start" />
-            <span className={cn(siteId && 'max-sm:sr-only')}>Semua situs</span>
+            <span className={cn(siteId && 'max-sm:sr-only')}>All sites</span>
           </Link>
           {siteId && (
-            <nav aria-label="Menu situs" className="flex sm:gap-1">
+            <nav
+              aria-label="Site menu"
+              className="flex flex-wrap justify-end py-1 sm:gap-1"
+            >
               {PAGES.map(({ to, label }) => (
                 <Link
                   key={to}

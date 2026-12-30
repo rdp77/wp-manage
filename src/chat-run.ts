@@ -41,7 +41,7 @@ export function useChatRun(siteId: number, chat: ChatView | null) {
   return {
     liveText: running && !lost ? text : null,
     error: lost
-      ? 'Koneksi ke server aplikasi terputus. Muat ulang halaman ini untuk melihat hasilnya.'
+      ? 'The connection to the app server was lost. Reload this page to see the result.'
       : chat?.error,
     stop: () => api('POST', `${path}/stop`, {}),
   }

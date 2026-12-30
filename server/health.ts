@@ -12,9 +12,9 @@ export async function findOutage(address: string) {
     await response.body?.cancel()
     // A login or a firewall answers 401 or 403, so the server itself works.
     if (response.ok || [401, 403].includes(response.status)) return null
-    return `Situs menjawab HTTP ${response.status}`
+    return `Site answers HTTP ${response.status}`
   } catch {
-    return 'Situs tidak bisa dihubungi'
+    return 'Site cannot be reached'
   }
 }
 

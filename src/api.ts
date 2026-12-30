@@ -15,12 +15,14 @@ async function send(
   }).catch((error) => {
     if (signal?.aborted) throw error
     throw new Error(
-      'Koneksi ke server aplikasi terputus. Pastikan server masih berjalan. Kalau tadi sedang mengupdate, cek dulu versinya sebelum mengulang.',
+      'The connection to the app server was lost. Check that the server is running. If an update was running, check the version before you repeat it.',
     )
   })
   if (response.ok) return response
   const data = await response.json().catch(() => null)
-  throw new Error(data?.message ?? `Server menjawab HTTP ${response.status}.`)
+  throw new Error(
+    data?.message ?? `The server answered HTTP ${response.status}.`,
+  )
 }
 
 export async function api<T = unknown>(

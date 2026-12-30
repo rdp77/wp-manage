@@ -58,7 +58,7 @@ async function hashFiles(
       ...(waiting && { new: '1' }),
     })
     if (!answer.hashes.length)
-      throw new WordPressError('Situs tidak bisa memeriksa filenya.')
+      throw new WordPressError('The site could not check its files.')
     for (const [index, hash] of answer.hashes.entries())
       hashes.set(batch[index], hash)
   }
@@ -112,7 +112,7 @@ async function upload(
   const wanted = new Set(plan.put.map((path) => FILES + path))
   if (plan.tables.length) wanted.add(DATABASE).add(FOREIGN_KEYS)
   step(
-    'Mengirim data ke situs',
+    'Sending data to the site',
     [...wanted].reduce((sum, name) => sum + manifest.entries[name].size, 0),
   )
   const uploader = createUploader(agent, Math.min(maxUpload, MAX_UPLOAD))
@@ -133,13 +133,15 @@ async function upload(
   }
   await uploader.flush()
 
-  step('Memeriksa data yang terkirim')
+  step('Checking the data that was sent')
   const hashes = await hashFiles(agent, plan.put, true, signal)
   const damaged = plan.put.find(
     (path) => hashes.get(path) !== manifest.entries[FILES + path].sha256,
   )
   if (damaged)
-    throw new WordPressError(`File ${damaged} rusak saat dikirim. Coba lagi.`)
+    throw new WordPressError(
+      `File ${damaged} was damaged on the way. Try again.`,
+    )
 }
 
 const SESSION = 'restore_session'
@@ -181,14 +183,14 @@ async function startAgent(site: Site, prefix: string, needed: number) {
   >(site, 'backup/restore', { prefix })
   if (URL.parse(started.url)?.origin !== new URL(site.url).origin)
     throw new WordPressError(
-      `Alamat WordPress (${started.url}) berbeda dengan alamat situs di aplikasi ini.`,
+      `The WordPress address (${started.url}) differs from the site address in this app.`,
     )
   const agent = createAgent(started)
   rememberSession(started)
   if (started.freeSpace && started.freeSpace < needed) {
     await undo(agent)
     throw new WordPressError(
-      'Ruang disk di hosting tidak cukup untuk memulihkan backup ini.',
+      'The hosting has too little disk space to restore this backup.',
     )
   }
   return { agent, maxUpload: started.maxUpload }
@@ -203,13 +205,13 @@ export async function restoreSite(
   retryAfter = RETRY_AFTER,
 ) {
   const { step, signal } = progress
-  step('Memeriksa backup')
+  step('Checking the backup')
   const manifest = await verifyArchive(file, signal, progress.add)
   if (!sameSite(manifest.url, site.url))
-    throw new WordPressError(`Backup ini milik ${manifest.url}.`)
+    throw new WordPressError(`This backup belongs to ${manifest.url}.`)
   await getSiteInfo(site)
 
-  step('Membandingkan dengan situs')
+  step('Comparing with the site')
   const databaseSize = parts.database ? manifest.entries[DATABASE].size : 0
   const { agent, maxUpload } = await startAgent(
     site,
@@ -223,18 +225,18 @@ export async function restoreSite(
     const plan = { ...files, tables: parts.database ? manifest.tables : [] }
     await upload(file, manifest, plan, agent, maxUpload, progress)
     if (parts.database) {
-      step('Menyiapkan database')
+      step('Preparing the database')
       await agent.finish('sql')
     }
     progress.lock()
-    step('Menukar isi situs')
+    step('Swapping the site content')
     await agent.finish('swap')
-    step('Memeriksa situs')
+    step('Checking the site')
     const login = await wake(agent)
     const broken = await findBrokenPage([site.url], retryAfter)
     if (broken)
       throw new WordPressError(
-        `Situs error setelah dipulihkan (${broken.problem}).`,
+        `The site is broken after the restore (${broken.problem}).`,
       )
     await agent.finish('commit')
     rememberSession(null)
@@ -252,17 +254,19 @@ async function giveUp(agent: Agent, cause: unknown): Promise<never> {
   } catch (error) {
     console.error(error)
     throw new WordPressError(
-      `${reason} Keadaan semula juga gagal dikembalikan. Jalankan ulang WP Manage untuk mencobanya lagi.`,
+      `${reason} Going back to the earlier state failed too. Restart WP Manage to try it again.`,
     )
   }
   if (!(cause instanceof WordPressError)) throw cause
-  throw new WordPressError(`${reason} Situs tetap seperti sebelum dipulihkan.`)
+  throw new WordPressError(
+    `${reason} The site is still as it was before the restore.`,
+  )
 }
 
 async function checkLogin(site: Site, login: boolean, { note }: Progress) {
   const works = login && (await getStatus(site).catch(() => null))
   if (!works)
     note(
-      'WP Manage tidak bisa login lagi. Buat Application Password baru di wp-admin, lalu isi di Pengaturan.',
+      'WP Manage can no longer log in. Create a new Application Password in wp-admin, then enter it under Settings.',
     )
 }

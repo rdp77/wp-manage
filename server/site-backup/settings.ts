@@ -14,16 +14,16 @@ const s3Schema = z.object({
     z.literal(''),
     z.url({
       protocol: /^https?$/,
-      error: 'Endpoint harus berupa alamat lengkap, diawali https://.',
+      error: 'The endpoint must be a full address that starts with https://.',
     }),
   ]),
-  region: required('Isi region S3.'),
-  bucket: required('Isi nama bucket.'),
+  region: required('Enter the S3 region.'),
+  bucket: required('Enter the bucket name.'),
   folder: z
     .string()
     .trim()
     .transform((folder) => folder.replace(/^\/+|\/+$/g, '')),
-  accessKeyId: required('Isi access key.'),
+  accessKeyId: required('Enter the access key.'),
   secretAccessKey: z.string().trim(),
 })
 export type S3Access = z.output<typeof s3Schema>
@@ -39,10 +39,10 @@ export const backupSettingsInput = z.object({
   destination: z.enum(['local', 's3', 'both']),
   schedule: z.enum(['off', 'daily', 'weekly']),
   keep: z
-    .number('Isi jumlah backup yang disimpan.')
+    .number('Enter how many backups to keep.')
     .int()
-    .min(1, 'Simpan paling sedikit 1 backup.')
-    .max(365, 'Simpan paling banyak 365 backup.'),
+    .min(1, 'Keep at least 1 backup.')
+    .max(365, 'Keep at most 365 backups.'),
   s3: s3Schema.nullable(),
 })
 type Stored = z.output<typeof backupSettingsInput>
@@ -75,7 +75,7 @@ function completeS3(s3: S3Access): S3Access {
   if (s3.secretAccessKey) return s3
   const before = readBackupSettings().s3
   if (!before || before.endpoint !== s3.endpoint)
-    throw new HttpError(400, 'Isi secret key S3.')
+    throw new HttpError(400, 'Enter the S3 secret key.')
   return { ...s3, secretAccessKey: before.secretAccessKey }
 }
 
@@ -84,7 +84,7 @@ export async function saveBackupSettings(input: Stored) {
   if (input.level === 'zpaq') assertZpaq()
   const s3 = input.s3 && completeS3(input.s3)
   if (input.destination !== 'local') {
-    if (!s3) throw new HttpError(400, 'Isi data S3 dulu.')
+    if (!s3) throw new HttpError(400, 'Enter the S3 details first.')
     await createS3(s3).check()
   }
   writeSetting(KEY, encrypt(JSON.stringify({ ...input, s3 })))

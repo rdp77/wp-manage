@@ -27,7 +27,7 @@ import {
 } from '@/components/ui/empty'
 import { ItemGroup } from '@/components/ui/item'
 import { Spinner } from '@/components/ui/spinner'
-import { formatNumber } from '@/format'
+import { formatCount, formatNumber } from '@/format'
 import { type SiteSummary, useSiteSummaries } from '@/overview'
 import { countUpdates } from '@/site-status'
 import type {
@@ -58,7 +58,7 @@ function Dashboard() {
   const add = (
     <Link to="/sites/new" className={buttonVariants()}>
       <PlusIcon data-icon="inline-start" />
-      Tambah situs
+      Add site
     </Link>
   )
 
@@ -70,10 +70,9 @@ function Dashboard() {
             <EmptyMedia variant="icon">
               <GlobeIcon />
             </EmptyMedia>
-            <EmptyTitle>Belum ada situs</EmptyTitle>
+            <EmptyTitle>No sites yet</EmptyTitle>
             <EmptyDescription>
-              Tambahkan satu untuk mengatur update dan mengubah isinya lewat
-              prompt.
+              Add one to manage its updates and change its content with prompts.
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>{add}</EmptyContent>
@@ -83,9 +82,9 @@ function Dashboard() {
           <Totals sites={sites} summaries={summaries} />
           <Card>
             <CardHeader>
-              <CardTitle>Situs</CardTitle>
+              <CardTitle>Sites</CardTitle>
               <CardDescription>
-                Klik satu situs untuk membuka dashboard-nya.
+                Click a site to open its dashboard.
               </CardDescription>
               <CardAction className="flex flex-wrap justify-end gap-2">
                 <Link
@@ -94,7 +93,7 @@ function Dashboard() {
                     buttonVariants({ variant: 'outline', size: 'sm' }),
                   )}
                 >
-                  Update banyak situs
+                  Update several sites
                 </Link>
                 <Button
                   variant="outline"
@@ -103,7 +102,7 @@ function Dashboard() {
                   onClick={refresh}
                 >
                   {refreshing && <Spinner data-icon="inline-start" />}
-                  {refreshing ? 'Memperbarui…' : 'Cek ulang'}
+                  {refreshing ? 'Refreshing…' : 'Check again'}
                 </Button>
               </CardAction>
             </CardHeader>
@@ -158,28 +157,28 @@ function Totals({
       : [],
   )
 
-  const spinner = <Spinner aria-label="Mengecek" />
+  const spinner = <Spinner aria-label="Checking" />
   const show = (values: number[]) =>
     values.length ? formatNumber(sum(values)) : '-'
   const source = (values: number[]) =>
-    `Data ${values.length} dari ${sites.length} situs`
+    `Data of ${values.length} of ${formatCount(sites.length, 'site')}`
   return (
     <dl
       className="grid grid-cols-2 gap-3 md:grid-cols-4"
       aria-busy={checking || searching}
     >
-      <Stat label="Situs" value={sites.length} />
+      <Stat label="Sites" value={sites.length} />
       <Stat
-        label="Update tersedia"
+        label="Updates available"
         value={checking ? spinner : show(updates)}
         note={checking ? undefined : source(updates)}
       />
       <Stat
-        label="Klik Google, 28 hari"
+        label="Google clicks, 28 days"
         value={searching ? spinner : show(clicks)}
         note={searching ? undefined : source(clicks)}
       />
-      <Stat label="Gagal dicek" value={checking ? spinner : failed} />
+      <Stat label="Check failed" value={checking ? spinner : failed} />
     </dl>
   )
 }

@@ -3,17 +3,15 @@ import { formatTime } from '@/format'
 import type { Activity } from '../../shared/types'
 
 const SOURCE: Record<Activity['source'], string> = {
-  app: 'Kamu',
+  app: 'You',
   prompt: 'Claude',
-  monitor: 'Pemantau',
+  monitor: 'Monitor',
 }
 
 export function ActivityList({ activities }: { activities: Activity[] }) {
   if (!activities.length)
     return (
-      <p className="text-muted-foreground text-sm">
-        Belum ada perubahan yang tercatat.
-      </p>
+      <p className="text-muted-foreground text-sm">No changes recorded yet.</p>
     )
   return (
     <ul className="flex flex-col gap-4 text-sm">
@@ -22,7 +20,7 @@ export function ActivityList({ activities }: { activities: Activity[] }) {
           <span className="flex flex-wrap items-center gap-2">
             <span className="wrap-anywhere font-medium">{action}</span>
             <Badge variant="outline">{SOURCE[source]}</Badge>
-            {error && <Badge variant="destructive">Gagal</Badge>}
+            {error && <Badge variant="destructive">Failed</Badge>}
           </span>
           {detail && <span className="wrap-anywhere">{detail}</span>}
           {error && (

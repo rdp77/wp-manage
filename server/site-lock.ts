@@ -5,7 +5,10 @@ let holder: string | null = null
 
 export function assertSitesFree() {
   if (holder)
-    throw new HttpError(409, `${holder} masih berjalan. Tunggu sampai selesai.`)
+    throw new HttpError(
+      409,
+      `${holder} is still running. Wait until it is done.`,
+    )
 }
 
 /** Returns the function that ends the lock. */

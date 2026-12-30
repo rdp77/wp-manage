@@ -34,7 +34,7 @@ async function connect(site: Site, url: string) {
     await client.close().catch(() => {})
     const detail = error instanceof Error ? error.message : String(error)
     throw new WordPressError(
-      `MCP di ${url} tidak bisa dipakai. Pastikan plugin MCP Adapter atau Elementor MCP aktif. Detail: ${detail.slice(0, 300)}`,
+      `The MCP at ${url} cannot be used. Check that the MCP Adapter or Elementor MCP plugin is active. Details: ${detail.slice(0, 300)}`,
     )
   }
 }

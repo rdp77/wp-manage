@@ -199,6 +199,6 @@ export async function verifyArchive(
     // Such as 7-Zip that is missing on this computer.
     if (error instanceof WordPressError) throw error
     console.warn(`Archive ${file} refused:`, error)
-    throw new WordPressError('File backup ini rusak atau tidak lengkap.')
+    throw new WordPressError('This backup file is damaged or incomplete.')
   }
 }

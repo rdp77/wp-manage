@@ -14,6 +14,7 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Spinner } from '@/components/ui/spinner'
+import { formatCount } from '@/format'
 import type { MergeOverview, TagArchives } from '../../shared/types'
 
 export const Route = createFileRoute('/sites/$siteId/cleanup')({
@@ -45,13 +46,13 @@ function CleanupPage() {
 
   return (
     <Page
-      title="Rapikan konten"
-      description={`${site.name}. Supaya halamannya tidak saling berebut di Google.`}
+      title="Tidy up content"
+      description={`${site.name}. Keeps pages from competing with each other in Google.`}
     >
       <TagArchivesCard siteId={site.id} tags={tags} onChange={reload} />
       <Card>
         <CardHeader>
-          <CardTitle>Artikel mirip</CardTitle>
+          <CardTitle>Similar posts</CardTitle>
           <CardDescription>
             {describeGroups(posts.length, groups)}
           </CardDescription>
@@ -59,8 +60,7 @@ function CleanupPage() {
         {(busy || error) && (
           <CardContent>
             <p role="status" className="text-muted-foreground text-sm">
-              {busy &&
-                'Claude sedang membaca semua artikel. Ini butuh beberapa menit.'}
+              {busy && 'Claude is reading all posts. This takes a few minutes.'}
             </p>
             <ErrorNote>{error}</ErrorNote>
           </CardContent>
@@ -72,7 +72,7 @@ function CleanupPage() {
             onClick={search}
           >
             {busy && <Spinner data-icon="inline-start" />}
-            {groups ? 'Cari ulang' : 'Cari dengan Claude'}
+            {groups ? 'Search again' : 'Search with Claude'}
           </Button>
         </CardFooter>
       </Card>
@@ -92,9 +92,9 @@ function CleanupPage() {
 
 function describeGroups(total: number, groups: MergeOverview['groups']) {
   if (!groups)
-    return `Claude mencari artikel yang menjawab pencarian yang sama di antara ${total} artikel. Tidak ada yang berubah sebelum kamu setujui.`
+    return `Claude looks for posts that answer the same search among ${formatCount(total, 'post')}. Nothing changes until you approve it.`
   if (!groups.length)
-    return `Tidak ada usulan lagi untuk ${total} artikel yang terbit.`
+    return `No proposals left for the ${formatCount(total, 'published post')}.`
   const others = groups.reduce((sum, { otherIds }) => sum + otherIds.length, 0)
-  return `${groups.length} kelompok. Kalau semua digabung, ${total} artikel jadi ${total - others}.`
+  return `${formatCount(groups.length, 'group')}. Merging them all turns ${formatCount(total, 'post')} into ${total - others}.`
 }

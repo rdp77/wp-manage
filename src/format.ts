@@ -1,24 +1,28 @@
 export const formatNumber = (
   value: number,
   options?: Intl.NumberFormatOptions,
-) => value.toLocaleString('id-ID', options)
+) => value.toLocaleString('en-GB', options)
 
 export const formatPercent = (value: number) =>
   formatNumber(value, { style: 'percent', maximumFractionDigits: 1 })
 
 /** A calendar day such as "2026-12-30", whatever the time zone. */
 export const formatDay = (date: string) =>
-  new Date(date).toLocaleDateString('id-ID', {
+  new Date(date).toLocaleDateString('en-GB', {
     day: 'numeric',
     month: 'short',
     timeZone: 'UTC',
   })
 
 export const formatTime = (date: string) =>
-  new Date(date).toLocaleString('id-ID', {
+  new Date(date).toLocaleString('en-GB', {
     dateStyle: 'medium',
     timeStyle: 'short',
   })
+
+/** A number with its noun, such as "1 site" or "3 sites". */
+export const formatCount = (value: number, noun: string) =>
+  `${formatNumber(value)} ${noun}${value === 1 ? '' : 's'}`
 
 const UNITS = ['byte', 'KB', 'MB', 'GB', 'TB']
 
@@ -31,8 +35,8 @@ export function formatBytes(bytes: number) {
   return `${formatNumber(value, { maximumFractionDigits: value < 10 ? 1 : 0 })} ${UNITS[step]}`
 }
 
-/** A number and its limit, such as "2 dari 3". A limit of 0 means no limit. */
+/** A number and its limit, such as "2 of 3". A limit of 0 means no limit. */
 export const formatLimit = (value: number, limit: number) =>
   limit
-    ? `${formatNumber(value)} dari ${formatNumber(limit)}`
+    ? `${formatNumber(value)} of ${formatNumber(limit)}`
     : formatNumber(value)

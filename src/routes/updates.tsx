@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Empty, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { ItemGroup } from '@/components/ui/item'
 import { Spinner } from '@/components/ui/spinner'
+import { formatCount } from '@/format'
 import { useSiteSummaries } from '@/overview'
 import { countUpdates } from '@/site-status'
 import { BACKUP, useUpdateJob } from '@/updates'
@@ -53,8 +54,8 @@ function AllUpdates() {
 
   return (
     <Page
-      title="Update banyak situs"
-      description="Plugin diupdate dulu, lalu WordPress. Situs diproses satu per satu, dan berhenti kalau ada situs yang error sesudahnya."
+      title="Update several sites"
+      description="Plugins are updated first, then WordPress. The sites are done one by one, and it stops when a site is broken afterwards."
       actions={
         <div className="flex flex-wrap gap-2">
           <Button
@@ -63,18 +64,18 @@ function AllUpdates() {
             onClick={refresh}
           >
             {refreshing && <Spinner data-icon="inline-start" />}
-            {refreshing ? 'Mengecek…' : 'Cek ulang'}
+            {refreshing ? 'Checking…' : 'Check again'}
           </Button>
           <ConfirmButton
             disabled={
               running || busy !== null || refreshing || selected.length === 0
             }
-            title={`Update ${selected.length} situs?`}
+            title={`Update ${formatCount(selected.length, 'site')}?`}
             description={BACKUP}
-            confirmLabel={`Update ${selected.length} situs`}
+            confirmLabel={`Update ${formatCount(selected.length, 'site')}`}
             onConfirm={updateSelected}
           >
-            Update {selected.length} situs
+            Update {formatCount(selected.length, 'site')}
           </ConfirmButton>
         </div>
       }
@@ -83,10 +84,9 @@ function AllUpdates() {
         {running && (
           <Alert>
             <Spinner />
-            <AlertTitle>Mengupdate…</AlertTitle>
+            <AlertTitle>Updating…</AlertTitle>
             <AlertDescription>
-              Tetap berjalan walau halaman ini ditutup, selama aplikasinya
-              menyala.
+              Goes on when you close this page, as long as the app runs.
             </AlertDescription>
           </Alert>
         )}
@@ -95,7 +95,7 @@ function AllUpdates() {
       {sites.length === 0 ? (
         <Empty className="border">
           <EmptyHeader>
-            <EmptyTitle>Belum ada situs</EmptyTitle>
+            <EmptyTitle>No sites yet</EmptyTitle>
           </EmptyHeader>
         </Empty>
       ) : (

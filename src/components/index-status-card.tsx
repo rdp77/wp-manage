@@ -17,7 +17,7 @@ import {
 import { Progress } from '@/components/ui/progress'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
-import { formatTime } from '@/format'
+import { formatCount, formatTime } from '@/format'
 import type {
   IndexCheck,
   IndexedPage,
@@ -29,51 +29,51 @@ import type {
 /** Google's reasons, in the words of this app, with what to do. */
 const REASONS: Record<string, { label: string; advice: string }> = {
   'Crawled - currently not indexed': {
-    label: 'Sudah dibaca Google, tapi tidak dimasukkan',
+    label: 'Read by Google, but not included',
     advice:
-      'Biasanya karena isinya dinilai kurang berguna atau mirip halaman lain. Perbaiki, atau gabungkan yang mirip.',
+      'Usually because Google finds the content not useful enough, or too similar to another page. Improve it, or merge similar pages.',
   },
   'Discovered - currently not indexed': {
-    label: 'Sudah ditemukan, tapi belum dibaca',
+    label: 'Found, but not read yet',
     advice:
-      'Google menunda membacanya. Kurangi halaman yang tidak penting, dan beri tautan dari halaman yang sudah terindeks.',
+      'Google postponed reading it. Remove unimportant pages, and link to it from pages that are indexed.',
   },
   'URL is unknown to Google': {
-    label: 'Belum dikenal Google',
+    label: 'Unknown to Google',
     advice:
-      'Pastikan sitemap sudah dikirim di Search Console, dan ada tautan ke halaman ini.',
+      'Check that the sitemap is submitted in Search Console, and that another page links to this one.',
   },
   'Duplicate, Google chose different canonical than user': {
-    label: 'Dianggap sama dengan halaman lain',
-    advice: 'Gabungkan dengan halaman yang mirip, atau bedakan isinya.',
+    label: 'Seen as the same as another page',
+    advice: 'Merge it with the similar page, or make the content different.',
   },
   'Duplicate without user-selected canonical': {
-    label: 'Dianggap sama dengan halaman lain',
-    advice: 'Gabungkan dengan halaman yang mirip, atau bedakan isinya.',
+    label: 'Seen as the same as another page',
+    advice: 'Merge it with the similar page, or make the content different.',
   },
   "Excluded by 'noindex' tag": {
-    label: 'Ditandai noindex',
-    advice: 'Ubah di pengaturan Rank Math kalau halaman ini harus muncul.',
+    label: 'Marked noindex',
+    advice: 'Change this in the Rank Math settings if this page should appear.',
   },
   'Page with redirect': {
-    label: 'Dialihkan ke alamat lain',
-    advice: 'Ini wajar kalau pengalihannya disengaja.',
+    label: 'Redirects to another address',
+    advice: 'This is fine if the redirect is intended.',
   },
   'Not found (404)': {
-    label: 'Halaman tidak ditemukan saat Google membacanya',
-    advice: 'Buka halamannya. Kalau normal, minta Google membacanya lagi.',
+    label: 'Page not found when Google read it',
+    advice: 'Open the page. If it works, ask Google to read it again.',
   },
   'Soft 404': {
-    label: 'Dianggap halaman kosong',
-    advice: 'Tambahkan isi yang jelas di halaman ini.',
+    label: 'Seen as an empty page',
+    advice: 'Add clear content to this page.',
   },
   'Server error (5xx)': {
-    label: 'Situs error saat Google membacanya',
-    advice: 'Cek log error di hosting.',
+    label: 'The site failed when Google read it',
+    advice: 'Check the error log at your hosting.',
   },
   'Blocked by robots.txt': {
-    label: 'Diblokir robots.txt',
-    advice: 'Hapus aturan yang memblokirnya di robots.txt.',
+    label: 'Blocked by robots.txt',
+    advice: 'Remove the rule that blocks it from robots.txt.',
   },
 }
 
@@ -94,15 +94,15 @@ export function IndexStatusCard({ site }: { site: SiteView }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Status indeks Google</CardTitle>
+        <CardTitle>Google index status</CardTitle>
         <CardDescription>
-          Halaman mana yang masuk Google, dan alasan kalau tidak. Dicek otomatis
-          seminggu sekali selama aplikasi menyala.
+          Which pages are in Google, and why the others are not. Checked once a
+          week while the app runs.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {!result && (
-          <div role="status" aria-label="Memuat status indeks">
+          <div role="status" aria-label="Loading the index status">
             <Skeleton className="h-24" />
           </div>
         )}
@@ -116,7 +116,7 @@ export function IndexStatusCard({ site }: { site: SiteView }) {
       <CardFooter>
         <Button disabled={busy !== null || running || !status} onClick={start}>
           {running && <Spinner data-icon="inline-start" />}
-          {running ? 'Mengecek…' : 'Cek indeks'}
+          {running ? 'Checking…' : 'Check index'}
         </Button>
       </CardFooter>
     </Card>
@@ -138,7 +138,7 @@ function CheckState({
       <GoogleNotice
         site={site}
         missing={missing}
-        feature="status indeks"
+        feature="the index status"
         onRetry={onRetry}
       />
     )
@@ -146,14 +146,9 @@ function CheckState({
   if (!running) return null
   return (
     <div role="status" className="flex flex-col gap-2">
-      <Progress
-        aria-label="Halaman yang sudah dicek"
-        value={checked}
-        max={total ?? 1}
-      />
+      <Progress aria-label="Pages checked" value={checked} max={total ?? 1} />
       <p className="text-muted-foreground text-sm">
-        {checked} dari {total ?? '…'} halaman. Tetap berjalan walau halaman ini
-        ditutup.
+        {checked} of {total ?? '…'} pages. Goes on when you close this page.
       </p>
     </div>
   )
@@ -163,7 +158,7 @@ function IndexSummary({ report }: { report: IndexReport | null }) {
   if (!report)
     return (
       <p className="text-muted-foreground text-sm">
-        Belum ada hasil. Setiap halaman butuh sekitar satu detik.
+        No results yet. Each page takes about a second.
       </p>
     )
   const { pages } = report
@@ -172,9 +167,9 @@ function IndexSummary({ report }: { report: IndexReport | null }) {
   return (
     <>
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-3">
-        <Stat label="Masuk Google" value={pages.length - missing.length} />
-        <Stat label="Tidak masuk" value={missing.length} />
-        <Stat label="Sudah dicek" value={pages.length} />
+        <Stat label="In Google" value={pages.length - missing.length} />
+        <Stat label="Not in Google" value={missing.length} />
+        <Stat label="Checked" value={pages.length} />
       </dl>
       {groups.map(([reason, group = []]) => (
         <ReasonGroup key={reason} reason={reason} pages={group} />
@@ -196,14 +191,12 @@ function ReasonGroup({
     <section className="flex flex-col gap-2">
       <h3 className="font-medium text-sm">{known?.label ?? reason}</h3>
       {known && <p className="text-muted-foreground text-sm">{known.advice}</p>}
-      <Details title={`Lihat ${pages.length} halaman`}>
+      <Details title={`Show ${formatCount(pages.length, 'page')}`}>
         {pages.map(({ url, title, lastCrawl }) => (
           <li key={url} className="flex flex-col">
             <TextLink href={url}>{title || url}</TextLink>
             <span className="text-muted-foreground">
-              {lastCrawl
-                ? `Terakhir dibaca ${formatTime(lastCrawl)}`
-                : 'Belum pernah dibaca'}
+              {lastCrawl ? `Last read ${formatTime(lastCrawl)}` : 'Never read'}
             </span>
           </li>
         ))}

@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/card'
 import { ItemGroup } from '@/components/ui/item'
 import { Skeleton } from '@/components/ui/skeleton'
-import { formatBytes } from '@/format'
+import { formatBytes, formatCount } from '@/format'
 import type {
   BackupSettings,
   SiteBackup,
@@ -50,14 +50,14 @@ function Backup() {
           disabled={disabled}
           onClick={() => run('start', () => start(`${path}/backups`))}
         >
-          Backup sekarang
+          Back up now
         </Button>
       }
     >
       <ErrorNote>{error}</ErrorNote>
       {job && running && job.siteId !== site.id && (
         <p role="status" className="text-muted-foreground text-sm">
-          Backup atau pemulihan situs lain sedang berjalan.
+          A backup or restore of another site is running.
         </p>
       )}
       {job?.siteId === site.id && (
@@ -65,17 +65,17 @@ function Backup() {
       )}
       <Card>
         <CardHeader>
-          <CardTitle>Backup tersimpan</CardTitle>
+          <CardTitle>Stored backups</CardTitle>
           <CardDescription className="wrap-anywhere">
-            File WordPress, tema, plugin, media, dan database.
+            WordPress files, themes, plugins, media and the database.
             {result &&
               'data' in result &&
-              ` Di komputer ini tersimpan di ${result.data.folder}.`}
+              ` On this computer they are in ${result.data.folder}.`}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {!result && (
-            <div role="status" aria-label="Memuat daftar backup">
+            <div role="status" aria-label="Loading the backups">
               <Skeleton className="h-24" />
             </div>
           )}
@@ -131,10 +131,10 @@ function BackupList({
   return (
     <>
       <ErrorNote>
-        {s3Error && `Backup di S3 tidak bisa dilihat. ${s3Error}`}
+        {s3Error && `The backups in S3 cannot be shown. ${s3Error}`}
       </ErrorNote>
       {backups.length === 0 ? (
-        <p className="text-muted-foreground text-sm">Belum ada backup.</p>
+        <p className="text-muted-foreground text-sm">No backups yet.</p>
       ) : (
         <>
           <ItemGroup>
@@ -149,7 +149,7 @@ function BackupList({
             ))}
           </ItemGroup>
           <p className="text-muted-foreground text-sm">
-            {backups.length} backup, {formatBytes(size)}.
+            {formatCount(backups.length, 'backup')}, {formatBytes(size)}.
           </p>
         </>
       )}

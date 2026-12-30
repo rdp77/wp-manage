@@ -46,7 +46,7 @@ export function ReportCard<T>({
           {result && 'error' in result ? (
             <ErrorNote>{result.error}</ErrorNote>
           ) : (
-            <div role="status" aria-label={`Memuat ${title}`}>
+            <div role="status" aria-label={`Loading ${title}`}>
               <Skeleton className="h-24" />
             </div>
           )}

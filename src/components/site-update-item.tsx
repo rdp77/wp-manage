@@ -35,7 +35,7 @@ export function SiteUpdateItem({
     <Item variant="outline" role="listitem">
       <ItemMedia>
         <Checkbox
-          aria-label={`Pilih ${site.name}`}
+          aria-label={`Select ${site.name}`}
           checked={checked}
           disabled={disabled || !known || countUpdates(known) === 0}
           onCheckedChange={onCheckedChange}
@@ -66,23 +66,23 @@ export function SiteUpdateItem({
 }
 
 function describeStatus(status: Loaded<SiteStatus | null> | undefined) {
-  if (!status) return 'Mengecek…'
-  if ('error' in status) return `Gagal dicek. ${status.error}`
-  if (!status.data) return 'WP Manage Connector belum aktif di situs ini.'
+  if (!status) return 'Checking…'
+  if ('error' in status) return `Check failed. ${status.error}`
+  if (!status.data) return 'WP Manage Connector is not active on this site.'
   const updates = updatablePlugins(status.data).map(
     ({ name, newVersion }) => `${name} ${newVersion}`,
   )
   const { newVersion } = status.data.core
   if (newVersion) updates.push(`WordPress ${newVersion}`)
-  return updates.join(', ') || 'Sudah versi terbaru.'
+  return updates.join(', ') || 'Up to date.'
 }
 
 const STATES = {
-  waiting: { label: 'Menunggu', variant: 'outline' },
-  running: { label: 'Mengupdate', variant: 'outline' },
-  done: { label: 'Selesai', variant: 'secondary' },
-  failed: { label: 'Gagal', variant: 'destructive' },
-  skipped: { label: 'Dilewati', variant: 'outline' },
+  waiting: { label: 'Waiting', variant: 'outline' },
+  running: { label: 'Updating', variant: 'outline' },
+  done: { label: 'Done', variant: 'secondary' },
+  failed: { label: 'Failed', variant: 'destructive' },
+  skipped: { label: 'Skipped', variant: 'outline' },
 } as const
 
 function StateBadge({ state, step }: UpdateItem) {

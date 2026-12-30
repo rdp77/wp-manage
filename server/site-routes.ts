@@ -195,10 +195,13 @@ siteRoutes.post('/restore-backup', async (c) => {
     c,
     z
       .object({ name: z.string(), files: z.boolean(), database: z.boolean() })
-      .refine((input) => input.files || input.database, 'Pilih isi backup.'),
+      .refine(
+        (input) => input.files || input.database,
+        'Choose what to restore.',
+      ),
   )
   if (isAnyChatRunning())
-    throw new HttpError(409, 'Tunggu sampai prompt yang berjalan selesai.')
+    throw new HttpError(409, 'Wait until the running prompt is done.')
   return c.json(startRestore(site, name, { files, database }).job, 202)
 })
 

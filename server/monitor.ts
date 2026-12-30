@@ -37,7 +37,7 @@ export async function checkUptime(site: Site, retryAfter = RETRY_AFTER) {
   const since = before && !changed ? before.since : new Date().toISOString()
   saveReport<Uptime>(site, 'uptime', { error, since })
   if (changed) {
-    const action = error ? 'Situs mati' : 'Situs hidup lagi'
+    const action = error ? 'Site down' : 'Site back up'
     recordActivity(site.id, {
       source: 'monitor',
       action,

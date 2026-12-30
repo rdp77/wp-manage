@@ -28,10 +28,10 @@ export function createAgent({ url, key }: AgentAccess) {
       | (T & Answer)
       | null
     if (answer?.error)
-      throw new WordPressError(`Situs menolak: ${answer.error}`, 'agent')
+      throw new WordPressError(`The site refused: ${answer.error}`, 'agent')
     if (!response?.ok || !answer)
       throw new WordPressError(
-        `Skrip pemulihan di situs tidak menjawab${response ? ` (HTTP ${response.status})` : ''}. Plugin keamanan atau hosting mungkin memblokirnya.`,
+        `The restore script on the site does not answer${response ? ` (HTTP ${response.status})` : ''}. A security plugin or the hosting may block it.`,
       )
     return answer
   }

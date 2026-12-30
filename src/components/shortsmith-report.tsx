@@ -17,20 +17,20 @@ import type {
 } from '../../shared/types'
 
 const STATUS: Record<ShortsmithStatus, string> = {
-  pending: 'Menunggu',
-  processing: 'Diproses',
-  needs_transcript: 'Butuh transkrip',
-  published: 'Terbit',
-  scheduled: 'Terjadwal',
-  drafted: 'Draf',
-  dryrun: 'Uji coba',
-  failed: 'Gagal',
-  duplicate: 'Duplikat',
-  skipped: 'Dilewati',
+  pending: 'Waiting',
+  processing: 'Processing',
+  needs_transcript: 'Needs a transcript',
+  published: 'Published',
+  scheduled: 'Scheduled',
+  drafted: 'Draft',
+  dryrun: 'Test run',
+  failed: 'Failed',
+  duplicate: 'Duplicate',
+  skipped: 'Skipped',
 }
 
 const COST =
-  'Ini memakai token AI di Shortsmith. Artikelnya bisa langsung terbit, tergantung pengaturan Shortsmith.'
+  'This uses AI tokens in Shortsmith. The articles may go live at once, depending on the Shortsmith settings.'
 
 type Result = PluginReport<ShortsmithReport>
 
@@ -56,7 +56,7 @@ export function ShortsmithReportView({
     })
   const disabled = busy !== null || report.problem !== ''
 
-  const activity = running ? 'Sedang bekerja' : 'Menunggu giliran'
+  const activity = running ? 'Working' : 'Waiting for its turn'
 
   return (
     <>
@@ -66,22 +66,25 @@ export function ShortsmithReportView({
           {running ? report.message : waiting[0]}
         </PluginActivity>
         <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Stat label="Video menunggu" value={counts.pending ?? 0} />
-          <Stat label="Artikel terbit" value={counts.published ?? 0} />
-          <Stat label="Butuh transkrip" value={counts.needs_transcript ?? 0} />
-          <Stat label="Gagal" value={counts.failed ?? 0} />
+          <Stat label="Videos waiting" value={counts.pending ?? 0} />
+          <Stat label="Articles published" value={counts.published ?? 0} />
+          <Stat
+            label="Need a transcript"
+            value={counts.needs_transcript ?? 0}
+          />
+          <Stat label="Failed" value={counts.failed ?? 0} />
         </dl>
         <p className="text-muted-foreground text-sm">
           {report.automatic && report.nextRun
-            ? `Jadwal berikutnya ${formatTime(report.nextRun)}.`
-            : 'Jadwal mingguan nonaktif.'}{' '}
+            ? `Next run ${formatTime(report.nextRun)}.`
+            : 'The weekly schedule is off.'}{' '}
           {report.lastRun
-            ? `Terakhir berjalan ${formatTime(report.lastRun)}.`
-            : 'Belum pernah berjalan.'}{' '}
-          Token bulan ini {formatLimit(report.tokens, report.tokenBudget)}.
+            ? `Last run ${formatTime(report.lastRun)}.`
+            : 'It has never run.'}{' '}
+          Tokens this month: {formatLimit(report.tokens, report.tokenBudget)}.
         </p>
         {waiting.length > 1 && (
-          <Details title={`Lihat ${waiting.length} pekerjaan yang antre`}>
+          <Details title={`Show ${waiting.length} waiting jobs`}>
             {waiting.map((job) => (
               <li key={job}>{job}</li>
             ))}
@@ -90,8 +93,7 @@ export function ShortsmithReportView({
         <ErrorNote>{error}</ErrorNote>
         {videos.length === 0 && (
           <p className="text-muted-foreground text-sm">
-            Belum ada video. Klik "Cari video baru" untuk mengambilnya dari
-            YouTube.
+            No videos yet. Click "Find new videos" to get them from YouTube.
           </p>
         )}
         <ItemGroup>
@@ -109,14 +111,14 @@ export function ShortsmithReportView({
                     variant="outline"
                     size="sm"
                     disabled={disabled}
-                    title={`Tulis artikel dari "${video.title}"?`}
+                    title={`Write an article from "${video.title}"?`}
                     description={COST}
-                    confirmLabel="Tulis"
+                    confirmLabel="Write"
                     onConfirm={() =>
                       start({ kind: 'run', videoId: video.videoId })
                     }
                   >
-                    Tulis<span className="sr-only"> {video.title}</span>
+                    Write<span className="sr-only"> {video.title}</span>
                   </ConfirmButton>
                 )
               }
@@ -127,22 +129,22 @@ export function ShortsmithReportView({
       <CardFooter className="flex-wrap gap-2">
         <ConfirmButton
           disabled={disabled}
-          title="Proses video yang menunggu?"
+          title="Process the waiting videos?"
           description={COST}
-          confirmLabel="Proses"
+          confirmLabel="Process"
           onConfirm={() => start({ kind: 'run' })}
         >
-          Proses sekarang
+          Process now
         </ConfirmButton>
         <Button
           variant="outline"
           disabled={disabled}
           onClick={() => start({ kind: 'fetch' })}
         >
-          Cari video baru
+          Find new videos
         </Button>
         <ButtonLink href={`${site.url}/wp-admin/admin.php?page=shortsmith`}>
-          Buka Shortsmith
+          Open Shortsmith
         </ButtonLink>
       </CardFooter>
     </>

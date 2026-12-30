@@ -21,7 +21,7 @@ export function authorization({
 }: Omit<Credentials, 'url'>) {
   if (!appPassword)
     throw new WordPressError(
-      'Application Password situs ini tidak bisa dibaca karena kunci enkripsinya hilang. Isi lagi di Pengaturan.',
+      'The Application Password of this site cannot be read because its encryption key is gone. Enter it again under Settings.',
     )
   return `Basic ${Buffer.from(`${username}:${appPassword}`).toString('base64')}`
 }
@@ -52,11 +52,11 @@ async function missingRouteError(site: Credentials) {
   const info = await describeSite(site)
   if (info?.namespaces?.includes('wp-manage/v1'))
     return new WordPressError(
-      'WP Manage Connector di situs ini versi lama. Unduh versi terbaru dari dashboard, lalu pasang ulang. Kalau tetap gagal, ada plugin lain yang menyembunyikan REST API.',
+      'The WP Manage Connector on this site is outdated. Download the latest version from the dashboard and install it again. If that does not help, another plugin hides the REST API.',
       'rest_no_route',
     )
   return new ConnectorMissingError(
-    'Fitur ini butuh plugin WP Manage Connector, yang belum aktif di situs ini.',
+    'This feature needs the WP Manage Connector plugin, which is not active on this site.',
     'rest_no_route',
   )
 }
@@ -64,8 +64,8 @@ async function missingRouteError(site: Credentials) {
 async function explainRejectedLogin(site: Credentials) {
   const info = await describeSite(site)
   if (info?.authentication && !('application-passwords' in info.authentication))
-    return 'Application Password dimatikan di situs ini, biasanya oleh plugin keamanan. Di All-In-One Security, hapus centang "Disable application password" di User Security, Additional settings.'
-  return 'WordPress menolak login. Cek username dan Application Password.'
+    return 'Application Passwords are turned off on this site, usually by a security plugin. In All-In-One Security, uncheck "Disable application password" under User Security, Additional settings.'
+  return 'WordPress refused the login. Check the username and the Application Password.'
 }
 
 export const CONNECTOR = 'wp-manage/v1/'
@@ -94,10 +94,10 @@ async function send(
   } catch (error) {
     if (error instanceof Error && error.name === 'TimeoutError')
       throw new WordPressError(
-        'Situs tidak menjawab dalam 280 detik. Prosesnya mungkin masih berjalan di sana; muat ulang status sebelum mencoba lagi.',
+        'The site did not answer within 280 seconds. It may still be working on it; reload the status before you try again.',
       )
     throw new WordPressError(
-      `Tidak bisa menghubungi ${site.url}. Cek alamat dan koneksinya.`,
+      `Cannot reach ${site.url}. Check the address and the connection.`,
     )
   }
 }
@@ -117,10 +117,10 @@ async function explainFailure(
   if (status === 403)
     return new WordPressError(
       data?.message ??
-        'Situs memblokir akses API (403), biasanya oleh plugin keamanan. Di All-In-One Security, buka Firewall, cari "WP REST API settings", lalu centang "wp", "wp-manage", dan "mcp" di "Whitelist REST routes".',
+        'The site blocks API access (403), usually through a security plugin. In All-In-One Security, open Firewall, find "WP REST API settings", then check "wp", "wp-manage" and "mcp" under "Whitelist REST routes".',
     )
   return new WordPressError(
-    data?.message ?? `Situs menjawab dengan error HTTP ${status}.`,
+    data?.message ?? `The site answered with error HTTP ${status}.`,
     data?.code,
   )
 }
@@ -162,7 +162,7 @@ export async function request<T>(
   const response = await send(site, route, body)
   if (response.status >= 300 && response.status < 400)
     throw new WordPressError(
-      `Situs mengalihkan ke ${response.headers.get('location')}. Pakai alamat itu sebagai alamat situs.`,
+      `The site redirects to ${response.headers.get('location')}. Use that address as the site address.`,
     )
   const data = (await response.json().catch(() => null)) as ErrorBody
   if (response.ok && data) return data as T

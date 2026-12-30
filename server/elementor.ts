@@ -12,13 +12,13 @@ export async function callElementor<T>(
   const tool = tools.get(`elementor-${name}`)
   if (!tool)
     throw new WordPressError(
-      'Elementor MCP belum aktif di situs ini, atau Elementor versi lama. Update Elementor, lalu aktifkan di wp-admin lewat menu Elementor, Elementor MCP.',
+      'Elementor MCP is not active on this site, or Elementor is outdated. Update Elementor, then turn it on in wp-admin under Elementor, Elementor MCP.',
     )
   const { content, isError } = await tool.call(args)
   const text = content
     .map((part) => (part.type === 'text' ? part.text : ''))
     .join('')
-  if (isError) throw new WordPressError(`Elementor menolak: ${text}`)
+  if (isError) throw new WordPressError(`Elementor refused: ${text}`)
   return JSON.parse(text)
 }
 
@@ -30,7 +30,7 @@ async function readAtomicEditor(
   }>(tools, 'list-experiments')
   if (!editor)
     throw new WordPressError(
-      'Elementor di situs ini belum punya Atomic Editor. Update Elementor dulu.',
+      'Elementor on this site has no Atomic Editor yet. Update Elementor first.',
     )
   return { active: editor.active }
 }
@@ -46,7 +46,7 @@ export const setAtomicEditor = (site: Site, active: boolean) =>
     const editor = await readAtomicEditor(tools)
     if (editor.active !== active)
       throw new WordPressError(
-        'Elementor tidak menyimpan perubahan ini. Coba ubah di wp-admin, menu Elementor.',
+        'Elementor did not save this change. Try it in wp-admin, in the Elementor menu.',
       )
     return editor
   })

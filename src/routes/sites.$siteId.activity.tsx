@@ -19,8 +19,8 @@ function ActivityPage() {
   const activities = Route.useLoaderData()
   return (
     <Page
-      title="Riwayat perubahan"
-      description={`${site.name}. ${LIMIT} terbaru, hanya yang lewat aplikasi ini.`}
+      title="Change history"
+      description={`${site.name}. The latest ${LIMIT}, only those made through this app.`}
     >
       <Card>
         <CardContent>

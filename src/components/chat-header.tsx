@@ -43,7 +43,7 @@ export function ChatHeader({
             onClick={onPreview}
           >
             <EyeIcon data-icon="inline-start" />
-            Pratinjau
+            Preview
           </Button>
         )}
         <DropdownMenu>
@@ -52,7 +52,7 @@ export function ChatHeader({
             disabled={chats.length === 0}
           >
             <HistoryIcon data-icon="inline-start" />
-            Riwayat
+            History
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-72">
             <DropdownMenuGroup>
@@ -77,16 +77,16 @@ export function ChatHeader({
           <>
             <Button variant="outline" size="sm" onClick={onNew}>
               <PlusIcon data-icon="inline-start" />
-              Baru
+              New
             </Button>
             <ConfirmButton
               variant="ghost"
               size="icon-sm"
-              aria-label="Hapus percakapan"
+              aria-label="Delete conversation"
               disabled={running}
-              title="Hapus percakapan ini?"
-              description="Perubahan yang sudah dibuat di situs tetap ada."
-              confirmLabel="Hapus"
+              title="Delete this conversation?"
+              description="The changes already made on the site stay."
+              confirmLabel="Delete"
               destructive
               onConfirm={onDelete}
             >

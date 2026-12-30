@@ -41,7 +41,7 @@ async function runChecked<T>(
   const [outcome] = await Promise.allSettled([run()])
   const broken = await findBrokenPage(pages, retryAfter)
   if (broken) {
-    const what = `${name} membuat situs error (${broken.problem} di ${broken.url}).`
+    const what = `${name} broke the site (${broken.problem} at ${broken.url}).`
     throw await recover(what, undo, pages, retryAfter)
   }
   if (outcome.status === 'rejected') throw outcome.reason
@@ -56,21 +56,21 @@ async function recover(
   retryAfter: number,
 ) {
   const manually =
-    'Pulihkan lewat wp-admin, panel hosting, atau backup situsmu.'
+    'Repair it in wp-admin, the hosting panel, or with a backup of your site.'
   if (!undo) return new SiteBrokenError(`${what} ${manually}`)
   try {
     await undo()
   } catch (error) {
     return new SiteBrokenError(
-      `${what} Versi lama gagal dikembalikan: ${errorText(error)} ${manually}`,
+      `${what} The old version could not be put back: ${errorText(error)} ${manually}`,
     )
   }
   if (await findBrokenPage(pages, retryAfter))
     return new SiteBrokenError(
-      `${what} Versi lama sudah dikembalikan, tapi situs masih error. ${manually}`,
+      `${what} The old version is back, but the site is still broken. ${manually}`,
     )
   return new SiteBrokenError(
-    `${what} Versi lama sudah dikembalikan dan situs normal lagi. Update otomatis plugin ini dimatikan.`,
+    `${what} The old version is back and the site works again. Automatic updates of this plugin are now off.`,
     true,
   )
 }
@@ -107,7 +107,7 @@ export async function restorePlugin(site: Site, plugin: string) {
   assertSitesFree()
   const run = () => restorePreviousVersion(site, plugin)
   return runChecked(
-    { name: `Versi lama ${slug(plugin)}`, run },
+    { name: `Old version of ${slug(plugin)}`, run },
     await findWorkingPages(site),
   )
 }
@@ -158,11 +158,11 @@ async function runRecorded(
 async function updateSite(site: Site, item: UpdateItem, retryAfter: number) {
   const status = await connector.getStatus(site)
   if (!status)
-    throw new WordPressError('WP Manage Connector belum aktif di situs ini.')
+    throw new WordPressError('WP Manage Connector is not active on this site.')
   const pages = await findWorkingPages(site)
   if (!pages.includes(site.url))
     throw new WordPressError(
-      'Beranda situs ini sedang error, jadi tidak ada yang diupdate. Perbaiki dulu.',
+      'The home page of this site is broken, so nothing was updated. Repair it first.',
     )
 
   const failures: string[] = []

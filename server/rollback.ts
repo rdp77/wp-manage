@@ -45,5 +45,5 @@ async function recover(site: Site, key: string) {
     error?: string
   } | null
   if (!answer?.version)
-    throw new WordPressError(answer?.error ?? 'Situs tidak menjawab.')
+    throw new WordPressError(answer?.error ?? 'The site does not answer.')
 }

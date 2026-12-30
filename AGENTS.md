@@ -16,7 +16,7 @@ These rules apply to every change. When two rules conflict, choose the simpler c
 
 - Choose names that say what a thing is or does. Avoid abbreviations.
 - Comment only what the code cannot say: a reason, a limit, or odd behaviour of WordPress or a plugin.
-- Write code, comments and documentation in English. Write text the user sees in plain Indonesian.
+- Write everything in plain English: code, comments, documentation, tests, and the text the user sees.
 
 **Keep it maintainable**
 
@@ -40,29 +40,30 @@ These rules apply to every change. When two rules conflict, choose the simpler c
 - Build with shadcn/ui from `src/components/ui`. Add a missing one with `pnpm dlx shadcn@latest add <name>`, and do not edit those files.
 - Use the shared components, so the same thing looks the same everywhere:
 
-| Need                                         | Use                                                      |
-| -------------------------------------------- | -------------------------------------------------------- |
-| Page with title and actions                  | `Page` in `page.tsx`                                     |
-| Section of a page                            | `Card` with header, content and footer                   |
-| Key number                                   | `Stat` in `stat.tsx`                                     |
-| Error                                        | `ErrorNote` in `page.tsx`                                |
-| Something missing on the site                | `SetupNotice` or `ConnectorNotice` in `setup-notice.tsx` |
-| Why a plugin cannot work, or its progress    | `PluginProblem`, `PluginActivity` in `plugin-state.tsx`  |
-| Keyword or video with its articles           | `ArticleItem` in `article-item.tsx`                      |
-| Following background work                    | `usePolling` in `src/api.ts`                             |
-| Long list that starts closed                 | `Details` in `details.tsx`                               |
-| Link to another website                      | `TextLink` or `ButtonLink` in `links.tsx`                |
-| Risky action                                 | `ConfirmButton` in `page.tsx`                            |
-| Numbers and dates                            | `src/format.ts`                                          |
-| Loading data after the page opens            | `useApi` in `src/api.ts`                                 |
-| Updating everything on one or more sites     | `useUpdateJob` in `src/updates.ts`                       |
-| Following a backup or restore                | `useBackupJob` in `src/backup-job.ts`                    |
-| Following a prompt run                       | `useChatRun` in `src/chat-run.ts`                        |
-| Report of a plugin                           | `ReportCard` in `report-card.tsx`                        |
-| Showing the stored result while loading      | second argument of `useApi`                              |
-| Results of every site for the main dashboard | `useSiteSummaries` in `src/overview.ts`                  |
-| Something missing for Google data            | `GoogleNotice` in `google-notice.tsx`                    |
-| Running an action                            | `useAction` in `src/api.ts`                              |
+| Need                                          | Use                                                      |
+| --------------------------------------------- | -------------------------------------------------------- |
+| Page with title and actions                   | `Page` in `page.tsx`                                     |
+| Section of a page                             | `Card` with header, content and footer                   |
+| Key number                                    | `Stat` in `stat.tsx`                                     |
+| Error                                         | `ErrorNote` in `page.tsx`                                |
+| Something missing on the site                 | `SetupNotice` or `ConnectorNotice` in `setup-notice.tsx` |
+| Why a plugin cannot work, or its progress     | `PluginProblem`, `PluginActivity` in `plugin-state.tsx`  |
+| Keyword or video with its articles            | `ArticleItem` in `article-item.tsx`                      |
+| Following background work                     | `usePolling` in `src/api.ts`                             |
+| Long list that starts closed                  | `Details` in `details.tsx`                               |
+| Link to another website                       | `TextLink` or `ButtonLink` in `links.tsx`                |
+| Risky action                                  | `ConfirmButton` in `page.tsx`                            |
+| Numbers, dates and plurals                    | `src/format.ts`                                          |
+| Loading data after the page opens             | `useApi` in `src/api.ts`                                 |
+| Updating everything on one or more sites      | `useUpdateJob` in `src/updates.ts`                       |
+| Following a backup or restore                 | `useBackupJob` in `src/backup-job.ts`                    |
+| Following a prompt run                        | `useChatRun` in `src/chat-run.ts`                        |
+| Report of a plugin                            | `ReportCard` in `report-card.tsx`                        |
+| Report of a plugin its page cannot do without | `RequiredPluginCard` in `required-plugin-card.tsx`       |
+| Showing the stored result while loading       | second argument of `useApi`                              |
+| Results of every site for the main dashboard  | `useSiteSummaries` in `src/overview.ts`                  |
+| Something missing for Google data             | `GoogleNotice` in `google-notice.tsx`                    |
+| Running an action                             | `useAction` in `src/api.ts`                              |
 
 - Use theme colours such as `text-muted-foreground`, never fixed ones. Space with `gap-*`.
 - Every view needs a loading, an empty and an error state.

@@ -46,7 +46,7 @@ export function ConnectorDownload() {
   return (
     <a href="/api/connector.zip" download className={cn(buttonVariants())}>
       <DownloadIcon data-icon="inline-start" />
-      Unduh connector
+      Download connector
     </a>
   )
 }

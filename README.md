@@ -2,8 +2,6 @@
 
 A local dashboard for WordPress sites: update WordPress and plugins, see Search Console, SEO and security data, and change site content with AI prompts.
 
-The interface is in Indonesian.
-
 ## Getting started
 
 You need Node 24, pnpm, and [Claude Code](https://code.claude.com/docs) 2.1.327 or newer, logged in on the same computer.
@@ -22,7 +20,7 @@ For daily use without dev mode, run `pnpm build && pnpm start` and open http://l
 
 | Feature                                   | Plugin on the site                                                                                                                                |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Updates, and editing posts through Prompt | WP Manage Connector (WordPress 6.9 or newer). Download it from the "Tambah situs" page.                                                           |
+| Updates, and editing posts through Prompt | WP Manage Connector (WordPress 6.9 or newer). Download it from the "Add site" page.                                                               |
 | Prompt                                    | [MCP Adapter](https://github.com/WordPress/mcp-adapter), or Elementor MCP (Elementor > Elementor MCP in wp-admin). Both use the same MCP address. |
 | Search Console                            | WP Manage Connector and [Site Kit by Google](https://wordpress.org/plugins/google-site-kit/)                                                      |
 | SEO                                       | WP Manage Connector and [Rank Math](https://wordpress.org/plugins/seo-by-rank-math/), with its setup wizard finished                              |
@@ -30,28 +28,28 @@ For daily use without dev mode, run `pnpm build && pnpm start` and open http://l
 | Articles from keywords                    | WP Manage Connector and [Turnau](https://github.com/rdp77/turnau)                                                                                 |
 | Articles from YouTube Shorts              | WP Manage Connector and Shortsmith                                                                                                                |
 
-[EMCP Tools](https://github.com/msrbuilds/elementor-mcp) also works, through the "MCP tambahan" field.
+[EMCP Tools](https://github.com/msrbuilds/elementor-mcp) also works, through the "Additional MCP" field.
 
-Search Console, SEO and Security need connector 1.2.0 or newer, Turnau and Shortsmith need 1.3.0, the index status and "Perbaiki SEO" need 1.4.0, "Rapikan konten" needs 1.5.0, the Elementor preview needs 1.6.0, and putting back an old plugin version needs 1.7.0, and backups need 1.8.0. From 1.6.0 on, update the connector from the "Update" page of the site, like any other plugin. To update an older one, download it again and upload it in wp-admin under Plugins > Add New > Upload Plugin, then choose "Replace current with uploaded".
+Search Console, SEO and Security need connector 1.2.0 or newer, Turnau and Shortsmith need 1.3.0, the index status and "Fix SEO" need 1.4.0, "Tidy up content" needs 1.5.0, the Elementor preview needs 1.6.0, and putting back an old plugin version needs 1.7.0, and backups need 1.8.0. From 1.6.0 on, update the connector from the "Updates" page of the site, like any other plugin. To update an older one, download it again and upload it in wp-admin under Plugins > Add New > Upload Plugin, then choose "Replace current with uploaded".
 
 ## Dashboards
 
-- The main dashboard ("Semua situs") covers all sites: waiting updates, Google clicks, and the SEO and security score of each site. It also has the Claude model setting.
-- Each site has its own dashboard with its versions, Search Console and security data, and recent prompts. Click a site to open it. "Update", "Prompt", "SEO" and "Pengaturan" are separate pages in the menu of the site.
+- The main dashboard ("All sites") covers all sites: waiting updates, Google clicks, and the SEO and security score of each site. It also has the Claude model setting.
+- Each site has its own dashboard with its versions, Search Console and security data, and recent prompts. Click a site to open it. "Updates", "Prompt", "SEO", "Turnau", "Shortsmith", "Backup" and "Settings" are separate pages in the menu of the site.
 
-The main dashboard shows the stored results of the last check at once, and asks a site again only when they are older than 10 minutes. "Cek ulang" asks all sites now.
+The main dashboard shows the stored results of the last check at once, and asks a site again only when they are older than 10 minutes. "Check again" asks all sites now.
 
-"Riwayat perubahan" lists what you changed through this app, what Claude ran through Prompt, and when the site was down. Tools that say they only read are left out. Changes made in wp-admin are not in it. The app keeps the last 1,000 entries of each site.
+"Change history" lists what you changed through this app, what Claude ran through Prompt, and when the site was down. Tools that say they only read are left out. Changes made in wp-admin are not in it. The app keeps the last 1,000 entries of each site.
 
 ## Updates
 
-The "Update" page of a site updates WordPress, a single plugin, or everything at once. "Update semua" updates the plugins first and WordPress last.
+The "Updates" page of a site updates WordPress, a single plugin, or everything at once. "Update all" updates the plugins first and WordPress last.
 
-"Update banyak situs" on the main dashboard does the same for the sites you select, one after the other. A failure on one site does not stop the others.
+"Update several sites" on the main dashboard does the same for the sites you select, one after the other. A failure on one site does not stop the others.
 
 After every update the app opens the home page and up to three other pages that worked before. When one of them is broken, it puts the old version of the plugin back, turns off automatic updates of that plugin, and checks again. The sites that still wait are left alone.
 
-After an update that went well, "Kembalikan ke ..." on the same page puts the old version back by hand, for 30 days.
+After an update that went well, "Back to ..." on the same page puts the old version back by hand, for 30 days.
 
 This needs connector 1.7.0. It restores the files of a plugin, not the database, and never WordPress itself. The connector keeps the copies in a closed folder in `wp-content`. During an update it also places a small must-use plugin, `wp-manage-recovery.php`, which can restore the plugin when WordPress no longer loads, and removes itself within an hour.
 
@@ -69,13 +67,13 @@ The "Backup" page of a site makes a complete backup: WordPress, themes, plugins,
 - **Maximum number**: after a good backup, the oldest ones above the limit are deleted, in each place by itself.
 - **Schedule**: every day or week, while the app runs.
 
-| Compression   | Method  | Size    | Time  | Needs on this computer, also to restore                                                       |
-| ------------- | ------- | ------- | ----- | --------------------------------------------------------------------------------------------- |
-| Maksimal      | zstd 19 | 59.2 MB | 40 s  | Nothing                                                                                       |
-| Sangat tinggi | LZMA2   | 54.7 MB | 101 s | [7-Zip](https://www.7-zip.org), 1.5 GB memory                                                 |
-| Paling kecil  | zpaq 4  | 51.7 MB | 123 s | [zpaq](https://mattmahoney.net/dc/zpaq.html), 1.7 GB memory, disk space for the unpacked site |
+| Compression | Method  | Size    | Time  | Needs on this computer, also to restore                                                       |
+| ----------- | ------- | ------- | ----- | --------------------------------------------------------------------------------------------- |
+| Maximum     | zstd 19 | 59.2 MB | 40 s  | Nothing                                                                                       |
+| Very high   | LZMA2   | 54.7 MB | 101 s | [7-Zip](https://www.7-zip.org), 1.5 GB memory                                                 |
+| Smallest    | zpaq 4  | 51.7 MB | 123 s | [zpaq](https://mattmahoney.net/dc/zpaq.html), 1.7 GB memory, disk space for the unpacked site |
 
-Measured with WordPress and six plugins, 312 MB. "Cepat" and "Tinggi" are zstd 3 and 12. A zpaq backup takes as long to read as to make, and a restore reads it twice.
+Measured with WordPress and six plugins, 312 MB. "Fast" and "High" are zstd 3 and 12. A zpaq backup takes as long to read as to make, and a restore reads it twice.
 
 Left out are caches, the folders of other backup plugins, links, and folders next to WordPress that do not belong to it. Multisite, and a `wp-content` in another place, are not supported.
 
@@ -95,24 +93,24 @@ The connector uses internal classes of Site Kit, because Site Kit's own API does
 
 ### Index status
 
-"Cek indeks" on the "SEO" page asks Google for every published page whether it is in the index, and why not. It takes about a second per page, and goes on when you close the page. Google allows 2,000 checks a day. The last complete result stays visible until the new one is ready.
+"Check index" on the "SEO" page asks Google for every published page whether it is in the index, and why not. It takes about a second per page, and goes on when you close the page. Google allows 2,000 checks a day. The last complete result stays visible until the new one is ready.
 
 While the app runs, it also checks every site once a week. The chart shows the result of every complete check.
 
 ## SEO with Rank Math
 
-The "SEO" page of a site shows the score of the last Rank Math site audit, its problems, and the published content with the lowest scores. "Jalankan audit" runs the audit again. As in Rank Math itself, this sends the site address to rankmath.com.
+The "SEO" page of a site shows the score of the last Rank Math site audit, its problems, and the published content with the lowest scores. "Run audit" runs the audit again. As in Rank Math itself, this sends the site address to rankmath.com.
 
-"Perbaiki dengan Claude" lists the content with a score of 80 or less. Claude writes a title, description and focus keyword for the ones you select. Nothing is saved until you check the texts and press "Simpan".
+"Fix with Claude" lists the content with a score of 80 or less. Claude writes a title, description and focus keyword for the ones you select. Nothing is saved until you check the texts and press "Save".
 
-### Rapikan konten
+### Tidy up content
 
 This page helps when many pages compete for the same search:
 
 - **Tag pages**: gives all tag pages `noindex` and takes them out of the sitemap, or undoes that. Visitors can still open them. It also clears the LiteSpeed cache.
-- **Similar posts**: Claude reads the title and the start of every post, and the search data if there is any, and proposes which posts answer the same search. Nothing changes until you press "Gabungkan". The merged posts then become drafts, and their addresses redirect (301) to the main post through the Redirections module of Rank Math. "Kembalikan" publishes a merged post at its old address again.
+- **Similar posts**: Claude reads the title and the start of every post, and the search data if there is any, and proposes which posts answer the same search. Nothing changes until you press "Merge". The merged posts then become drafts, and their addresses redirect (301) to the main post through the Redirections module of Rank Math. "Restore" publishes a merged post at its old address again.
 
-Merging does not move text. "Lengkapi isinya dulu" opens Prompt with a request to add the missing parts to the main post, which you can read before you send it.
+Merging does not move text. "Complete its content first" opens Prompt with a request to add the missing parts to the main post, which you can read before you send it.
 
 In Prompt, Claude can use the abilities Rank Math offers over MCP (audit, scores, redirections, 404 logs, settings, and more). This app adds a tool that saves the SEO title, meta description, and focus keyword of a post. Rank Math recalculates a post's score only when you open and save the post in its editor.
 
@@ -130,7 +128,7 @@ All-In-One Security has no API, so the connector uses its internal classes. It w
 
 ## Articles with Turnau and Shortsmith
 
-The dashboard of a site shows what both plugins are doing, their limits, and their newest keywords or videos with the articles.
+Each plugin has its own page in the menu of a site. It shows what the plugin is doing, its limits, and its newest keywords or videos with the articles.
 
 - Turnau: add keywords to the queue or as ideas, and start one article.
 - Shortsmith: write the articles of one video or of the waiting videos, and look for new videos.
@@ -143,15 +141,15 @@ The connector uses internal classes of both plugins. It was tested with Turnau 0
 
 The server runs the `claude` installed on this computer, with the login and model from `~/.claude/settings.json`. It does not use your Claude Code hooks, plugins, permission rules, or built-in tools. Claude runs with permissions bypassed (like `--dangerously-skip-permissions`), so changes to the site happen at once, without a confirmation. It can only use the tools of the site, not the files or terminal of this computer.
 
-A prompt goes on when you leave the page. Only "Hentikan" or closing the app stops it.
+A prompt goes on when you leave the page. Only "Stop" or closing the app stops it.
 
 You can choose a different model for this app on the main dashboard. That choice is stored in the database and overrides `WP_MANAGE_MODEL` in `.env`.
 
 ### Designing pages with Elementor
 
-Claude can only build and edit page content when the Atomic Editor of Elementor is on. Turn it on under "Pengaturan" of the site, or ask for it in Prompt. This needs Elementor MCP, but not the connector. Turning it off can break pages that were built with it. Most classic widgets cannot be edited this way.
+Claude can only build and edit page content when the Atomic Editor of Elementor is on. Turn it on under "Settings" of the site, or ask for it in Prompt. This needs Elementor MCP, but not the connector. Turning it off can break pages that were built with it. Most classic widgets cannot be edited this way.
 
-When Claude changes an Elementor page, a preview appears beside the chat, at desktop or phone width. "Terbitkan" and "Batalkan" send a prompt that publishes the page or undoes the last request. Changes to a page that is already live stay hidden from visitors until you publish them.
+When Claude changes an Elementor page, a preview appears beside the chat, at desktop or phone width. "Publish" and "Undo" send a prompt that publishes the page or undoes the last request. Changes to a page that is already live stay hidden from visitors until you publish them.
 
 The connector corrects the preview links of Elementor, which otherwise can show an old state and store unpublished changes in the cache of the live page. It was tested with Elementor 4.4.6.
 
@@ -169,6 +167,6 @@ While the app runs, it opens every site every 5 minutes. The main dashboard show
 
 ## Database
 
-"Backup data aplikasi" on the main dashboard downloads the database as one SQLite file, and restores such a file. It holds the sites, chats, history and settings of this app, not the content of the sites. For that, see [Backups](#backups). A restore first saves the current data in `data/backups` (or `WP_MANAGE_BACKUP_DIR`), which keeps the last five. Backups of older versions of this app are upgraded. The encryption key is not in the file.
+"App data backup" on the main dashboard downloads the database as one SQLite file, and restores such a file. It holds the sites, chats, history and settings of this app, not the content of the sites. For that, see [Backups](#backups). A restore first saves the current data in `data/backups` (or `WP_MANAGE_BACKUP_DIR`), which keeps the last five. Backups of older versions of this app are upgraded. The encryption key is not in the file.
 
 The schema is in `server/schema.ts`. After changing it, run `pnpm db:generate`. Migrations are applied when the server starts.

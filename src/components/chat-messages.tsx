@@ -60,14 +60,14 @@ export function ChatMessages({
                   />
                 ) : (
                   <p role="status" className="shimmer text-sm">
-                    Claude sedang bekerja…
+                    Claude is working…
                   </p>
                 )}
               </MessageScrollerItem>
             )}
           </MessageScrollerContent>
         </MessageScrollerViewport>
-        <MessageScrollerButton aria-label="Ke pesan terakhir" />
+        <MessageScrollerButton aria-label="To the last message" />
       </MessageScroller>
     </MessageScrollerProvider>
   )
@@ -77,7 +77,7 @@ function UserMessage({ parts }: { parts: ChatPart[] }) {
   return (
     <Message align="end">
       <MessageContent>
-        <span className="sr-only">Kamu:</span>
+        <span className="sr-only">You:</span>
         <Bubble align="end" variant="muted">
           <BubbleContent className="whitespace-pre-wrap">
             {parts.map((part) => (part.type === 'text' ? part.text : ''))}
@@ -119,10 +119,10 @@ function AssistantMessage({
 const json = (value: unknown) => JSON.stringify(value, null, 2)
 
 const TOOL_STATES = {
-  running: { status: 'running', label: 'berjalan' },
-  stopped: { status: undefined, label: 'dihentikan' },
-  failed: { status: 'error', label: 'tidak berhasil' },
-  done: { status: undefined, label: 'selesai' },
+  running: { status: 'running', label: 'running' },
+  stopped: { status: undefined, label: 'stopped' },
+  failed: { status: 'error', label: 'failed' },
+  done: { status: undefined, label: 'done' },
 } as const
 
 function toolState({ result }: ToolPart, running: boolean) {

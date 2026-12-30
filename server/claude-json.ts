@@ -9,7 +9,7 @@ export async function askForJson<T extends z.ZodType>(
   prompt: string,
   answer: T,
 ): Promise<z.output<T>> {
-  let problem = 'Claude tidak memberi jawaban yang bisa dipakai. Coba lagi.'
+  let problem = 'Claude gave no usable answer. Try again.'
   try {
     for await (const message of query({
       prompt,

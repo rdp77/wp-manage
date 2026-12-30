@@ -7,9 +7,9 @@ import { WordPressError } from './wordpress.ts'
 
 export const seoFieldsInput = z.object({
   postId: z.number().int().positive(),
-  title: z.string().trim().min(1, 'Isi judul SEO.').max(200),
-  description: z.string().trim().min(1, 'Isi deskripsi SEO.').max(500),
-  focusKeyword: z.string().trim().min(1, 'Isi kata kunci utama.').max(200),
+  title: z.string().trim().min(1, 'Enter an SEO title.').max(200),
+  description: z.string().trim().min(1, 'Enter an SEO description.').max(500),
+  focusKeyword: z.string().trim().min(1, 'Enter a focus keyword.').max(200),
 })
 
 export const suggestionsInput = z.object({
@@ -48,8 +48,7 @@ export async function suggestSeo(
   const { posts } = await callConnector<{
     posts: (SeoPost & { content: string })[]
   }>(site, `seo-posts?content=1&ids=${postIds.join()}`)
-  if (!posts.length)
-    throw new WordPressError('Konten ini tidak ditemukan lagi.')
+  if (!posts.length) throw new WordPressError('This content no longer exists.')
   const pages = posts.map(({ id, title, content, seo }) => ({
     postId: id,
     title,

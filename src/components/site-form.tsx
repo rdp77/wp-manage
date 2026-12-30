@@ -60,16 +60,16 @@ export function SiteForm({
       <FieldGroup>
         <TextField
           name="url"
-          label="Alamat situs"
-          placeholder="https://contoh.com"
+          label="Site address"
+          placeholder="https://example.com"
           inputMode="url"
           defaultValue={site?.url}
           required
         />
         <TextField
           name="username"
-          label="Username WordPress"
-          hint="Akunnya harus Administrator."
+          label="WordPress username"
+          hint="The account must be an Administrator."
           defaultValue={site?.username}
           required
         />
@@ -80,33 +80,34 @@ export function SiteForm({
           autoComplete="new-password"
           hint={
             site
-              ? 'Kosongkan kalau tidak berubah.'
-              : 'Buat di wp-admin: Users, Profile, Application Passwords. Ini bukan password login biasa.'
+              ? 'Leave empty to keep the present one.'
+              : 'Create one in wp-admin: Users, Profile, Application Passwords. This is not the normal login password.'
           }
           required={!site}
         />
         <TextField
           name="name"
-          label="Nama (opsional)"
+          label="Name (optional)"
           maxLength={100}
           defaultValue={site?.name}
         />
         <FieldSet>
-          <FieldLegend variant="label">Alamat MCP (opsional)</FieldLegend>
+          <FieldLegend variant="label">MCP address (optional)</FieldLegend>
           <FieldDescription>
-            Biarkan kosong kalau memakai MCP Adapter atau Elementor MCP resmi.
+            Leave empty if you use the MCP Adapter or the official Elementor
+            MCP.
           </FieldDescription>
           <FieldGroup>
             <TextField
               name="mcpUrl"
-              label="MCP WordPress dan Elementor"
+              label="WordPress and Elementor MCP"
               inputMode="url"
               defaultValue={site?.mcpUrl}
             />
             <TextField
               name="extraMcpUrl"
-              label="MCP tambahan"
-              hint="Untuk plugin EMCP Tools: https://contoh.com/wp-json/mcp/emcp-tools-server"
+              label="Additional MCP"
+              hint="For the EMCP Tools plugin: https://example.com/wp-json/mcp/emcp-tools-server"
               inputMode="url"
               defaultValue={site?.extraMcpUrl ?? ''}
             />
@@ -115,7 +116,7 @@ export function SiteForm({
         <ErrorNote>{error}</ErrorNote>
         <Button type="submit" className="self-start" disabled={busy !== null}>
           {busy && <Spinner data-icon="inline-start" />}
-          {busy ? 'Mengecek koneksi…' : 'Cek koneksi dan simpan'}
+          {busy ? 'Checking the connection…' : 'Check connection and save'}
         </Button>
       </FieldGroup>
     </form>

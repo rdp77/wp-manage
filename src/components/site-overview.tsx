@@ -10,6 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import { formatCount } from '@/format'
 import { countUpdates } from '@/site-status'
 import type { SiteStatus, SiteView } from '../../shared/types'
 
@@ -27,12 +28,12 @@ export function SiteOverview({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>WordPress dan plugin</CardTitle>
+        <CardTitle>WordPress and plugins</CardTitle>
         <CardDescription>
           {updates > 0
-            ? `${updates} update menunggu.`
-            : 'Semua sudah versi terbaru.'}
-          {core.databaseOutdated && ' Database WordPress perlu diupgrade.'}
+            ? `${formatCount(updates, 'update')} waiting.`
+            : 'Everything is up to date.'}
+          {core.databaseOutdated && ' The WordPress database needs an upgrade.'}
         </CardDescription>
         <CardAction>
           <Link
@@ -44,16 +45,16 @@ export function SiteOverview({
               }),
             )}
           >
-            {updates > 0 ? 'Lihat update' : 'Kelola plugin'}
+            {updates > 0 ? 'View updates' : 'Manage plugins'}
           </Link>
         </CardAction>
       </CardHeader>
       <CardContent>
         <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Stat label="Update tersedia" value={updates} />
+          <Stat label="Updates available" value={updates} />
           <Stat label="WordPress" value={core.version} />
           <Stat label="PHP" value={php} />
-          <Stat label="Plugin aktif" value={`${active}/${plugins.length}`} />
+          <Stat label="Active plugins" value={`${active}/${plugins.length}`} />
         </dl>
       </CardContent>
     </Card>

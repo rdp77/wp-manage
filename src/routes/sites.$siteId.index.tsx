@@ -4,9 +4,9 @@ import { api, useApi } from '@/api'
 import { ActivityList } from '@/components/activity-list'
 import { TextLink } from '@/components/links'
 import { ErrorNote, Page } from '@/components/page'
-import { PluginReports } from '@/components/plugin-reports'
 import { RecentChats } from '@/components/recent-chats'
 import { SearchConsoleCard } from '@/components/search-console-card'
+import { SecurityCard } from '@/components/security-card'
 import { ConnectorNotice } from '@/components/setup-notice'
 import { SiteOverview } from '@/components/site-overview'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -51,9 +51,9 @@ function SiteDashboard() {
       <SiteData key={site.id} site={site} stored={stored} />
       <Card>
         <CardHeader>
-          <CardTitle>Riwayat perubahan</CardTitle>
+          <CardTitle>Change history</CardTitle>
           <CardDescription>
-            Yang kamu atau Claude ubah di situs ini lewat aplikasi ini.
+            What you or Claude changed on this site through this app.
           </CardDescription>
           <CardAction>
             <Link
@@ -61,7 +61,7 @@ function SiteDashboard() {
               params={{ siteId: String(site.id) }}
               className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
             >
-              Lihat semua
+              View all
             </Link>
           </CardAction>
         </CardHeader>
@@ -91,14 +91,14 @@ function SiteData({
   if (result && 'data' in result && !result.data)
     return (
       <ConnectorNotice
-        feature="update, Search Console, dan keamanan"
+        feature="updates, Search Console and security"
         onRetry={reload}
       />
     )
   return (
     <>
       {!result && (
-        <div role="status" aria-label="Memuat WordPress dan plugin">
+        <div role="status" aria-label="Loading WordPress and plugins">
           <Skeleton className="h-44" />
         </div>
       )}
@@ -106,7 +106,7 @@ function SiteData({
         <div className="flex flex-col items-start gap-3">
           <ErrorNote>{result.error}</ErrorNote>
           <Button variant="outline" onClick={reload}>
-            Coba lagi
+            Try again
           </Button>
         </div>
       )}
@@ -114,7 +114,7 @@ function SiteData({
         <SiteOverview site={site} status={result.data} />
       )}
       <SearchConsoleCard site={site} stored={stored['search-console']} />
-      <PluginReports site={site} stored={stored} />
+      <SecurityCard site={site} stored={stored.security} />
     </>
   )
 }

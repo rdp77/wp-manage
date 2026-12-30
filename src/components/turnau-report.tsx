@@ -11,7 +11,7 @@ import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { ItemGroup } from '@/components/ui/item'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
-import { formatLimit } from '@/format'
+import { formatCount, formatLimit } from '@/format'
 import type {
   PluginReport,
   SiteView,
@@ -20,18 +20,18 @@ import type {
 } from '../../shared/types'
 
 const STATUS: Record<TurnauStatus, string> = {
-  idea: 'Ide',
-  queued: 'Antre',
-  processing: 'Ditulis',
-  done: 'Selesai',
-  failed: 'Gagal',
-  duplicate: 'Artikel serupa sudah ada',
+  idea: 'Idea',
+  queued: 'Queued',
+  processing: 'Writing',
+  done: 'Done',
+  failed: 'Failed',
+  duplicate: 'A similar article exists',
 }
 
 const RESULT: Record<TurnauReport['mode'], string> = {
-  draft: 'Artikelnya disimpan sebagai draf.',
-  schedule: 'Artikelnya dijadwalkan terbit.',
-  publish: 'Artikelnya langsung terbit.',
+  draft: 'Articles are saved as drafts.',
+  schedule: 'Articles are scheduled.',
+  publish: 'Articles go live at once.',
 }
 
 type Result = PluginReport<TurnauReport>
@@ -59,8 +59,8 @@ export function TurnauReportView({
     })
 
   const activity = current
-    ? `Sedang menulis ${current.keyword}`
-    : starting && `Menyiapkan ${starting.keyword}`
+    ? `Writing ${current.keyword}`
+    : starting && `Preparing ${starting.keyword}`
 
   return (
     <>
@@ -71,22 +71,22 @@ export function TurnauReportView({
         </PluginActivity>
         <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <Stat
-            label="Ditulis hari ini"
+            label="Written today"
             value={formatLimit(report.writtenToday, report.dailyLimit)}
           />
-          <Stat label="Antre" value={counts.queued} />
-          <Stat label="Ide" value={counts.idea} />
-          <Stat label="Gagal" value={counts.failed} />
+          <Stat label="Queued" value={counts.queued} />
+          <Stat label="Ideas" value={counts.idea} />
+          <Stat label="Failed" value={counts.failed} />
         </dl>
         <p className="text-muted-foreground text-sm">
-          Penulisan otomatis {report.automatic ? 'aktif' : 'nonaktif'}.{' '}
-          {RESULT[report.mode]} Token bulan ini{' '}
+          Automatic writing is {report.automatic ? 'on' : 'off'}.{' '}
+          {RESULT[report.mode]} Tokens this month:{' '}
           {formatLimit(report.tokens, report.tokenBudget)}.
         </p>
         <AddKeywords path={path} onChange={onChange} />
         <ErrorNote>{error}</ErrorNote>
         {keywords.length === 0 && (
-          <p className="text-muted-foreground text-sm">Belum ada kata kunci.</p>
+          <p className="text-muted-foreground text-sm">No keywords yet.</p>
         )}
         <ItemGroup>
           {keywords.map((item) => (
@@ -103,12 +103,12 @@ export function TurnauReportView({
                     variant="outline"
                     size="sm"
                     disabled={busy !== null || working || report.problem !== ''}
-                    title={`Tulis artikel "${item.keyword}"?`}
-                    description={`Ini memakai token AI di Turnau. ${RESULT[report.mode]}`}
-                    confirmLabel="Tulis"
+                    title={`Write an article about "${item.keyword}"?`}
+                    description={`This uses AI tokens in Turnau. ${RESULT[report.mode]}`}
+                    confirmLabel="Write"
                     onConfirm={() => write(item.id)}
                   >
-                    Tulis<span className="sr-only"> {item.keyword}</span>
+                    Write<span className="sr-only"> {item.keyword}</span>
                   </ConfirmButton>
                 )
               }
@@ -118,7 +118,7 @@ export function TurnauReportView({
       </CardContent>
       <CardFooter>
         <ButtonLink href={`${site.url}/wp-admin/admin.php?page=turnau`}>
-          Buka Turnau
+          Open Turnau
         </ButtonLink>
       </CardFooter>
     </>
@@ -146,7 +146,7 @@ function AddKeywords({
       )
       setKeywords('')
       setSaved(
-        `${added} kata kunci ditambahkan.${skipped ? ` ${skipped} dilewati karena mirip dengan yang sudah ada atau terlalu panjang.` : ''}`,
+        `${formatCount(added, 'keyword')} added.${skipped ? ` ${skipped} skipped, because they are too long or too similar to existing ones.` : ''}`,
       )
       onChange(await api<Result>('GET', path))
     })
@@ -160,22 +160,21 @@ function AddKeywords({
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
       <Field>
-        <FieldLabel htmlFor="turnau-keywords">Tambah kata kunci</FieldLabel>
+        <FieldLabel htmlFor="turnau-keywords">Add keywords</FieldLabel>
         <Textarea
           id="turnau-keywords"
           value={keywords}
           onChange={(event) => setKeywords(event.target.value)}
-          placeholder="jasa website toko online | bahas biaya dan waktu pengerjaan"
+          placeholder="online store website | cover the cost and how long it takes"
         />
         <FieldDescription>
-          Satu per baris. Isi artikel yang diinginkan bisa ditulis setelah tanda
-          |.
+          One per line. Add what the article should cover after a |.
         </FieldDescription>
       </Field>
       <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" disabled={disabled}>
           {busy === 'queue' && <Spinner data-icon="inline-start" />}
-          Masukkan antrean
+          Add to queue
         </Button>
         <Button
           variant="outline"
@@ -183,7 +182,7 @@ function AddKeywords({
           onClick={() => add(false)}
         >
           {busy === 'idea' && <Spinner data-icon="inline-start" />}
-          Simpan sebagai ide
+          Save as ideas
         </Button>
       </div>
       <p role="status" className="text-sm empty:hidden">

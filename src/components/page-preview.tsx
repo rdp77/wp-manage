@@ -32,7 +32,7 @@ export function PagePreview({
   const preview = result && 'data' in result ? result.data : null
   return (
     <section
-      aria-label="Pratinjau halaman"
+      aria-label="Page preview"
       className="flex h-full min-w-0 flex-col gap-3"
     >
       <div className="flex flex-wrap items-center gap-2">
@@ -51,7 +51,7 @@ export function PagePreview({
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label="Muat ulang pratinjau"
+          aria-label="Reload preview"
           disabled={!result}
           onClick={reload}
         >
@@ -62,33 +62,33 @@ export function PagePreview({
             variant="outline"
             size="sm"
             disabled={disabled || page.lastChange !== 'edit'}
-            title="Batalkan perubahan terakhir?"
-            description="Claude mengembalikan halaman ini ke keadaan sebelum permintaan terakhirmu."
-            confirmLabel="Batalkan perubahan"
+            title="Undo the last change?"
+            description="Claude puts this page back to how it was before your last request."
+            confirmLabel="Undo change"
             onConfirm={() =>
               onPrompt(
-                `Batalkan semua perubahan dari permintaan terakhirku di halaman Elementor ID ${page.postId}.`,
+                `Undo all changes of my last request on the Elementor page with ID ${page.postId}.`,
               )
             }
           >
-            Batalkan
+            Undo
           </ConfirmButton>
           <ConfirmButton
             size="sm"
             disabled={disabled || page.lastChange === 'publish'}
-            title="Terbitkan halaman ini?"
-            description="Halaman ini langsung bisa dilihat pengunjung situs."
-            confirmLabel="Terbitkan"
+            title="Publish this page?"
+            description="Visitors of the site can see this page at once."
+            confirmLabel="Publish"
             onConfirm={() =>
-              onPrompt(`Terbitkan halaman Elementor ID ${page.postId}.`)
+              onPrompt(`Publish the Elementor page with ID ${page.postId}.`)
             }
           >
-            {page.lastChange === 'publish' ? 'Sudah terbit' : 'Terbitkan'}
+            {page.lastChange === 'publish' ? 'Published' : 'Publish'}
           </ConfirmButton>
         </div>
       </div>
       {!result && (
-        <div role="status" aria-label="Memuat pratinjau" className="flex-1">
+        <div role="status" aria-label="Loading the preview" className="flex-1">
           <Skeleton className="h-full" />
         </div>
       )}
@@ -98,11 +98,11 @@ export function PagePreview({
           <ScaledFrame html={preview.html} width={device.width} />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-muted-foreground text-sm">
-              Font dan ikon bisa sedikit berbeda dari aslinya.
+              Fonts and icons can differ slightly from the real page.
             </p>
             <div className="flex flex-wrap gap-2">
-              <ButtonLink href={preview.url}>Tampilan asli</ButtonLink>
-              <ButtonLink href={preview.editUrl}>Editor Elementor</ButtonLink>
+              <ButtonLink href={preview.url}>Real page</ButtonLink>
+              <ButtonLink href={preview.editUrl}>Elementor editor</ButtonLink>
             </div>
           </div>
         </>
@@ -131,7 +131,7 @@ function ScaledFrame({ html, width }: { html: string; width: number }) {
     >
       {scale > 0 && (
         <iframe
-          title="Pratinjau halaman"
+          title="Page preview"
           // Without allow-same-origin: the page must not reach this app.
           sandbox="allow-scripts"
           srcDoc={html}

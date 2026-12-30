@@ -39,14 +39,14 @@ function start(
   source: Activity['source'],
   run: (progress: Progress) => Promise<string>,
 ) {
-  const action = kind === 'backup' ? 'Backup situs' : 'Memulihkan situs'
+  const action = kind === 'backup' ? 'Site backup' : 'Site restore'
   const release = lockSites(action)
   abort = new AbortController()
   const { signal } = abort
   const started: BackupJob = {
     siteId: site.id,
     kind,
-    step: 'Menyiapkan',
+    step: 'Preparing',
     doneBytes: 0,
     totalBytes: 0,
     canCancel: true,
@@ -62,7 +62,7 @@ function start(
       removeUnfinished(site)
       detail = await run(progressOf(started, signal))
     } catch (error) {
-      started.error = signal.aborted ? 'Dibatalkan.' : describe(error)
+      started.error = signal.aborted ? 'Cancelled.' : describe(error)
     } finally {
       started.canCancel = false
       started.finishedAt = new Date().toISOString()
@@ -81,7 +81,7 @@ function start(
 function describe(error: unknown) {
   if (!(error instanceof WordPressError)) console.error(error)
   const { code, message } = error as NodeJS.ErrnoException
-  return code === 'ENOSPC' ? 'Disk komputer ini penuh.' : message
+  return code === 'ENOSPC' ? 'The disk of this computer is full.' : message
 }
 
 export const startBackup = (site: Site, source: Activity['source'] = 'app') =>
@@ -99,19 +99,19 @@ export const startBackup = (site: Site, source: Activity['source'] = 'app') =>
     if (destination !== 'local') await sendToS3(site, name, progress)
     if (destination === 's3') removeLocal(site, name)
     await removeOldBackups(site, keep).catch((error) =>
-      progress.note(`Backup lama gagal dihapus. ${error.message}`),
+      progress.note(`An old backup could not be deleted. ${error.message}`),
     )
     return name
   })
 
 async function sendToS3(site: Site, name: string, progress: Progress) {
-  progress.step('Mengirim ke S3')
+  progress.step('Sending to S3')
   try {
     await uploadBackup(site, name, progress)
   } catch (error) {
     progress.signal.throwIfAborted()
     throw new WordPressError(
-      `${describe(error)} Backup-nya tetap tersimpan di komputer ini.`,
+      `${describe(error)} The backup is still stored on this computer.`,
     )
   }
 }

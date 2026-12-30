@@ -21,7 +21,7 @@ const NAME = /^(\d{4}-\d\d-\d\d)_(\d\d)-(\d\d)-(\d\d)Z\.tar\.(?:zst|xz|zpaq)$/
 
 const root = process.env.WP_MANAGE_SITE_BACKUP_DIR ?? join(dataDir, 'sites')
 
-/** Such as "contoh.com" or "contoh.com-blog". */
+/** Such as "example.com" or "example.com-blog". */
 function folderName(site: Site) {
   const { host, pathname } = new URL(site.url)
   return (host + pathname).replace(/[^\w.]+/g, '-').replace(/-$/, '')
@@ -45,7 +45,7 @@ function readDate(name: string) {
 }
 
 export function assertBackupName(name: string) {
-  if (!NAME.test(name)) throw new HttpError(404, 'Backup tidak ditemukan.')
+  if (!NAME.test(name)) throw new HttpError(404, 'Backup not found.')
 }
 
 const s3Path = (site: Site, name: string) => `${folderName(site)}/${name}`
@@ -120,10 +120,10 @@ export async function fetchBackup(
   const file = join(localFolder(site), name)
   if (existsSync(file)) return { file, temporary: false }
   const s3 = openS3()
-  if (!s3) throw new HttpError(404, 'Backup tidak ditemukan.')
+  if (!s3) throw new HttpError(404, 'Backup not found.')
   const size = (await listS3(site)).find((item) => item.name === name)?.size
-  if (size === undefined) throw new HttpError(404, 'Backup tidak ditemukan.')
-  progress.step('Mengunduh dari S3', size)
+  if (size === undefined) throw new HttpError(404, 'Backup not found.')
+  progress.step('Downloading from S3', size)
   const copy = `${file}.download`
   try {
     await s3.download(s3Path(site, name), copy, progress)

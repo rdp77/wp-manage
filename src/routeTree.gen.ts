@@ -21,6 +21,8 @@ import { Route as SitesSiteIdPromptRouteImport } from './routes/sites.$siteId.pr
 import { Route as SitesSiteIdSeoRouteImport } from './routes/sites.$siteId.seo'
 import { Route as SitesSiteIdSeoFixRouteImport } from './routes/sites.$siteId.seo-fix'
 import { Route as SitesSiteIdSettingsRouteImport } from './routes/sites.$siteId.settings'
+import { Route as SitesSiteIdShortsmithRouteImport } from './routes/sites.$siteId.shortsmith'
+import { Route as SitesSiteIdTurnauRouteImport } from './routes/sites.$siteId.turnau'
 import { Route as SitesSiteIdUpdatesRouteImport } from './routes/sites.$siteId.updates'
 
 const IndexRoute = IndexRouteImport.update({
@@ -83,6 +85,16 @@ const SitesSiteIdSettingsRoute = SitesSiteIdSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => SitesSiteIdRoute,
 } as any)
+const SitesSiteIdShortsmithRoute = SitesSiteIdShortsmithRouteImport.update({
+  id: '/shortsmith',
+  path: '/shortsmith',
+  getParentRoute: () => SitesSiteIdRoute,
+} as any)
+const SitesSiteIdTurnauRoute = SitesSiteIdTurnauRouteImport.update({
+  id: '/turnau',
+  path: '/turnau',
+  getParentRoute: () => SitesSiteIdRoute,
+} as any)
 const SitesSiteIdUpdatesRoute = SitesSiteIdUpdatesRouteImport.update({
   id: '/updates',
   path: '/updates',
@@ -101,6 +113,8 @@ export interface FileRoutesByFullPath {
   '/sites/$siteId/seo': typeof SitesSiteIdSeoRoute
   '/sites/$siteId/seo-fix': typeof SitesSiteIdSeoFixRoute
   '/sites/$siteId/settings': typeof SitesSiteIdSettingsRoute
+  '/sites/$siteId/shortsmith': typeof SitesSiteIdShortsmithRoute
+  '/sites/$siteId/turnau': typeof SitesSiteIdTurnauRoute
   '/sites/$siteId/updates': typeof SitesSiteIdUpdatesRoute
   '/sites/$siteId/': typeof SitesSiteIdIndexRoute
 }
@@ -115,6 +129,8 @@ export interface FileRoutesByTo {
   '/sites/$siteId/seo': typeof SitesSiteIdSeoRoute
   '/sites/$siteId/seo-fix': typeof SitesSiteIdSeoFixRoute
   '/sites/$siteId/settings': typeof SitesSiteIdSettingsRoute
+  '/sites/$siteId/shortsmith': typeof SitesSiteIdShortsmithRoute
+  '/sites/$siteId/turnau': typeof SitesSiteIdTurnauRoute
   '/sites/$siteId/updates': typeof SitesSiteIdUpdatesRoute
   '/sites/$siteId': typeof SitesSiteIdIndexRoute
 }
@@ -131,6 +147,8 @@ export interface FileRoutesById {
   '/sites/$siteId/seo': typeof SitesSiteIdSeoRoute
   '/sites/$siteId/seo-fix': typeof SitesSiteIdSeoFixRoute
   '/sites/$siteId/settings': typeof SitesSiteIdSettingsRoute
+  '/sites/$siteId/shortsmith': typeof SitesSiteIdShortsmithRoute
+  '/sites/$siteId/turnau': typeof SitesSiteIdTurnauRoute
   '/sites/$siteId/updates': typeof SitesSiteIdUpdatesRoute
   '/sites/$siteId/': typeof SitesSiteIdIndexRoute
 }
@@ -148,6 +166,8 @@ export interface FileRouteTypes {
     | '/sites/$siteId/seo'
     | '/sites/$siteId/seo-fix'
     | '/sites/$siteId/settings'
+    | '/sites/$siteId/shortsmith'
+    | '/sites/$siteId/turnau'
     | '/sites/$siteId/updates'
     | '/sites/$siteId/'
   fileRoutesByTo: FileRoutesByTo
@@ -162,6 +182,8 @@ export interface FileRouteTypes {
     | '/sites/$siteId/seo'
     | '/sites/$siteId/seo-fix'
     | '/sites/$siteId/settings'
+    | '/sites/$siteId/shortsmith'
+    | '/sites/$siteId/turnau'
     | '/sites/$siteId/updates'
     | '/sites/$siteId'
   id:
@@ -177,6 +199,8 @@ export interface FileRouteTypes {
     | '/sites/$siteId/seo'
     | '/sites/$siteId/seo-fix'
     | '/sites/$siteId/settings'
+    | '/sites/$siteId/shortsmith'
+    | '/sites/$siteId/turnau'
     | '/sites/$siteId/updates'
     | '/sites/$siteId/'
   fileRoutesById: FileRoutesById
@@ -274,6 +298,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitesSiteIdSettingsRouteImport
       parentRoute: typeof SitesSiteIdRoute
     }
+    '/sites/$siteId/shortsmith': {
+      id: '/sites/$siteId/shortsmith'
+      path: '/shortsmith'
+      fullPath: '/sites/$siteId/shortsmith'
+      preLoaderRoute: typeof SitesSiteIdShortsmithRouteImport
+      parentRoute: typeof SitesSiteIdRoute
+    }
+    '/sites/$siteId/turnau': {
+      id: '/sites/$siteId/turnau'
+      path: '/turnau'
+      fullPath: '/sites/$siteId/turnau'
+      preLoaderRoute: typeof SitesSiteIdTurnauRouteImport
+      parentRoute: typeof SitesSiteIdRoute
+    }
     '/sites/$siteId/updates': {
       id: '/sites/$siteId/updates'
       path: '/updates'
@@ -292,6 +330,8 @@ interface SitesSiteIdRouteChildren {
   SitesSiteIdSeoRoute: typeof SitesSiteIdSeoRoute
   SitesSiteIdSeoFixRoute: typeof SitesSiteIdSeoFixRoute
   SitesSiteIdSettingsRoute: typeof SitesSiteIdSettingsRoute
+  SitesSiteIdShortsmithRoute: typeof SitesSiteIdShortsmithRoute
+  SitesSiteIdTurnauRoute: typeof SitesSiteIdTurnauRoute
   SitesSiteIdUpdatesRoute: typeof SitesSiteIdUpdatesRoute
   SitesSiteIdIndexRoute: typeof SitesSiteIdIndexRoute
 }
@@ -304,6 +344,8 @@ const SitesSiteIdRouteChildren: SitesSiteIdRouteChildren = {
   SitesSiteIdSeoRoute: SitesSiteIdSeoRoute,
   SitesSiteIdSeoFixRoute: SitesSiteIdSeoFixRoute,
   SitesSiteIdSettingsRoute: SitesSiteIdSettingsRoute,
+  SitesSiteIdShortsmithRoute: SitesSiteIdShortsmithRoute,
+  SitesSiteIdTurnauRoute: SitesSiteIdTurnauRoute,
   SitesSiteIdUpdatesRoute: SitesSiteIdUpdatesRoute,
   SitesSiteIdIndexRoute: SitesSiteIdIndexRoute,
 }

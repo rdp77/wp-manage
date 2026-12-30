@@ -19,12 +19,13 @@ const MB = 1024 * 1024
 const MAX_PARTS = 9000
 
 const REASONS: Record<string, string> = {
-  NoSuchBucket: 'Bucket tidak ditemukan.',
-  InvalidAccessKeyId: 'Access key tidak dikenal.',
-  SignatureDoesNotMatch: 'Secret key salah.',
-  AccessDenied: 'Akses ditolak. Kunci ini butuh izin baca, tulis, dan hapus.',
-  PermanentRedirect: 'Region bucket ini berbeda.',
-  AuthorizationHeaderMalformed: 'Region bucket ini berbeda.',
+  NoSuchBucket: 'Bucket not found.',
+  InvalidAccessKeyId: 'Unknown access key.',
+  SignatureDoesNotMatch: 'Wrong secret key.',
+  AccessDenied:
+    'Access denied. This key needs permission to read, write and delete.',
+  PermanentRedirect: 'This bucket is in another region.',
+  AuthorizationHeaderMalformed: 'This bucket is in another region.',
 }
 
 /** Works with Amazon S3 and with services that copy its API. */

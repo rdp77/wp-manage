@@ -15,7 +15,7 @@ const createLink = (site: Site, postId: number) =>
     )
     const url = URL.parse(link.url)
     if (url?.origin !== new URL(site.url).origin)
-      throw new WordPressError('Link pratinjau mengarah ke situs lain.')
+      throw new WordPressError('The preview link points to another site.')
     // Makes the connector correct what Elementor shows.
     url.searchParams.set('wpmc_preview', '1')
     return { url: url.href, editUrl: link.edit_url }
@@ -26,7 +26,7 @@ async function assertConnector(site: Site) {
   const status = await getStatus(site)
   if (!status?.plugins.some((plugin) => plugin.self && plugin.canUpdate))
     throw new WordPressError(
-      'Pratinjau butuh WP Manage Connector 1.6.0 atau lebih baru. Pasang versi terbaru dari menu Update.',
+      'The preview needs WP Manage Connector 1.6.0 or newer. Install the latest version from the Updates page.',
     )
 }
 
@@ -46,7 +46,7 @@ export async function getPreview(
   }).catch(() => null)
   if (!response?.ok)
     throw new WordPressError(
-      `Pratinjau tidak bisa dimuat${response ? ` (HTTP ${response.status})` : ''}. Coba muat ulang.`,
+      `The preview did not load${response ? ` (HTTP ${response.status})` : ''}. Reload it.`,
     )
   // Links open in a new tab, which the sandbox blocks: they would leave the preview.
   const base = `<base href="${site.url}/" target="_blank">`

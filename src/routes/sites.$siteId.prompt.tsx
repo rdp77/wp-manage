@@ -144,7 +144,7 @@ function Prompt() {
             onClick={() => setShowPreview(false)}
           >
             <MessageSquareIcon data-icon="inline-start" />
-            Kembali ke chat
+            Back to chat
           </Button>
           <div className="min-h-0 flex-1">
             <PagePreview
@@ -170,11 +170,11 @@ function NoChat() {
         <EmptyMedia variant="icon">
           <MessageSquareIcon />
         </EmptyMedia>
-        <EmptyTitle>Apa yang mau diubah?</EmptyTitle>
+        <EmptyTitle>What do you want to change?</EmptyTitle>
         <EmptyDescription>
-          Misalnya “Buat halaman Kontak dengan Elementor, simpan sebagai draft”.
-          Perubahan langsung dijalankan di situs, tanpa konfirmasi. Claude tetap
-          bekerja walau halaman ini ditutup.
+          For example “Create a Contact page with Elementor, save it as a
+          draft”. Changes run on the site at once, without a confirmation.
+          Claude goes on when you close this page.
         </EmptyDescription>
       </EmptyHeader>
     </Empty>

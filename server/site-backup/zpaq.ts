@@ -18,7 +18,7 @@ export const TEMPORARY = 'zpaq-'
 export function assertZpaq() {
   if (spawnSync('zpaq').error)
     throw new UserError(
-      'Kompresi ini butuh zpaq, yang belum terpasang di komputer ini. Di Ubuntu: sudo apt install zpaq.',
+      'This compression needs zpaq, which is not installed on this computer. On Ubuntu: sudo apt install zpaq.',
     )
 }
 

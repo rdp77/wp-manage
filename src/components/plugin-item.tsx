@@ -35,18 +35,18 @@ export function PluginItem({
       <ItemContent className="min-w-48">
         <ItemTitle className="flex-wrap">
           {plugin.name}
-          {!plugin.active && <Badge variant="outline">Nonaktif</Badge>}
+          {!plugin.active && <Badge variant="outline">Inactive</Badge>}
           {plugin.newVersion && (
-            <Badge variant="secondary">Versi {plugin.newVersion}</Badge>
+            <Badge variant="secondary">Version {plugin.newVersion}</Badge>
           )}
         </ItemTitle>
         <ItemDescription>
-          Versi {plugin.version}
+          Version {plugin.version}
           {plugin.newVersion &&
             !plugin.canUpdate &&
             (plugin.self
-              ? '. Kali ini unggah manual di wp-admin. Setelah itu bisa diupdate dari sini.'
-              : '. Update butuh lisensi aktif.')}
+              ? '. Upload it by hand in wp-admin this time. After that you can update it here.'
+              : '. The update needs an active licence.')}
         </ItemDescription>
       </ItemContent>
       <ItemActions className="flex-wrap">
@@ -58,7 +58,7 @@ export function PluginItem({
             onCheckedChange={onAutoUpdate}
           />
           <FieldLabel htmlFor={switchId}>
-            Otomatis<span className="sr-only"> update {plugin.name}</span>
+            Automatic<span className="sr-only"> updates of {plugin.name}</span>
           </FieldLabel>
         </Field>
         {plugin.newVersion && plugin.canUpdate && (
@@ -71,12 +71,12 @@ export function PluginItem({
             variant="outline"
             size="sm"
             disabled={disabled}
-            title={`Kembalikan ${plugin.name} ke ${plugin.previousVersion}?`}
-            description="Hanya file plugin yang kembali. Databasenya tidak, jadi cek situsmu sesudahnya. Update otomatis plugin ini juga dimatikan."
-            confirmLabel="Kembalikan"
+            title={`Put ${plugin.name} back to ${plugin.previousVersion}?`}
+            description="Only the plugin files go back, not the database, so check your site afterwards. This also turns off automatic updates of the plugin."
+            confirmLabel="Put back"
             onConfirm={onRestore}
           >
-            Kembalikan ke {plugin.previousVersion}
+            Back to {plugin.previousVersion}
             {forPlugin}
           </ConfirmButton>
         )}
@@ -89,12 +89,12 @@ export function PluginItem({
               variant="outline"
               size="sm"
               disabled={disabled}
-              title={`Nonaktifkan ${plugin.name}?`}
-              description="Fitur dari plugin ini langsung berhenti di situsmu."
-              confirmLabel="Nonaktifkan"
+              title={`Deactivate ${plugin.name}?`}
+              description="The features of this plugin stop on your site at once."
+              confirmLabel="Deactivate"
               onConfirm={() => onActive(false)}
             >
-              Nonaktifkan{forPlugin}
+              Deactivate{forPlugin}
             </ConfirmButton>
           ) : (
             <Button
@@ -103,7 +103,7 @@ export function PluginItem({
               disabled={disabled}
               onClick={() => onActive(true)}
             >
-              Aktifkan{forPlugin}
+              Activate{forPlugin}
             </Button>
           ))}
       </ItemActions>

@@ -88,14 +88,14 @@ const routes: Record<string, (message: unknown, url: URL) => Answer> = {
   '/wp-manage/v1/update-plugin': (message) => {
     const { plugin } = message as { plugin: string }
     updated.push(plugin)
-    if (plugin === 'perusak') homeStatus = 500
-    return plugin === 'gagal'
-      ? { data: { message: 'Tidak bisa' }, status: 500 }
+    if (plugin === 'breaker') homeStatus = 500
+    return plugin === 'failing'
+      ? { data: { message: 'Not possible' }, status: 500 }
       : { data: {} }
   },
   '/wp-manage/v1/prepare-rollback': () =>
     canRestore
-      ? { data: { key: 'kunci' } }
+      ? { data: { key: 'recovery-key' } }
       : { data: { code: 'rest_no_route', message: 'No' }, status: 404 },
   '/wp-manage/v1/update-connector': (message) => {
     sentConnector = message
@@ -144,14 +144,14 @@ const routes: Record<string, (message: unknown, url: URL) => Answer> = {
   },
   '/wp-manage/v1/seo-posts': () => ({
     data: {
-      posts: [{ id: 7, title: 'Kopi', content: 'Tentang kopi', seo: {} }],
+      posts: [{ id: 7, title: 'Coffee', content: 'About coffee', seo: {} }],
     },
   }),
   '/wp-manage/v1/merge-posts': () => ({
     data: {
       posts: [1, 2, 3, 4].map((id) => ({
         id,
-        title: `Artikel ${id}`,
+        title: `Post ${id}`,
         start: '',
       })),
       merged: [],
@@ -248,16 +248,16 @@ function answerMcp({ id, method, params }: McpMessage): Answer {
 const wordpress = createServer(async (request, response) => {
   const url = new URL(request.url ?? '/', 'http://localhost')
   if (url.searchParams.has('wpmc-recover')) {
-    assert.equal(await readText(request), 'wpmc_recovery_key=kunci')
+    assert.equal(await readText(request), 'wpmc_recovery_key=recovery-key')
     homeStatus = 200
     return response.end(JSON.stringify({ version: '1' }))
   }
   const message = await readJson(request)
   const [site, path] = url.pathname.split('/wp-json')
   if (url.pathname === '/' && request.method === 'GET')
-    return response.writeHead(homeStatus).end('Beranda')
-  if (url.pathname === '/halaman')
-    return response.end('<html><head></head><body>Halo</body></html>')
+    return response.writeHead(homeStatus).end('Home')
+  if (url.pathname === '/page')
+    return response.end('<html><head></head><body>Hello</body></html>')
 
   let answer: Answer
   if (site === '/plain')
@@ -383,7 +383,7 @@ after(() => {
 async function startChat() {
   toolCalls.length = 0
   requests = []
-  const created = await call(`/api/sites/${siteId}/chats`, { text: 'halo' })
+  const created = await call(`/api/sites/${siteId}/chats`, { text: 'hello' })
   const { id } = (await created.json()) as { id: number }
   const path = `/api/sites/${siteId}/chats/${id}`
   const view = async () => (await (await call(path)).json()) as ChatView
@@ -399,9 +399,9 @@ async function startChat() {
 }
 
 test('tool calls run without asking, and are saved with the reply', async () => {
-  script = [{ tool: 'list-pages' }, { tool: 'delete-page' }, { text: 'Beres.' }]
+  script = [{ tool: 'list-pages' }, { tool: 'delete-page' }, { text: 'Done.' }]
   const chat = await startChat()
-  assert.match(await chat.run('hapus halaman'), /Beres\./)
+  assert.match(await chat.run('delete a page'), /Done\./)
   assert.deepEqual(toolCalls, ['list-pages', 'delete-page'])
 
   const { running, messages } = await chat.view()
@@ -412,17 +412,12 @@ test('tool calls run without asking, and are saved with the reply', async () => 
         part.type === 'text' ? part.text : [part.name, part.result?.text],
       ),
     ),
-    [
-      'hapus halaman',
-      ['list-pages', 'done'],
-      ['delete-page', 'done'],
-      'Beres.',
-    ],
+    ['delete a page', ['list-pages', 'done'], ['delete-page', 'done'], 'Done.'],
   )
 })
 
 test('a prompt can update WordPress', async () => {
-  script = [{ tool: 'wp-manage-update-wordpress' }, { text: 'Beres.' }]
+  script = [{ tool: 'wp-manage-update-wordpress' }, { text: 'Done.' }]
   const chat = await startChat()
   await chat.run('update wordpress')
   assert.deepEqual(toolCalls, ['update-core', 'upgrade-database'])
@@ -488,20 +483,20 @@ test('Turnau and Shortsmith are read, and say why they cannot work', async () =>
 test('saving SEO fields leaves the others alone', async () => {
   const url = `http://127.0.0.1:${(wordpress.address() as AddressInfo).port}`
   const site = { url, username: 'admin', appPassword: 'secret' }
-  await saveSeo(site, 7, { description: 'Baru', title: '' })
+  await saveSeo(site, 7, { description: 'New', title: '' })
   assert.deepEqual(savedSeo, {
     objectType: 'post',
     objectID: 7,
-    meta: { rank_math_description: 'Baru', rank_math_title: '' },
+    meta: { rank_math_description: 'New', rank_math_title: '' },
   })
 })
 
 test('a chat remembers its earlier messages', async () => {
-  script = [{ text: 'Oke.' }, { text: 'Ya.' }]
+  script = [{ text: 'Okay.' }, { text: 'Yes.' }]
   const chat = await startChat()
-  await chat.run('namaku Budi')
-  await chat.run('masih ingat?')
-  assert.match(JSON.stringify(requests.at(-1)?.messages), /namaku Budi/)
+  await chat.run('my name is Budi')
+  await chat.run('do you remember?')
+  assert.match(JSON.stringify(requests.at(-1)?.messages), /my name is Budi/)
 })
 
 test('a site without the connector connects, but has no updates', async () => {
@@ -511,7 +506,7 @@ test('a site without the connector connects, but has no updates', async () => {
   }
   const wrong = await call('/api/sites', { ...site, appPassword: 'wrong' })
   assert.equal(wrong.status, 502)
-  assert.match(await wrong.text(), /menolak login/)
+  assert.match(await wrong.text(), /refused the login/)
 
   const created = await call('/api/sites', { ...site, appPassword: 'secret' })
   assert.equal(created.status, 201)
@@ -519,7 +514,7 @@ test('a site without the connector connects, but has no updates', async () => {
   const status = await call(`/api/sites/${id}/status`)
   assert.equal(await status.json(), null)
   const update = await call(`/api/sites/${id}/update-core`, {})
-  assert.match(await update.text(), /butuh plugin WP Manage Connector/)
+  assert.match(await update.text(), /needs the WP Manage Connector plugin/)
 })
 
 test('the chosen model is used, and unknown models are refused', async () => {
@@ -531,20 +526,20 @@ test('the chosen model is used, and unknown models are refused', async () => {
     })
   assert.equal((await put('no-such-model')).status, 400)
   assert.equal((await put('haiku')).status, 200)
-  script = [{ text: 'Hai.' }, { text: 'Hai.' }]
+  script = [{ text: 'Hi.' }, { text: 'Hi.' }]
   const chat = await startChat()
-  await chat.run('halo')
+  await chat.run('hello')
   assert.match(requests[0].model, /haiku/)
 
   assert.equal((await put(null)).status, 200)
-  await chat.run('halo lagi')
+  await chat.run('hello again')
   assert.doesNotMatch(requests[1].model, /haiku/)
 })
 
 test('Claude gets the tools of the site and nothing else', async () => {
-  script = [{ text: 'Hai.' }]
+  script = [{ text: 'Hi.' }]
   const chat = await startChat()
-  await chat.run('halo')
+  await chat.run('hello')
   const names = requests[0].tools?.map(({ name }) => name)
   assert.deepEqual(
     // Claude Code adds this inert entry itself.
@@ -575,8 +570,8 @@ test('Claude gets the tools of the site and nothing else', async () => {
 test('changes are recorded with who made them and what failed', async () => {
   await call(`/api/sites/${siteId}/update-core`, {})
   await call(`/api/sites/${siteId}/unlock-ip`, { ip: '10.0.0.1' })
-  script = [{ tool: 'list-pages' }, { tool: 'delete-page' }, { text: 'Beres.' }]
-  await (await startChat()).run('hapus halaman')
+  script = [{ tool: 'list-pages' }, { tool: 'delete-page' }, { text: 'Done.' }]
+  await (await startChat()).run('delete a page')
 
   const response = await call(`/api/sites/${siteId}/activities?limit=3`)
   const activities = (await response.json()) as Activity[]
@@ -584,7 +579,7 @@ test('changes are recorded with who made them and what failed', async () => {
     activities.map(({ source, action, error }) => [source, action, error]),
     [
       ['prompt', 'delete-page', null],
-      ['app', 'Membuka kunci IP', 'Not locked'],
+      ['app', 'Unlock IP', 'Not locked'],
       ['app', 'Update WordPress', null],
     ],
   )
@@ -611,21 +606,21 @@ test('the index check runs by itself and replaces the result at the end', async 
 })
 
 test('a prompt goes on without the browser, until the user stops it', async () => {
-  script = [{ tool: 'list-pages' }, { text: 'Beres.' }]
+  script = [{ tool: 'list-pages' }, { text: 'Done.' }]
   const chat = await startChat()
-  await call(`${chat.path}/run`, { text: 'halo' })
+  await call(`${chat.path}/run`, { text: 'hello' })
   // Nobody follows the events.
   assert.equal((await chat.view()).running, true)
-  assert.equal((await call(`${chat.path}/run`, { text: 'lagi' })).status, 409)
+  assert.equal((await call(`${chat.path}/run`, { text: 'again' })).status, 409)
   while ((await chat.view()).running) await sleep(50)
-  assert.match(JSON.stringify((await chat.view()).messages), /Beres/)
+  assert.match(JSON.stringify((await chat.view()).messages), /Done/)
 
-  script = [{ tool: 'delete-page' }, { text: 'Terlalu jauh.' }]
+  script = [{ tool: 'delete-page' }, { text: 'Too far.' }]
   const stopped = await startChat()
-  await call(`${stopped.path}/run`, { text: 'halo' })
+  await call(`${stopped.path}/run`, { text: 'hello' })
   await call(`${stopped.path}/stop`, {})
   while ((await stopped.view()).running) await sleep(50)
-  assert.doesNotMatch(JSON.stringify(await stopped.view()), /Terlalu/)
+  assert.doesNotMatch(JSON.stringify(await stopped.view()), /Too far/)
   assert.equal((await stopped.view()).error, null)
 })
 
@@ -641,57 +636,57 @@ test('updates go on after a failure, and stop when the site breaks', async () =>
   const finish = async () => {
     updated = []
     const job = startUpdates([site, { ...site, id: site.id }], 0)
-    assert.throws(() => startUpdates([site], 0), /masih berjalan/)
+    assert.throws(() => startUpdates([site], 0), /still running/)
     while (!job.finishedAt) await sleep(20)
     return job.items.map(({ state, error }) => [state, error])
   }
-  installed = [plugin('gagal'), plugin('b')]
+  installed = [plugin('failing'), plugin('b')]
   const failed = await finish()
-  assert.deepEqual(updated, ['gagal', 'b', 'gagal', 'b'])
-  assert.deepEqual(failed[0], ['failed', 'gagal: Tidak bisa'])
+  assert.deepEqual(updated, ['failing', 'b', 'failing', 'b'])
+  assert.deepEqual(failed[0], ['failed', 'failing: Not possible'])
 
-  installed = [plugin('perusak'), plugin('b')]
+  installed = [plugin('breaker'), plugin('b')]
   const [broken, next] = await finish()
-  assert.deepEqual(updated, ['perusak'])
-  assert.match(String(broken[1]), /perusak membuat situs error.*HTTP 500/)
+  assert.deepEqual(updated, ['breaker'])
+  assert.match(String(broken[1]), /breaker broke the site.*HTTP 500/)
   assert.deepEqual(next, ['skipped', null])
 
   homeStatus = 200
   canRestore = true
   const [undone, later] = await finish()
-  assert.deepEqual(updated, ['perusak', 'b'], 'the rest of the site goes on')
-  assert.match(String(undone[1]), /dikembalikan dan situs normal lagi/)
+  assert.deepEqual(updated, ['breaker', 'b'], 'the rest of the site goes on')
+  assert.match(String(undone[1]), /is back and the site works again/)
   assert.deepEqual(later, ['skipped', null])
   canRestore = false
 
   homeStatus = 500
   const [closed] = await finish()
-  assert.match(String(closed[1]), /sedang error/)
+  assert.match(String(closed[1]), /is broken/)
   assert.deepEqual(updated, [])
   homeStatus = 200
   installed = []
 })
 
 test('Claude proposes SEO texts, and only for the asked posts', async () => {
-  const texts = { title: 'Kopi', description: 'Isi', focusKeyword: 'kopi' }
+  const texts = { title: 'Coffee', description: 'Text', focusKeyword: 'coffee' }
   const suggestions = [
     { postId: 7, ...texts },
     { postId: 8, ...texts },
   ]
-  script = [{ json: { suggestions } }, { text: 'Selesai.' }]
+  script = [{ json: { suggestions } }, { text: 'Finished.' }]
   const path = `/api/sites/${siteId}/seo-suggestions`
   const response = await call(path, { postIds: [7] })
   assert.deepEqual(await response.json(), [{ postId: 7, ...texts }])
 })
 
 test('merge proposals never name a post twice or one that is gone', async () => {
-  const texts = { reason: 'Sama', additions: '' }
+  const texts = { reason: 'Same', additions: '' }
   const groups = [
     { mainId: 1, otherIds: [2, 1, 99], ...texts },
     { mainId: 3, otherIds: [2], ...texts },
     { mainId: 98, otherIds: [4], ...texts },
   ]
-  script = [{ json: { groups } }, { text: 'Selesai.' }]
+  script = [{ json: { groups } }, { text: 'Finished.' }]
   const expected = [{ mainId: 1, otherIds: [2], ...texts }]
   const path = `/api/sites/${siteId}`
   const proposed = await call(`${path}/merge-suggestions`, {})
@@ -741,7 +736,7 @@ test('a preview shows the page, and only from the site itself', async () => {
   const path = `/api/sites/${siteId}/preview/5`
   assert.equal((await call(path)).status, 502, 'the connector is missing')
   installed = [{ file: 'c', version: connectorVersion(), self: true }]
-  previewUrl = `${wordpressUrl}/halaman`
+  previewUrl = `${wordpressUrl}/page`
   const preview = (await (await call(path)).json()) as PagePreview
   assert.match(preview.html, /<head><base href="http[^"]+" target="_blank">/)
   previewUrl = 'https://other.test/'
@@ -773,10 +768,10 @@ test('a backup restores the data, and a wrong file changes nothing', async () =>
   const download = await call('/api/backup.db')
   const file = Buffer.from(await download.arrayBuffer()).toString('base64')
 
-  db.update(sites).set({ name: 'Berubah' }).run()
+  db.update(sites).set({ name: 'Changed' }).run()
   const wrong = Buffer.from('not a database').toString('base64')
   assert.equal((await call('/api/restore', { file: wrong })).status, 400)
-  assert.deepEqual(new Set(await names()), new Set(['Berubah']))
+  assert.deepEqual(new Set(await names()), new Set(['Changed']))
 
   const restored = await call('/api/restore', { file })
   assert.equal(restored.status, 200)
@@ -805,7 +800,7 @@ test('site addresses are normalised and restricted', () => {
     'https://example.com/blog/wp-json/mcp/mcp-adapter-default-server',
   )
   assert.equal(parse({ url: 'http://example.com' }).success, false)
-  assert.equal(parse({ url: 'http://situs.test' }).success, true)
+  assert.equal(parse({ url: 'http://site.test' }).success, true)
   assert.equal(
     parse({ extraMcpUrl: 'https://evil.example/mcp' }).success,
     false,

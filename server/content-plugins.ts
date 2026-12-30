@@ -22,7 +22,7 @@ export const turnauKeywordsInput = z.object({
   keywords: z
     .string()
     .trim()
-    .min(1, 'Isi minimal satu kata kunci.')
+    .min(1, 'Enter at least one keyword.')
     .max(20_000)
     .describe(
       'One keyword per line. Add what the article should cover after a "|".',

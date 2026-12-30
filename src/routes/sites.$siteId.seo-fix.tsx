@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/empty'
 import { ItemGroup } from '@/components/ui/item'
 import { Spinner } from '@/components/ui/spinner'
+import { formatCount } from '@/format'
 import { useSeoDrafts } from '@/seo-drafts'
 import type { SeoPost } from '../../shared/types'
 
@@ -27,17 +28,17 @@ function SeoPage() {
   const { posts } = Route.useLoaderData()
   return (
     <Page
-      title="Perbaiki SEO"
-      description={`${site.name}. Claude menyiapkan judul dan deskripsi, kamu yang memeriksa dan menyimpan.`}
+      title="Fix SEO"
+      description={`${site.name}. Claude prepares titles and descriptions, you check and save them.`}
     >
       {posts.length ? (
         <SeoPosts key={site.id} siteId={site.id} posts={posts} />
       ) : (
         <Empty className="border">
           <EmptyHeader>
-            <EmptyTitle>Tidak ada skor rendah</EmptyTitle>
+            <EmptyTitle>No low scores</EmptyTitle>
             <EmptyDescription>
-              Semua konten yang sudah dinilai Rank Math punya skor di atas 80.
+              All content that Rank Math has scored is above 80.
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -61,9 +62,9 @@ function SeoPosts({ siteId, posts }: { siteId: number; posts: SeoPost[] }) {
   return (
     <>
       <p className="text-muted-foreground text-sm">
-        {posts.length} konten dengan skor 80 ke bawah. Skor baru berubah setelah
-        kontennya dibuka dan disimpan di editor WordPress. Usulan yang belum
-        disimpan hilang kalau halaman ini ditutup.
+        {formatCount(posts.length, 'post')} with a score of 80 or less. A score
+        changes only after the content is opened and saved in the WordPress
+        editor. Proposals you have not saved are lost when you close this page.
       </p>
       <div className="flex flex-wrap gap-2">
         <Button
@@ -73,24 +74,24 @@ function SeoPosts({ siteId, posts }: { siteId: number; posts: SeoPost[] }) {
             setSelected(allSelected ? [] : posts.map(({ id }) => id))
           }
         >
-          {allSelected ? 'Batal pilih' : 'Pilih semua'}
+          {allSelected ? 'Clear selection' : 'Select all'}
         </Button>
         <Button
           disabled={busy !== null || !open.length}
           onClick={() => suggest(open)}
         >
           {busy === 'suggest' && <Spinner data-icon="inline-start" />}
-          Buat usulan ({open.length})
+          Propose texts ({open.length})
         </Button>
         <ConfirmButton
           disabled={busy !== null || !ready.length}
-          title={`Simpan SEO ${ready.length} konten?`}
-          description="Judul dan deskripsi yang lama diganti, dan langsung tampil di situsmu."
-          confirmLabel="Simpan"
+          title={`Save the SEO of ${formatCount(ready.length, 'post')}?`}
+          description="The old titles and descriptions are replaced, and the new ones are live on your site at once."
+          confirmLabel="Save"
           onConfirm={() => save(ready.map(({ id }) => id))}
         >
           {busy === 'save' && <Spinner data-icon="inline-start" />}
-          Simpan ({ready.length})
+          Save ({ready.length})
         </ConfirmButton>
       </div>
       <ErrorNote>{error}</ErrorNote>

@@ -50,7 +50,7 @@ app.onError((error, c) => {
   if (error instanceof WordPressError)
     return c.json({ message: error.message }, 502)
   console.error(error)
-  return c.json({ message: 'Terjadi error di aplikasi.' }, 500)
+  return c.json({ message: 'Something went wrong in the app.' }, 500)
 })
 
 // The app has no login: it only serves this computer. These checks keep other
@@ -58,15 +58,15 @@ app.onError((error, c) => {
 app.use('/api/*', async (c, next) => {
   const host = c.req.header('host') ?? ''
   if (!LOCAL_NAMES.has(URL.parse(`http://${host}`)?.hostname ?? ''))
-    throw new HttpError(403, 'Aplikasi ini hanya bisa dibuka dari localhost.')
+    throw new HttpError(403, 'This app only opens from localhost.')
   const origin = c.req.header('origin')
   if (origin && URL.parse(origin)?.host !== host)
-    throw new HttpError(403, 'Permintaan dari situs lain ditolak.')
+    throw new HttpError(403, 'Requests from other websites are refused.')
   if (
     c.req.method !== 'GET' &&
     !c.req.header('content-type')?.startsWith('application/json')
   )
-    throw new HttpError(400, 'Permintaan harus berupa JSON.')
+    throw new HttpError(400, 'The request must be JSON.')
   await next()
 })
 
@@ -84,13 +84,13 @@ function findChat(c: Context) {
       ),
     )
     .get()
-  if (!chat) throw new HttpError(404, 'Percakapan tidak ditemukan.')
+  if (!chat) throw new HttpError(404, 'Conversation not found.')
   return { site, chat }
 }
 
 function assertChatsIdle(owned: { id: number }[]) {
   if (owned.some(({ id }) => isChatRunning(id)))
-    throw new HttpError(409, 'Claude masih bekerja. Hentikan dulu prompt-nya.')
+    throw new HttpError(409, 'Claude is still working. Stop the prompt first.')
 }
 
 // Never includes the application password.
@@ -106,7 +106,7 @@ const viewSite = (site: Site): SiteView => ({
 function assertUrlFree(url: string, ownId?: number) {
   const other = db.select().from(sites).where(eq(sites.url, url)).get()
   if (other && other.id !== ownId)
-    throw new HttpError(409, 'Situs ini sudah ada di daftar.')
+    throw new HttpError(409, 'This site is already in the list.')
 }
 
 app.get('/api/connector.zip', (c) => {
@@ -129,7 +129,7 @@ app.post('/api/restore', async (c) => {
   // The file, as base64.
   const { file } = await body(c, z.object({ file: z.string().min(1) }))
   if (isAnyChatRunning())
-    throw new HttpError(409, 'Tunggu sampai prompt yang berjalan selesai.')
+    throw new HttpError(409, 'Wait until the running prompt is done.')
   assertSitesFree()
   return c.json(restoreBackup(Buffer.from(file, 'base64')))
 })
@@ -141,7 +141,7 @@ app.get('/api/claude/models', async (c) => c.json(await listModels()))
 app.put('/api/claude', async (c) => {
   const { model } = await body(c, z.object({ model: z.string().nullable() }))
   if (model !== null && !(await listModels()).some(({ id }) => id === model))
-    throw new HttpError(400, 'Model ini tidak tersedia di Claude Code.')
+    throw new HttpError(400, 'This model is not available in Claude Code.')
   setModel(model)
   return c.json(getClaudeSettings())
 })
@@ -170,7 +170,7 @@ app.post('/api/updates', async (c) => {
     z.object({ siteIds: z.array(z.number().int()).min(1) }),
   )
   const chosen = db.select().from(sites).where(inArray(sites.id, siteIds)).all()
-  if (!chosen.length) throw new HttpError(404, 'Situs tidak ditemukan.')
+  if (!chosen.length) throw new HttpError(404, 'Site not found.')
   return c.json(startUpdates(chosen), 202)
 })
 
@@ -197,7 +197,8 @@ app.get('/api/sites', (c) =>
 
 app.post('/api/sites', async (c) => {
   const input = await body(c, siteInput)
-  if (!input.appPassword) throw new HttpError(400, 'Isi Application Password.')
+  if (!input.appPassword)
+    throw new HttpError(400, 'Enter the Application Password.')
   assertUrlFree(input.url)
   await connector.checkConnection(input)
   return c.json(viewSite(db.insert(sites).values(input).returning().get()), 201)
@@ -215,7 +216,7 @@ app.put('/api/sites/:siteId', async (c) => {
   )
     throw new HttpError(
       400,
-      'Alamat situs berubah. Isi Application Password lagi.',
+      'The site address changed. Enter the Application Password again.',
     )
   assertUrlFree(input.url, site.id)
   const changed = {
@@ -263,7 +264,7 @@ app.get('/api/sites/:siteId/chats', (c) =>
   ),
 )
 
-const promptText = z.string().trim().min(1, 'Tulis prompt dulu.').max(50_000)
+const promptText = z.string().trim().min(1, 'Write a prompt first.').max(50_000)
 
 app.post('/api/sites/:siteId/chats', async (c) => {
   const site = findSite(c)
@@ -293,7 +294,7 @@ app.post('/api/sites/:siteId/chats/:chatId/run', async (c) => {
   const { site, chat } = findChat(c)
   const { text } = await body(c, z.object({ text: promptText }))
   if (isRestoring(site.id))
-    throw new HttpError(409, 'Situs ini sedang dipulihkan dari backup.')
+    throw new HttpError(409, 'This site is being restored from a backup.')
   startChat(chat, site, text)
   return c.json({}, 202)
 })
@@ -317,5 +318,5 @@ app.post('/api/sites/:siteId/chats/:chatId/stop', (c) => {
 })
 
 app.all('/api/*', () => {
-  throw new HttpError(404, 'Alamat API tidak ditemukan.')
+  throw new HttpError(404, 'API address not found.')
 })

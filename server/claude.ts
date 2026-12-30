@@ -29,7 +29,7 @@ function findClaude(): string {
       return file
     } catch {}
   throw new WordPressError(
-    'Claude Code tidak ditemukan di komputer ini. Pasang dulu, lalu jalankan perintah claude di terminal untuk login.',
+    'Claude Code was not found on this computer. Install it, then run the claude command in a terminal to log in.',
   )
 }
 
@@ -74,14 +74,15 @@ export const setModel = (model: string | null) => writeSetting(MODEL_KEY, model)
 
 const AI_ERRORS: Record<string, string> = {
   authentication_failed:
-    'Claude Code belum login. Jalankan perintah claude di terminal, lalu ketik /login.',
-  billing_error: 'Akun Claude bermasalah dengan pembayaran atau saldo.',
-  rate_limit: 'Batas pemakaian Claude tercapai. Coba lagi nanti.',
-  overloaded: 'Layanan Claude sedang penuh. Coba lagi sebentar lagi.',
+    'Claude Code is not logged in. Run the claude command in a terminal, then type /login.',
+  billing_error:
+    'The Claude account has a problem with its payment or balance.',
+  rate_limit: 'The Claude usage limit is reached. Try again later.',
+  overloaded: 'The Claude service is overloaded. Try again in a moment.',
 }
 
 export const explainAiError = (error: string, detail = error) =>
-  AI_ERRORS[error] ?? `Claude gagal menjawab. ${detail}`
+  AI_ERRORS[error] ?? `Claude could not answer. ${detail}`
 
 /** Includes the id, because several models can share a display name. */
 function modelName({ value, resolvedModel, displayName }: ModelInfo) {
@@ -112,7 +113,7 @@ export async function listModels(): Promise<ClaudeModel[]> {
   } catch (error) {
     console.error(error)
     throw new WordPressError(
-      'Daftar model tidak bisa diambil dari Claude Code. Pastikan perintah claude bisa dijalankan di terminal.',
+      'Claude Code did not give its list of models. Check that the claude command runs in a terminal.',
     )
   } finally {
     clearTimeout(timer)

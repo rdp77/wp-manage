@@ -18,6 +18,6 @@ export const body = async <T extends z.ZodType>(c: Context, schema: T) =>
 export function findSite(c: Context): Site {
   const id = Number(c.req.param('siteId'))
   const site = db.select().from(sites).where(eq(sites.id, id)).get()
-  if (!site) throw new HttpError(404, 'Situs tidak ditemukan.')
+  if (!site) throw new HttpError(404, 'Site not found.')
   return site
 }

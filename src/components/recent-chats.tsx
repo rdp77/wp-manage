@@ -15,8 +15,10 @@ export function RecentChats({ chats }: { chats: Chat[] }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Prompt terakhir</CardTitle>
-        <CardDescription>Buka untuk melanjutkan percakapan.</CardDescription>
+        <CardTitle>Recent prompts</CardTitle>
+        <CardDescription>
+          Open one to continue the conversation.
+        </CardDescription>
       </CardHeader>
       <CardContent>
         <ul className="flex flex-col gap-3">

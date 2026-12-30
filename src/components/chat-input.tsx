@@ -34,7 +34,7 @@ export function ChatInput({
       <InputGroup>
         <InputGroupTextarea
           aria-label="Prompt"
-          placeholder="Tulis perintah untuk situs ini"
+          placeholder="Write an instruction for this site"
           className="max-h-48"
           value={value}
           onChange={(event) => onChange(event.target.value)}
@@ -65,7 +65,7 @@ export function ChatInput({
               onClick={onStop}
             >
               <SquareIcon data-icon="inline-start" />
-              Hentikan
+              Stop
             </InputGroupButton>
           ) : (
             <InputGroupButton
@@ -76,7 +76,7 @@ export function ChatInput({
               disabled={disabled}
             >
               <ArrowUpIcon data-icon="inline-start" />
-              Kirim
+              Send
             </InputGroupButton>
           )}
         </InputGroupAddon>

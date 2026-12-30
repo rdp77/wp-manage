@@ -32,10 +32,10 @@ export function SearchConsoleReport(report: SearchReport) {
     return (
       <Empty className="border">
         <EmptyHeader>
-          <EmptyTitle>Belum ada data</EmptyTitle>
+          <EmptyTitle>No data yet</EmptyTitle>
           <EmptyDescription>
-            Situs ini tidak muncul di pencarian Google dari{' '}
-            {formatDay(report.startDate)} sampai {formatDay(report.endDate)}.
+            This site did not appear in Google Search from{' '}
+            {formatDay(report.startDate)} to {formatDay(report.endDate)}.
           </EmptyDescription>
         </EmptyHeader>
       </Empty>
@@ -43,43 +43,48 @@ export function SearchConsoleReport(report: SearchReport) {
   return (
     <div className="flex flex-col gap-6">
       <p className="text-muted-foreground text-sm">
-        {formatDay(report.startDate)} sampai {formatDay(report.endDate)},
-        dibandingkan dengan 28 hari sebelumnya. Tiga hari terakhir belum
-        dihitung karena datanya belum lengkap.
+        {formatDay(report.startDate)} to {formatDay(report.endDate)}, compared
+        with the 28 days before. The last three days are left out because their
+        data is incomplete.
       </p>
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat
-          label="Klik"
+          label="Clicks"
           value={formatNumber(current.clicks)}
-          note={`Sebelumnya ${formatNumber(previous.clicks)}`}
+          note={`Before: ${formatNumber(previous.clicks)}`}
         />
         <Stat
-          label="Tayangan"
+          label="Impressions"
           value={formatNumber(current.impressions)}
-          note={`Sebelumnya ${formatNumber(previous.impressions)}`}
+          note={`Before: ${formatNumber(previous.impressions)}`}
         />
         <Stat
           label="CTR"
           value={formatPercent(current.ctr)}
-          note={`Sebelumnya ${formatPercent(previous.ctr)}`}
+          note={`Before: ${formatPercent(previous.ctr)}`}
         />
         <Stat
-          label="Posisi rata-rata"
+          label="Average position"
           value={formatPosition(current.position)}
-          note={`Sebelumnya ${formatPosition(previous.position)}`}
+          note={`Before: ${formatPosition(previous.position)}`}
         />
       </dl>
       <div className="grid gap-6 md:grid-cols-2">
-        <Trend title="Klik per hari" name="clicks" label="Klik" days={days} />
         <Trend
-          title="Tayangan per hari"
+          title="Clicks per day"
+          name="clicks"
+          label="Clicks"
+          days={days}
+        />
+        <Trend
+          title="Impressions per day"
           name="impressions"
-          label="Tayangan"
+          label="Impressions"
           days={days}
         />
       </div>
-      <TopTable title="Kata kunci teratas" column="Kata kunci" rows={queries} />
-      <TopTable title="Halaman teratas" column="Halaman" rows={pages} />
+      <TopTable title="Top queries" column="Query" rows={queries} />
+      <TopTable title="Top pages" column="Page" rows={pages} />
     </div>
   )
 }
@@ -162,9 +167,9 @@ function TopTable({
         <TableHeader>
           <TableRow>
             <TableHead>{column}</TableHead>
-            <TableHead className="text-right">Klik</TableHead>
-            <TableHead className="text-right">Tayangan</TableHead>
-            <TableHead className="text-right">Posisi</TableHead>
+            <TableHead className="text-right">Clicks</TableHead>
+            <TableHead className="text-right">Impressions</TableHead>
+            <TableHead className="text-right">Position</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>

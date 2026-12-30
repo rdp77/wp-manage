@@ -17,25 +17,25 @@ function NewSite() {
   const router = useRouter()
   const navigate = useNavigate()
   return (
-    <Page title="Tambah situs">
+    <Page title="Add site">
       <Card>
         <CardHeader>
-          <CardTitle>1. Siapkan plugin sesuai kebutuhan</CardTitle>
+          <CardTitle>1. Prepare the plugins you need</CardTitle>
           <CardDescription>
-            Keduanya opsional untuk menghubungkan situs, dan bisa dipasang
-            belakangan. Butuh WordPress 6.9 atau lebih baru.
+            Both are optional for connecting a site, and you can install them
+            later. They need WordPress 6.9 or newer.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <ul className="flex list-disc flex-col gap-2 pl-5">
             <li>
-              Update, SEO, keamanan, Search Console, dan edit artikel lewat
-              Prompt: WP Manage Connector. Unggah di wp-admin lewat Plugins, Add
-              New, Upload Plugin.
+              Updates, SEO, security, Search Console, and editing posts through
+              Prompt: WP Manage Connector. Upload it in wp-admin under Plugins,
+              Add New, Upload Plugin.
             </li>
             <li>
-              Menu Prompt: aktifkan Elementor MCP di menu Elementor, Elementor
-              MCP. Kalau tidak memakai Elementor, pasang MCP Adapter.
+              The Prompt page: turn on Elementor MCP in the menu Elementor,
+              Elementor MCP. Without Elementor, install the MCP Adapter.
             </li>
           </ul>
         </CardContent>
@@ -48,7 +48,7 @@ function NewSite() {
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>2. Hubungkan</CardTitle>
+          <CardTitle>2. Connect</CardTitle>
         </CardHeader>
         <CardContent>
           <SiteForm

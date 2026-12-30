@@ -139,7 +139,7 @@ function saveToolResults(chatId: number, { message }: UserMessage) {
 
 const resultProblem = (message: ResultMessage) =>
   message.is_error
-    ? `Claude berhenti: ${message.subtype === 'success' ? message.result : message.errors.join(' ')}`
+    ? `Claude stopped: ${message.subtype === 'success' ? message.result : message.errors.join(' ')}`
     : undefined
 
 async function askClaude(
@@ -209,7 +209,7 @@ async function askClaude(
 /** Starts a run in the background. `followChat` tells how it goes. */
 export function startChat(chat: Chat, site: Site, text: string) {
   if (running.has(chat.id))
-    throw new HttpError(409, 'Percakapan ini masih diproses.')
+    throw new HttpError(409, 'This conversation is still being processed.')
   const run: Run = {
     abort: new AbortController(),
     text: '',
@@ -238,7 +238,7 @@ function explain(error: unknown) {
   if (error instanceof WordPressError) return error.message
   console.error(error)
   const detail = error instanceof Error ? error.message : String(error)
-  return `Claude Code berhenti karena error: ${detail.slice(0, 300)}`
+  return `Claude Code stopped with an error: ${detail.slice(0, 300)}`
 }
 
 const runChat = (

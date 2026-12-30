@@ -30,7 +30,7 @@ export function SetupNotice({
       <EmptyContent className="flex-row flex-wrap justify-center">
         {action}
         <Button variant="outline" onClick={onRetry}>
-          Cek lagi
+          Check again
         </Button>
       </EmptyContent>
     </Empty>
@@ -46,14 +46,14 @@ export function ConnectorNotice({
 }) {
   return (
     <SetupNotice
-      title="Perlu WP Manage Connector versi terbaru"
+      title="The latest WP Manage Connector is needed"
       action={<ConnectorDownload />}
       onRetry={onRetry}
     >
-      Dibutuhkan untuk {feature}. Unduh, lalu unggah di wp-admin lewat Plugins,
-      Add New, Upload Plugin. Kalau versi lama sudah terpasang, pilih "Replace
-      current with uploaded". Versi 1.6.0 ke atas cukup diupdate dari menu
-      Update.
+      Needed for {feature}. Download it, then upload it in wp-admin under
+      Plugins, Add New, Upload Plugin. If an older version is installed, choose
+      "Replace current with uploaded". From version 1.6.0 on, you can update it
+      on the Updates page.
     </SetupNotice>
   )
 }

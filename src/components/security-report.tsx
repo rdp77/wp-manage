@@ -5,10 +5,10 @@ import { ConfirmButton, ErrorNote } from '@/components/page'
 import { Stat } from '@/components/stat'
 import { Badge } from '@/components/ui/badge'
 import { CardContent, CardFooter } from '@/components/ui/card'
-import { formatNumber, formatTime } from '@/format'
+import { formatCount, formatNumber, formatTime } from '@/format'
 import type { PluginReport, SecurityReport, SiteView } from '../../shared/types'
 
-const LEVELS = ['', 'Dasar', 'Menengah', 'Lanjutan']
+const LEVELS = ['', 'Basic', 'Intermediate', 'Advanced']
 
 export function SecurityReportView({
   site,
@@ -29,17 +29,17 @@ export function SecurityReportView({
     <>
       <CardContent className="flex flex-col gap-4">
         <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Stat label="Skor keamanan" value={`${score}/${maxScore}`} />
-          <Stat label="Perlindungan nonaktif" value={inactive.length} />
-          <Stat label="IP terkunci" value={lockedIps.length} />
+          <Stat label="Security score" value={`${score}/${maxScore}`} />
+          <Stat label="Protections off" value={inactive.length} />
+          <Stat label="Locked IPs" value={lockedIps.length} />
           <Stat
-            label={`Login gagal, ${failedLogins.days} hari`}
+            label={`Failed logins, ${failedLogins.days} days`}
             value={formatNumber(failedLogins.total)}
           />
         </dl>
         {lockedIps.length > 0 && (
           <section className="flex flex-col gap-3">
-            <h3 className="font-medium text-sm">IP terkunci</h3>
+            <h3 className="font-medium text-sm">Locked IPs</h3>
             <ul className="flex flex-col gap-3 text-sm">
               {lockedIps.map(({ ip, user, until }) => (
                 <li
@@ -49,19 +49,19 @@ export function SecurityReportView({
                   <span className="flex min-w-0 flex-col">
                     <span className="wrap-anywhere">{ip}</span>
                     <span className="wrap-anywhere text-muted-foreground">
-                      {user && `Username ${user}, `}sampai {formatTime(until)}
+                      {user && `Username ${user}, `}until {formatTime(until)}
                     </span>
                   </span>
                   <ConfirmButton
                     variant="outline"
                     size="sm"
                     disabled={busy !== null}
-                    title={`Buka kunci ${ip}?`}
-                    description="Alamat ini bisa mencoba login lagi. Lakukan hanya kalau kamu mengenalinya."
-                    confirmLabel="Buka kunci"
+                    title={`Unlock ${ip}?`}
+                    description="This address can try to log in again. Only do this if you recognise it."
+                    confirmLabel="Unlock"
                     onConfirm={() => unlock(ip)}
                   >
-                    Buka kunci<span className="sr-only"> {ip}</span>
+                    Unlock<span className="sr-only"> {ip}</span>
                   </ConfirmButton>
                 </li>
               ))}
@@ -69,7 +69,9 @@ export function SecurityReportView({
           </section>
         )}
         {inactive.length > 0 && (
-          <Details title={`Lihat ${inactive.length} perlindungan nonaktif`}>
+          <Details
+            title={`Show ${formatCount(inactive.length, 'protection')} that ${inactive.length === 1 ? 'is' : 'are'} off`}
+          >
             {inactive.map((item) => (
               <li
                 key={item.id}
@@ -79,8 +81,8 @@ export function SecurityReportView({
                   {item.name}
                   {item.blocksThisApp && (
                     <span className="text-muted-foreground">
-                      Biarkan nonaktif. Kalau dinyalakan, WP Manage tidak bisa
-                      lagi terhubung ke situs ini.
+                      Leave this off. If you turn it on, WP Manage can no longer
+                      connect to this site.
                     </span>
                   )}
                 </span>
@@ -93,16 +95,18 @@ export function SecurityReportView({
           </Details>
         )}
         {failedLogins.ips.length > 0 && (
-          <Details title="Lihat IP dengan login gagal terbanyak">
+          <Details title="Show the IPs with the most failed logins">
             {failedLogins.ips.map(({ ip, attempts, latest }) => (
               <li key={ip} className="flex items-start justify-between gap-4">
                 <span className="flex min-w-0 flex-col">
                   <span className="wrap-anywhere">{ip}</span>
                   <span className="text-muted-foreground">
-                    Terakhir {formatTime(latest)}
+                    Last {formatTime(latest)}
                   </span>
                 </span>
-                <span className="tabular-nums">{attempts} kali</span>
+                <span className="tabular-nums">
+                  {formatCount(attempts, 'attempt')}
+                </span>
               </li>
             ))}
           </Details>
@@ -111,7 +115,7 @@ export function SecurityReportView({
       </CardContent>
       <CardFooter>
         <ButtonLink href={`${site.url}/wp-admin/admin.php?page=aiowpsec`}>
-          Buka All-In-One Security
+          Open All-In-One Security
         </ButtonLink>
       </CardFooter>
     </>

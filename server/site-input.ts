@@ -11,14 +11,17 @@ const siteUrl = z
       /^https?:\/\//i.test(value) ? value : `https://${value}`,
     )
     if (!url || url.username || url.password) {
-      ctx.addIssue({ code: 'custom', message: 'Alamat situs tidak valid.' })
+      ctx.addIssue({
+        code: 'custom',
+        message: 'The site address is not valid.',
+      })
       return z.NEVER
     }
     if (url.protocol === 'http:' && !LOCAL_HOST.test(url.hostname)) {
       ctx.addIssue({
         code: 'custom',
         message:
-          'Situs harus memakai https supaya password tidak terkirim polos.',
+          'The site must use https, so the password is not sent unprotected.',
       })
       return z.NEVER
     }
@@ -35,7 +38,7 @@ export const siteInput = z
   .object({
     name: z.string().trim().max(100).default(''),
     url: siteUrl,
-    username: z.string().trim().min(1, 'Isi username WordPress.'),
+    username: z.string().trim().min(1, 'Enter the WordPress username.'),
     appPassword: z.string().trim().default(''),
     mcpUrl: optionalText,
     extraMcpUrl: optionalText,
@@ -47,7 +50,7 @@ export const siteInput = z
       if (value && URL.parse(value)?.origin !== new URL(site.url).origin) {
         ctx.addIssue({
           code: 'custom',
-          message: 'Alamat MCP harus berada di domain situs yang sama.',
+          message: 'The MCP address must be on the domain of the site.',
         })
         return z.NEVER
       }

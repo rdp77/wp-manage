@@ -20,37 +20,37 @@ export function GoogleNotice({
     case 'site-kit':
       return (
         <SetupNotice
-          title="Site Kit by Google belum aktif"
+          title="Site Kit by Google is not active"
           action={
             <ButtonLink
               variant="default"
               href={`${site.url}/wp-admin/plugin-install.php?s=google-site-kit&tab=search&type=term`}
             >
-              Buka wp-admin
+              Open wp-admin
             </ButtonLink>
           }
           onRetry={onRetry}
         >
-          Pasang dan aktifkan plugin Site Kit by Google di situs ini, lalu
-          hubungkan akun Google-mu.
+          Install and activate the Site Kit by Google plugin on this site, then
+          connect your Google account.
         </SetupNotice>
       )
     case 'google-account':
       return (
         <SetupNotice
-          title="Akun Google belum terhubung"
+          title="Google account not connected"
           action={
             <ButtonLink
               variant="default"
               href={`${site.url}/wp-admin/admin.php?page=googlesitekit-splash`}
             >
-              Buka Site Kit
+              Open Site Kit
             </ButtonLink>
           }
           onRetry={onRetry}
         >
-          Login ke wp-admin sebagai {site.username}, lalu hubungkan akun Google
-          di Site Kit. Setiap user WordPress punya sambungan sendiri.
+          Log in to wp-admin as {site.username}, then connect your Google
+          account in Site Kit. Every WordPress user has a separate connection.
         </SetupNotice>
       )
   }

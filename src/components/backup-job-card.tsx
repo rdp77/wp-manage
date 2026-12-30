@@ -36,7 +36,7 @@ function FinishedJob({
   job: BackupJob
   finishedAt: string
 }) {
-  const name = kind === 'backup' ? 'Backup' : 'Pemulihan'
+  const name = kind === 'backup' ? 'Backup' : 'Restore'
   if (error)
     return (
       <ErrorNote>
@@ -46,7 +46,7 @@ function FinishedJob({
   return (
     <Alert>
       <AlertTitle>
-        {name} selesai {formatTime(finishedAt)}
+        {name} finished {formatTime(finishedAt)}
       </AlertTitle>
       {notes.length > 0 && (
         <AlertDescription className="wrap-anywhere">
@@ -69,15 +69,15 @@ function RunningJob({
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Spinner />
-          {kind === 'backup' ? 'Membuat backup' : 'Memulihkan situs'}
+          {kind === 'backup' ? 'Making a backup' : 'Restoring the site'}
         </CardTitle>
         <CardDescription>
-          Tetap berjalan walau halaman ini ditutup, selama aplikasinya menyala.
+          Goes on when you close this page, as long as the app runs.
         </CardDescription>
         {canCancel && (
           <CardAction>
             <Button variant="outline" size="sm" onClick={onCancel}>
-              Batalkan
+              Cancel
             </Button>
           </CardAction>
         )}
@@ -89,7 +89,7 @@ function RunningJob({
         <p role="status" className="text-muted-foreground text-sm">
           {step}
           {doneBytes > 0 && `, ${formatBytes(doneBytes)}`}
-          {totalBytes > 0 && ` dari ${formatBytes(totalBytes)}`}
+          {totalBytes > 0 && ` of ${formatBytes(totalBytes)}`}
         </p>
       </CardContent>
     </Card>

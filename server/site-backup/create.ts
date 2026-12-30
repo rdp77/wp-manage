@@ -63,7 +63,7 @@ async function dumpDatabase(
   const output = createWriteStream(file, { mode: 0o600 })
   let foreignKeys = ''
   for (const [index, table] of tables.entries()) {
-    step(`Membaca database, tabel ${index + 1} dari ${tables.length}`)
+    step(`Reading the database, table ${index + 1} of ${tables.length}`)
     let after: string | null = null
     do {
       const body: Record<string, unknown> = { table, after }
@@ -119,7 +119,7 @@ function createFileWriter(archive: Archive, file: SiteFile) {
     /** Returns whether the file is `complete`, `skipped` because it changed, or needs `more`. */
     async write({ header, bytes }: Part<FilePart>) {
       if (header.path !== file.path)
-        throw new WordPressError('Situs mengirim file yang salah.')
+        throw new WordPressError('The site sent the wrong file.')
       if (header.gone && !entry) return 'skipped'
       entry ??= archive.open(
         FILES + file.path,
@@ -153,7 +153,8 @@ async function copyFiles(
       () => requestParts<FilePart>(site, 'backup/files', { paths, offset }),
       signal,
     )
-    if (!parts.length) throw new WordPressError('Situs tidak mengirim file.')
+    if (!parts.length)
+      throw new WordPressError('The site did not send the file.')
     for (const part of parts) {
       const state = await writer.write(part)
       add(part.bytes.length)
@@ -179,35 +180,35 @@ export async function writeBackup(
   level: BackupSettings['level'],
   progress: Progress,
 ) {
-  progress.step('Menyiapkan')
+  progress.step('Preparing')
   const info = await getSiteInfo(site)
-  progress.step('Mendaftar file')
+  progress.step('Listing files')
   const listed = await listFiles(site, progress.signal)
   const sql = `${file}.sql`
   try {
     const foreignKeys = await dumpDatabase(site, info.tables, sql, progress)
     progress.step(
-      'Mengunduh dan mengompres file',
+      'Downloading and compressing files',
       listed.files.reduce((sum, { size }) => sum + size, 0),
     )
     const archive = createArchive(file, level, progress.signal)
     const changed = await copyFiles(site, listed.files, archive, progress)
-    progress.step('Mengompres database')
+    progress.step('Compressing the database')
     await addFile(archive, DATABASE, sql)
     const keys = Buffer.from(foreignKeys)
     const entry = archive.open(FOREIGN_KEYS, keys.length)
     await entry.write(keys)
     await entry.close()
     const skipped = [...listed.skipped, ...changed]
-    progress.step('Menyelesaikan kompresi')
+    progress.step('Finishing the compression')
     await archive.finish({ ...info, skipped })
     if (skipped.length)
       progress.note(
-        `${skipped.length} file tidak ikut karena tidak bisa dibaca atau sedang berubah: ${skipped.slice(0, 5).join(', ')}${skipped.length > 5 ? ', …' : ''}`,
+        `${skipped.length} files were left out because they cannot be read or were changing: ${skipped.slice(0, 5).join(', ')}${skipped.length > 5 ? ', …' : ''}`,
       )
   } finally {
     rmSync(sql, { force: true })
   }
-  progress.step('Memeriksa hasil')
+  progress.step('Checking the result')
   await verifyArchive(file, progress.signal, progress.add)
 }

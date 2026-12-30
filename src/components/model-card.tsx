@@ -35,7 +35,7 @@ export function ModelCard({
 
   const automatic: Option = {
     id: null,
-    name: `Bawaan Claude Code (${settings.defaultModel})`,
+    name: `Claude Code default (${settings.defaultModel})`,
   }
   const options: Option[] = [automatic, ...(models ?? [])]
   const selected = settings.model
@@ -45,19 +45,19 @@ export function ModelCard({
       })
     : automatic
 
-  let status = 'Mengambil daftar model dari Claude Code…'
-  if (busy) status = 'Menyimpan…'
+  let status = 'Getting the models from Claude Code…'
+  if (busy) status = 'Saving…'
   else if (models)
-    status = `${formatNumber(models.length)} model tersedia. Ketik untuk mencari.`
+    status = `${formatNumber(models.length)} models available. Type to search.`
   else if (loadError) status = ''
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Model Claude</CardTitle>
+        <CardTitle>Claude model</CardTitle>
         <CardDescription>
-          Dipakai untuk Prompt di semua situs. Setelan Claude Code di terminalmu
-          tidak berubah.
+          Used for Prompt on all sites. The Claude Code settings in your
+          terminal stay the same.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -79,11 +79,11 @@ export function ModelCard({
           >
             <ComboboxInput
               id="model"
-              placeholder="Cari model"
+              placeholder="Search models"
               aria-describedby="model-status"
             />
             <ComboboxContent>
-              <ComboboxEmpty>Model tidak ditemukan.</ComboboxEmpty>
+              <ComboboxEmpty>No model found.</ComboboxEmpty>
               <ComboboxList>
                 {(option: Option) => (
                   <ComboboxItem key={option.id} value={option}>

@@ -34,11 +34,11 @@ after(() => rmSync(dir, { recursive: true, force: true }))
 const site = db
   .insert(sites)
   .values({
-    name: 'Contoh',
+    name: 'Example',
     // Nothing listens there.
     url: 'http://127.0.0.1:9/blog',
     username: 'admin',
-    appPassword: 'rahasia',
+    appPassword: 'secret',
     mcpUrl: 'http://127.0.0.1:9/mcp',
   })
   .returning()
@@ -66,7 +66,7 @@ const settings = {
 for (const level of [3, 'lzma', 'zpaq'] as const)
   test(`an archive (${level}) is read back whole, and a damaged one is refused`, async (t) => {
     if (!isInstalled(level)) return t.skip('its program is missing')
-    const file = join(dir, 'arsip')
+    const file = join(dir, 'archive')
     const archive = createArchive(file, level, signal)
     // Larger than one block, and one file that became shorter while it was read.
     const large = archive.open('files/besar.bin', 70 * 1024 * 1024)
@@ -96,7 +96,7 @@ for (const level of [3, 'lzma', 'zpaq'] as const)
       writeFileSync(file, damaged)
       await assert.rejects(
         verifyArchive(file, signal, () => {}),
-        /rusak/,
+        /damaged/,
       )
     }
     await refused(content.subarray(0, content.length - 50))
@@ -127,7 +127,7 @@ test('the oldest backups are deleted, and other files are left alone', async () 
     backups.map(({ createdAt }) => createdAt),
     ['2026-01-03T10:00:00Z', '2026-01-02T10:00:00Z'],
   )
-  await assert.rejects(removeBackup(site, '../../key'), /tidak ditemukan/)
+  await assert.rejects(removeBackup(site, '../../key'), /not found/)
 })
 
 test('the S3 secret stays in the server, and goes to no other address', async () => {
@@ -137,19 +137,19 @@ test('the S3 secret stays in the server, and goes to no other address', async ()
     bucket: 'b',
     folder: '',
     accessKeyId: 'id',
-    secretAccessKey: 'sangat-rahasia',
+    secretAccessKey: 'very-secret',
   }
   await saveBackupSettings({ ...settings, s3 })
-  assert.doesNotMatch(JSON.stringify(viewBackupSettings()), /sangat-rahasia/)
+  assert.doesNotMatch(JSON.stringify(viewBackupSettings()), /very-secret/)
   await saveBackupSettings({
     ...settings,
-    s3: { ...s3, bucket: 'lain', secretAccessKey: '' },
+    s3: { ...s3, bucket: 'other', secretAccessKey: '' },
   })
-  assert.equal(readBackupSettings().s3?.secretAccessKey, 'sangat-rahasia')
+  assert.equal(readBackupSettings().s3?.secretAccessKey, 'very-secret')
   const elsewhere = { ...s3, endpoint: 'https://x.test', secretAccessKey: '' }
   await assert.rejects(
     saveBackupSettings({ ...settings, s3: elsewhere }),
-    /Isi secret key/,
+    /Enter the S3 secret key/,
   )
   await saveBackupSettings(settings)
 })
@@ -164,5 +164,5 @@ test('a scheduled backup runs when the last one is too old', async () => {
   assert.equal(getBackupJob(), null, 'there is one of today')
   rmSync(join(localFolder(site), today))
   await backUpWhenDue(site)
-  assert.match(getBackupJob()?.error ?? '', /Tidak bisa menghubungi/)
+  assert.match(getBackupJob()?.error ?? '', /Cannot reach/)
 })

@@ -72,7 +72,7 @@ function prepareCopy(file: string) {
     if (latestMigration(copy) > latestMigration(sqlite))
       throw new HttpError(
         400,
-        'Backup ini dari versi WP Manage yang lebih baru. Perbarui aplikasi dulu.',
+        'This backup is from a newer version of WP Manage. Update the app first.',
       )
     upgradeDatabase(copy)
     if ((copy.pragma('foreign_key_check') as unknown[]).length)
@@ -82,7 +82,7 @@ function prepareCopy(file: string) {
     console.warn('Backup refused:', error)
     throw new HttpError(
       400,
-      'File ini bukan backup WP Manage, atau isinya rusak. Data sekarang tidak berubah.',
+      'This file is not a WP Manage backup, or it is damaged. Your present data did not change.',
     )
   } finally {
     copy.close()

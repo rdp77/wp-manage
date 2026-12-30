@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { CardContent, CardFooter } from '@/components/ui/card'
 import { Spinner } from '@/components/ui/spinner'
-import { formatTime } from '@/format'
+import { formatCount, formatTime } from '@/format'
 import type { PluginReport, SeoReport, SiteView } from '../../shared/types'
 
 export function SeoReportView({
@@ -31,7 +31,7 @@ export function SeoReportView({
       )
       if ('report' in result && !result.report.audit)
         throw new Error(
-          'Rank Math tidak memberi hasil audit. Pastikan modul SEO Analysis aktif dan versinya terbaru.',
+          'Rank Math gave no audit result. Check that its SEO Analysis module is active and up to date.',
         )
       onChange(result)
     })
@@ -41,28 +41,27 @@ export function SeoReportView({
       <CardContent className="flex flex-col gap-4">
         <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <Stat
-            label="Skor audit situs"
+            label="Site audit score"
             value={audit ? `${audit.score}/100` : '-'}
           />
-          <Stat label="Konten skor baik" value={posts.good} />
-          <Stat
-            label="Konten perlu diperbaiki"
-            value={posts.fair + posts.bad}
-          />
-          <Stat label="Konten belum dinilai" value={posts.unscored} />
+          <Stat label="Content with a good score" value={posts.good} />
+          <Stat label="Content to improve" value={posts.fair + posts.bad} />
+          <Stat label="Content without a score" value={posts.unscored} />
         </dl>
         <p className="text-muted-foreground text-sm">
           {audit
-            ? `Audit terakhir ${formatTime(audit.date)}.`
-            : 'Audit situs belum pernah dijalankan.'}{' '}
+            ? `Last audit ${formatTime(audit.date)}.`
+            : 'The site audit has never run.'}{' '}
           {audit &&
             !audit.complete &&
-            'Server Rank Math tidak terjangkau, jadi skor ini hanya dari sebagian tes. '}
-          Dari {posts.total} konten yang terbit, skor baik berarti di atas 80.
-          Rank Math baru menilai konten setelah dibuka di editornya.
+            'The Rank Math server could not be reached, so this score covers only some of the tests. '}
+          Of {posts.total} published posts and pages, those above 80 have a good
+          score. Rank Math scores content only after it is opened in its editor.
         </p>
         {audit && audit.problems.length > 0 && (
-          <Details title={`Lihat ${audit.problems.length} masalah audit`}>
+          <Details
+            title={`Show ${formatCount(audit.problems.length, 'audit problem')}`}
+          >
             {audit.problems.map((problem) => (
               <li key={problem.id} className="flex flex-col gap-1">
                 <span className="flex flex-wrap items-center gap-2 font-medium">
@@ -72,7 +71,7 @@ export function SeoReportView({
                       problem.status === 'fail' ? 'destructive' : 'outline'
                     }
                   >
-                    {problem.status === 'fail' ? 'Gagal' : 'Peringatan'}
+                    {problem.status === 'fail' ? 'Failed' : 'Warning'}
                   </Badge>
                 </span>
                 <span className="wrap-anywhere text-muted-foreground">
@@ -83,7 +82,7 @@ export function SeoReportView({
           </Details>
         )}
         {worst.length > 0 && (
-          <Details title="Lihat konten dengan skor terendah">
+          <Details title="Show the content with the lowest scores">
             {worst.map((post) => (
               <li
                 key={post.id}
@@ -102,7 +101,7 @@ export function SeoReportView({
       <CardFooter className="flex-wrap gap-2">
         <Button disabled={busy !== null} onClick={runAudit}>
           {busy && <Spinner data-icon="inline-start" />}
-          {busy ? 'Mengaudit…' : 'Jalankan audit'}
+          {busy ? 'Auditing…' : 'Run audit'}
         </Button>
         {posts.fair + posts.bad > 0 && (
           <Link
@@ -110,7 +109,7 @@ export function SeoReportView({
             params={{ siteId: String(site.id) }}
             className={cn(buttonVariants({ variant: 'outline' }))}
           >
-            Perbaiki dengan Claude
+            Fix with Claude
           </Link>
         )}
         <Link
@@ -118,10 +117,10 @@ export function SeoReportView({
           params={{ siteId: String(site.id) }}
           className={cn(buttonVariants({ variant: 'outline' }))}
         >
-          Rapikan konten
+          Tidy up content
         </Link>
         <ButtonLink href={`${site.url}/wp-admin/admin.php?page=rank-math`}>
-          Buka Rank Math
+          Open Rank Math
         </ButtonLink>
       </CardFooter>
     </>

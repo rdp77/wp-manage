@@ -49,51 +49,49 @@ type Input = Record<string, unknown>
 /** The requests that change a site, by the path after its id. */
 const ACTIONS: Record<string, (input: Input) => [string, string?]> = {
   // Without details: this request can hold the password.
-  '': () => ['Mengubah pengaturan koneksi'],
+  '': () => ['Change connection settings'],
   'update-core': () => ['Update WordPress'],
   'upgrade-database': () => ['Upgrade database'],
   'update-plugin': ({ plugin }) => ['Update plugin', String(plugin)],
-  'delete-backup': ({ name }) => ['Menghapus backup', String(name)],
+  'delete-backup': ({ name }) => ['Delete backup', String(name)],
   'restore-plugin': ({ plugin }) => [
-    'Mengembalikan versi lama plugin',
+    'Restore old plugin version',
     String(plugin),
   ],
   'plugin-active': ({ plugin, active }) => [
-    active ? 'Mengaktifkan plugin' : 'Menonaktifkan plugin',
+    active ? 'Activate plugin' : 'Deactivate plugin',
     String(plugin),
   ],
   'plugin-auto-update': ({ plugin, enabled }) => [
-    enabled ? 'Menyalakan update otomatis' : 'Mematikan update otomatis',
+    enabled ? 'Turn on automatic updates' : 'Turn off automatic updates',
     String(plugin),
   ],
   'atomic-editor': ({ active }) => [
-    active ? 'Mengaktifkan Atomic Editor' : 'Menonaktifkan Atomic Editor',
+    active ? 'Turn on Atomic Editor' : 'Turn off Atomic Editor',
   ],
-  'unlock-ip': ({ ip }) => ['Membuka kunci IP', String(ip)],
-  'seo-audit': () => ['Menjalankan audit SEO'],
+  'unlock-ip': ({ ip }) => ['Unlock IP', String(ip)],
+  'seo-audit': () => ['Run SEO audit'],
   'seo-fields': ({ postId, title, description, focusKeyword }) => [
-    'Menyimpan SEO konten',
-    `ID ${postId} | Judul: ${title} | Deskripsi: ${description} | Kata kunci: ${focusKeyword}`,
+    'Save SEO of a post',
+    `ID ${postId} | Title: ${title} | Description: ${description} | Keyword: ${focusKeyword}`,
   ],
   'merge-posts': ({ targetId, sourceIds }) => [
-    'Menggabungkan artikel',
-    `ID ${sourceIds} ke ID ${targetId}`,
+    'Merge posts',
+    `ID ${sourceIds} into ID ${targetId}`,
   ],
-  'restore-post': ({ id }) => ['Mengembalikan artikel', `ID ${id}`],
+  'restore-post': ({ id }) => ['Restore post', `ID ${id}`],
   'tag-archives': ({ indexed }) => [
-    indexed
-      ? 'Membuka halaman tag untuk Google'
-      : 'Menutup halaman tag dari Google',
+    indexed ? 'Open tag pages to Google' : 'Close tag pages to Google',
   ],
   'turnau/keywords': ({ keywords }) => [
-    'Menambah kata kunci Turnau',
+    'Add Turnau keywords',
     String(keywords),
   ],
-  'turnau/write': ({ id }) => ['Menulis artikel Turnau', `Kata kunci ID ${id}`],
+  'turnau/write': ({ id }) => ['Write Turnau article', `Keyword ID ${id}`],
   'shortsmith/jobs': ({ kind, videoId }) => [
     kind === 'fetch'
-      ? 'Mencari video Shortsmith'
-      : 'Menulis artikel Shortsmith',
+      ? 'Look for Shortsmith videos'
+      : 'Write Shortsmith article',
     videoId ? `Video ${videoId}` : undefined,
   ],
 }

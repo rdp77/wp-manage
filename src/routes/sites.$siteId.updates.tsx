@@ -38,9 +38,9 @@ function ConnectorMissing() {
   const site = siteRoute.useLoaderData()
   const router = useRouter()
   return (
-    <Page title="Update" description={site.name}>
+    <Page title="Updates" description={site.name}>
       <ConnectorNotice
-        feature="update WordPress dan plugin"
+        feature="WordPress and plugin updates"
         onRetry={() => router.invalidate()}
       />
     </Page>
@@ -48,8 +48,8 @@ function ConnectorMissing() {
 }
 
 function describeJob(item?: UpdateItem) {
-  if (!item) return 'Mengupdate situs lain'
-  return item.step ? `Mengupdate ${item.step}` : 'Menyiapkan update'
+  if (!item) return 'Updating another site'
+  return item.step ? `Updating ${item.step}` : 'Preparing the update'
 }
 
 function UpdateList({ status }: { status: SiteStatus }) {
@@ -78,7 +78,7 @@ function UpdateList({ status }: { status: SiteStatus }) {
 
   return (
     <Page
-      title="Update"
+      title="Updates"
       description={site.name}
       actions={
         <div className="flex flex-wrap gap-2">
@@ -86,23 +86,25 @@ function UpdateList({ status }: { status: SiteStatus }) {
             variant="outline"
             disabled={disabled}
             onClick={() =>
-              act('Mengecek update', () =>
+              act('Checking for updates', () =>
                 api('GET', `/sites/${site.id}/status?refresh=1`),
               )
             }
           >
             <RefreshCwIcon data-icon="inline-start" />
-            Cek update
+            Check for updates
           </Button>
           {countUpdates(status) > 1 && (
             <ConfirmButton
               disabled={disabled}
               title={`Update ${everything}?`}
               description={BACKUP}
-              confirmLabel="Update semua"
-              onConfirm={() => run('Memulai update', () => start([site.id]))}
+              confirmLabel="Update all"
+              onConfirm={() =>
+                run('Starting the update', () => start([site.id]))
+              }
             >
-              Update semua
+              Update all
             </ConfirmButton>
           )}
         </div>
@@ -114,8 +116,7 @@ function UpdateList({ status }: { status: SiteStatus }) {
             <Spinner />
             <AlertTitle>{busy ?? describeJob(item)}…</AlertTitle>
             <AlertDescription>
-              Tetap berjalan walau halaman ini ditutup, selama aplikasinya
-              menyala.
+              Goes on when you close this page, as long as the app runs.
             </AlertDescription>
           </Alert>
         )}
@@ -132,8 +133,8 @@ function UpdateList({ status }: { status: SiteStatus }) {
           <CardTitle>WordPress {core.version}</CardTitle>
           <CardDescription>
             {core.newVersion
-              ? `Versi ${core.newVersion} tersedia.`
-              : 'Sudah versi terbaru.'}{' '}
+              ? `Version ${core.newVersion} is available.`
+              : 'Up to date.'}{' '}
             PHP {php}.
           </CardDescription>
           <CardAction className="flex flex-wrap justify-end gap-2">
@@ -142,7 +143,7 @@ function UpdateList({ status }: { status: SiteStatus }) {
                 variant="outline"
                 disabled={disabled}
                 onClick={() =>
-                  act('Mengupgrade database', () => post('upgrade-database'))
+                  act('Upgrading the database', () => post('upgrade-database'))
                 }
               >
                 Upgrade database
@@ -151,16 +152,16 @@ function UpdateList({ status }: { status: SiteStatus }) {
             {core.newVersion && (
               <ConfirmButton
                 disabled={disabled}
-                title={`Update WordPress ke ${core.newVersion}?`}
-                description={`Versi sekarang ${core.version}. ${BACKUP}`}
+                title={`Update WordPress to ${core.newVersion}?`}
+                description={`The present version is ${core.version}. ${BACKUP}`}
                 confirmLabel="Update WordPress"
                 onConfirm={() =>
-                  act(`Mengupdate WordPress ke ${core.newVersion}`, () =>
+                  act(`Updating WordPress to ${core.newVersion}`, () =>
                     post('update-core'),
                   )
                 }
               >
-                Update ke {core.newVersion}
+                Update to {core.newVersion}
               </ConfirmButton>
             )}
           </CardAction>
@@ -169,9 +170,9 @@ function UpdateList({ status }: { status: SiteStatus }) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Plugin</CardTitle>
+          <CardTitle>Plugins</CardTitle>
           <CardDescription>
-            {plugins.length} terpasang, {updatable.length} bisa diupdate.
+            {plugins.length} installed, {updatable.length} can be updated.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -182,22 +183,22 @@ function UpdateList({ status }: { status: SiteStatus }) {
                 plugin={plugin}
                 disabled={disabled}
                 onUpdate={() =>
-                  act(`Mengupdate ${plugin.name}`, () =>
+                  act(`Updating ${plugin.name}`, () =>
                     post('update-plugin', { plugin: plugin.file }),
                   )
                 }
                 onRestore={() =>
-                  act(`Mengembalikan ${plugin.name}`, () =>
+                  act(`Putting back ${plugin.name}`, () =>
                     post('restore-plugin', { plugin: plugin.file }),
                   )
                 }
                 onActive={(active) =>
-                  act(`Menyimpan ${plugin.name}`, () =>
+                  act(`Saving ${plugin.name}`, () =>
                     post('plugin-active', { plugin: plugin.file, active }),
                   )
                 }
                 onAutoUpdate={(enabled) =>
-                  act(`Menyimpan ${plugin.name}`, () =>
+                  act(`Saving ${plugin.name}`, () =>
                     post('plugin-auto-update', {
                       plugin: plugin.file,
                       enabled,

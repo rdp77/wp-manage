@@ -19,6 +19,7 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Spinner } from '@/components/ui/spinner'
+import { formatCount } from '@/format'
 
 export const Route = createFileRoute('/sites/$siteId/settings')({
   component: Settings,
@@ -47,14 +48,12 @@ function Settings() {
     })
 
   return (
-    <Page title="Pengaturan" description={site.name}>
+    <Page title="Settings" description={site.name}>
       <ErrorNote>{error}</ErrorNote>
       <Card>
         <CardHeader>
-          <CardTitle>Koneksi MCP</CardTitle>
-          <CardDescription>
-            Daftar kemampuan yang bisa dipakai AI di situs ini.
-          </CardDescription>
+          <CardTitle>MCP connection</CardTitle>
+          <CardDescription>What the AI can do on this site.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <Button
@@ -64,16 +63,16 @@ function Settings() {
             onClick={checkMcp}
           >
             {busy === 'tools' && <Spinner data-icon="inline-start" />}
-            Cek koneksi MCP
+            Check MCP connection
           </Button>
           <div role="status" className="flex flex-col gap-3 empty:hidden">
             {tools && (
               <>
                 <p>
-                  Terhubung, {tools.length} tool tersedia.{' '}
+                  Connected, {formatCount(tools.length, 'tool')} available.{' '}
                   {tools.some((tool) => /elementor|emcp/.test(tool))
-                    ? 'Tool Elementor ditemukan.'
-                    : 'Tool Elementor belum aktif.'}
+                    ? 'Elementor tools found.'
+                    : 'Elementor tools are not active.'}
                 </p>
                 <ul className="flex max-h-60 flex-wrap gap-1.5 overflow-y-auto">
                   {tools.map((tool) => (
@@ -92,7 +91,7 @@ function Settings() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Data situs</CardTitle>
+          <CardTitle>Site details</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <SiteForm
@@ -104,30 +103,31 @@ function Settings() {
             }}
           />
           <p role="status" className="empty:hidden">
-            {saved && 'Tersimpan.'}
+            {saved && 'Saved.'}
           </p>
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle>Hapus dari aplikasi</CardTitle>
+          <CardTitle>Remove from the app</CardTitle>
           <CardDescription>
-            Situs WordPress tidak berubah. Riwayat prompt dan password yang
-            tersimpan di aplikasi ini terhapus. File backup situs tetap ada.
+            The WordPress site does not change. The prompt history and the
+            password stored in this app are deleted. The backup files of the
+            site stay.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <ConfirmButton
             variant="destructive"
             disabled={busy !== null}
-            title={`Hapus ${site.name}?`}
-            description="Riwayat prompt situs ini ikut terhapus dan tidak bisa dikembalikan."
-            confirmLabel="Hapus situs"
+            title={`Remove ${site.name}?`}
+            description="The prompt history of this site is deleted too. This cannot be undone."
+            confirmLabel="Remove site"
             destructive
             onConfirm={remove}
           >
-            Hapus situs
+            Remove site
           </ConfirmButton>
         </CardContent>
       </Card>

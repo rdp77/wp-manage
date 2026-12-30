@@ -14,9 +14,9 @@ export function PluginProblem({
   return (
     <Alert>
       <CircleAlertIcon />
-      <AlertTitle>{plugin} belum bisa menulis</AlertTitle>
+      <AlertTitle>{plugin} cannot write yet</AlertTitle>
       <AlertDescription className="wrap-break-word">
-        {children} Perbaiki di pengaturan {plugin}.
+        {children} Fix it in the settings of {plugin}.
       </AlertDescription>
     </Alert>
   )

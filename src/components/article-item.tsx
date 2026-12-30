@@ -11,12 +11,12 @@ import {
 import type { Article } from '../../shared/types'
 
 const POST_STATUS: Record<string, string> = {
-  publish: 'terbit',
-  future: 'terjadwal',
-  draft: 'draf',
-  pending: 'menunggu tinjauan',
-  private: 'privat',
-  trash: 'di tempat sampah',
+  publish: 'published',
+  future: 'scheduled',
+  draft: 'draft',
+  pending: 'pending review',
+  private: 'private',
+  trash: 'in the trash',
 }
 
 /** A keyword or video, with its status and the articles written from it. */
@@ -46,7 +46,7 @@ export function ArticleItem({
         {articles.map((article) => (
           <p key={article.id} className="text-sm">
             <TextLink href={article.editUrl ?? article.url}>
-              {article.title || 'Tanpa judul'}
+              {article.title || 'Untitled'}
             </TextLink>{' '}
             <span className="text-muted-foreground">
               ({article.language && `${article.language.toUpperCase()}, `}

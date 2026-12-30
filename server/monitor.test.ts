@@ -29,11 +29,11 @@ mock.method(globalThis, 'fetch', async (input: string | URL) => {
 const site = db
   .insert(sites)
   .values({
-    name: 'Contoh',
-    url: 'https://contoh.test',
+    name: 'Example',
+    url: 'https://example.test',
     username: 'admin',
-    appPassword: 'rahasia sekali',
-    mcpUrl: 'https://contoh.test/mcp',
+    appPassword: 'very secret',
+    mcpUrl: 'https://example.test/mcp',
   })
   .returning()
   .get()
@@ -41,7 +41,7 @@ const site = db
 after(() => rmSync(dir, { recursive: true, force: true }))
 
 test('passwords are encrypted in the database and readable in the app', () => {
-  assert.equal(site.appPassword, 'rahasia sekali')
+  assert.equal(site.appPassword, 'very secret')
   const raw = db.$client.prepare('SELECT app_password FROM sites').pluck().get()
   assert.match(String(raw), /^v1:/)
   assert.notEqual(encrypt('a'), encrypt('a'))
@@ -58,11 +58,11 @@ test('an outage is recorded once, and so is its end', async () => {
   siteCode = 500
   assert.equal(await checkUptime(site, 0), false)
   await checkUptime(site, 0)
-  const down = ['Situs mati', 'Situs menjawab HTTP 500']
+  const down = ['Site down', 'Site answers HTTP 500']
   assert.deepEqual(outages(), [down])
   siteCode = 200
   await checkUptime(site, 0)
-  assert.deepEqual(outages(), [['Situs hidup lagi', null], down])
+  assert.deepEqual(outages(), [['Site back up', null], down])
 })
 
 test('nothing is recorded while this computer is offline', async () => {

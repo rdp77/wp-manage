@@ -10,7 +10,7 @@ export function findSevenZip() {
   const program = NAMES.find((name) => !spawnSync(name, ['i']).error)
   if (!program)
     throw new UserError(
-      'Kompresi ini butuh 7-Zip, yang belum terpasang di komputer ini. Di Ubuntu: sudo apt install 7zip.',
+      'This compression needs 7-Zip, which is not installed on this computer. On Ubuntu: sudo apt install 7zip.',
     )
   return program
 }

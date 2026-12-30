@@ -30,15 +30,15 @@ export function AtomicEditorCard({ siteId }: { siteId: number }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Atomic Editor Elementor</CardTitle>
+        <CardTitle>Elementor Atomic Editor</CardTitle>
         <CardDescription>
-          Harus aktif supaya Claude bisa menyusun dan mengedit isi halaman
-          Elementor lewat Prompt.
+          Must be on before Claude can build and edit Elementor pages through
+          Prompt.
         </CardDescription>
         {editor && (
           <CardAction>
             <Badge variant={editor.active ? 'default' : 'outline'}>
-              {editor.active ? 'Aktif' : 'Nonaktif'}
+              {editor.active ? 'On' : 'Off'}
             </Badge>
           </CardAction>
         )}
@@ -46,7 +46,7 @@ export function AtomicEditorCard({ siteId }: { siteId: number }) {
       {(!result || 'error' in result || error) && (
         <CardContent className="flex flex-col gap-4">
           {!result && (
-            <div role="status" aria-label="Memuat status Atomic Editor">
+            <div role="status" aria-label="Loading the Atomic Editor status">
               <Skeleton className="h-8" />
             </div>
           )}
@@ -54,7 +54,7 @@ export function AtomicEditorCard({ siteId }: { siteId: number }) {
             <>
               <ErrorNote>{result.error}</ErrorNote>
               <Button variant="outline" className="self-start" onClick={reload}>
-                Cek lagi
+                Check again
               </Button>
             </>
           )}
@@ -83,7 +83,7 @@ function ChangeButton({
   busy: boolean
   onChange: (active: boolean) => void
 }) {
-  const label = active ? 'Nonaktifkan' : 'Aktifkan'
+  const label = active ? 'Turn off' : 'Turn on'
   return (
     <ConfirmButton
       variant={active ? 'outline' : 'default'}
@@ -91,8 +91,8 @@ function ChangeButton({
       title={`${label} Atomic Editor?`}
       description={
         active
-          ? 'Halaman yang dibuat dengan elemen Atomic bisa tampil rusak atau kosong untuk pengunjung. Claude juga tidak bisa lagi menyusun halaman Elementor.'
-          : 'Ini mengubah pengaturan Elementor untuk seluruh situs. Sebaiknya backup situs dulu, lalu cek beranda sesudahnya.'
+          ? 'Pages built with Atomic elements can look broken or empty to visitors. Claude can no longer build Elementor pages either.'
+          : 'This changes the Elementor settings of the whole site. Back up the site first, and check the home page afterwards.'
       }
       confirmLabel={label}
       destructive={active}

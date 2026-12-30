@@ -62,7 +62,7 @@ export function ErrorNote({ children }: { children: ReactNode }) {
   return (
     <Alert variant="destructive">
       <CircleAlertIcon />
-      <AlertTitle>Gagal</AlertTitle>
+      <AlertTitle>Failed</AlertTitle>
       <AlertDescription className="wrap-break-word">
         {children}
       </AlertDescription>
@@ -95,7 +95,7 @@ export function ConfirmButton({
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Batal</AlertDialogCancel>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction
             variant={destructive ? 'destructive' : 'default'}
             onClick={() => {
@@ -114,14 +114,14 @@ export function ConfirmButton({
 export function LoadError({ error }: ErrorComponentProps) {
   const router = useRouter()
   return (
-    <Page title="Tidak bisa memuat halaman">
+    <Page title="The page could not be loaded">
       <ErrorNote>{errorMessage(error)}</ErrorNote>
       <Button
         variant="outline"
         className="self-start"
         onClick={() => router.invalidate()}
       >
-        Coba lagi
+        Try again
       </Button>
     </Page>
   )
@@ -132,7 +132,7 @@ export function Loading() {
     <ScrollArea>
       <div
         role="status"
-        aria-label="Memuat"
+        aria-label="Loading"
         className="mx-auto flex max-w-4xl flex-col gap-6 p-4 md:p-8"
       >
         <Skeleton className="h-8 w-48" />
@@ -145,8 +145,8 @@ export function Loading() {
 
 export function NotFound() {
   return (
-    <Page title="Halaman tidak ditemukan">
-      <p>Kembali ke daftar situs lewat menu di atas.</p>
+    <Page title="Page not found">
+      <p>Go back to the list of sites with the menu above.</p>
     </Page>
   )
 }

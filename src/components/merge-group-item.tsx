@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Spinner } from '@/components/ui/spinner'
-import { formatNumber } from '@/format'
+import { formatCount } from '@/format'
 import type { MergeablePost, MergeGroup } from '../../shared/types'
 
 /** Asks Claude to complete the main post, before the others disappear from the site. */
@@ -24,7 +24,7 @@ const completionPrompt = (
   sourceIds: number[],
   additions: string,
 ) =>
-  `Lengkapi artikel ID ${mainId} dengan bagian penting dari artikel ID ${sourceIds.join(', ')} yang belum ada di sana. ${additions} Pertahankan judul, alamat, dan isi yang sudah bagus. Jangan ubah artikel lainnya.`
+  `Complete the post with ID ${mainId} with the important parts of the posts with ID ${sourceIds.join(', ')} that it does not have yet. ${additions} Write in the language of the post. Keep its title, its address, and the parts that are already good. Do not change other posts.`
 
 export function MergeGroupItem({
   siteId,
@@ -65,12 +65,12 @@ export function MergeGroupItem({
           <TextLink href={main.url}>{main.title}</TextLink>
         </CardTitle>
         <CardDescription>
-          Artikel utama, {formatNumber(main.words)} kata. {group.reason}
+          Main post, {formatCount(main.words, 'word')}. {group.reason}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <ul
-          aria-label="Artikel yang digabung ke artikel utama"
+          aria-label="Posts to merge into the main post"
           className="flex flex-col gap-3 text-sm"
         >
           {others.map((post) => (
@@ -92,7 +92,7 @@ export function MergeGroupItem({
         </ul>
         {group.additions && (
           <p className="text-muted-foreground text-sm">
-            Saran isi: {group.additions}
+            Suggested content: {group.additions}
           </p>
         )}
         <ErrorNote>{error}</ErrorNote>
@@ -100,13 +100,13 @@ export function MergeGroupItem({
       <CardFooter className="flex-wrap gap-2">
         <ConfirmButton
           disabled={busy !== null || !sourceIds.length}
-          title={`Gabungkan ${sourceIds.length} artikel?`}
-          description={`Artikel yang dicentang jadi draf, dan alamatnya dialihkan ke "${main.title}". Isinya tidak ikut dipindahkan. Bisa dikembalikan lewat halaman ini.`}
-          confirmLabel="Gabungkan"
+          title={`Merge ${formatCount(sourceIds.length, 'post')}?`}
+          description={`The checked posts become drafts, and their addresses redirect to "${main.title}". Their content is not moved. You can undo this on this page.`}
+          confirmLabel="Merge"
           onConfirm={merge}
         >
           {busy && <Spinner data-icon="inline-start" />}
-          Gabungkan ({sourceIds.length})
+          Merge ({sourceIds.length})
         </ConfirmButton>
         {sourceIds.length > 0 && (
           <Link
@@ -117,7 +117,7 @@ export function MergeGroupItem({
             }}
             className={cn(buttonVariants({ variant: 'outline' }))}
           >
-            Lengkapi isinya dulu
+            Complete its content first
           </Link>
         )}
       </CardFooter>
@@ -153,7 +153,7 @@ function OtherPost({
           <TextLink href={post.url}>{post.title}</TextLink>
         </span>
         <span className="text-muted-foreground">
-          {formatNumber(post.words)} kata
+          {formatCount(post.words, 'word')}
         </span>
       </span>
       <Button
@@ -162,7 +162,7 @@ function OtherPost({
         disabled={disabled}
         onClick={onMakeMain}
       >
-        Jadikan utama<span className="sr-only">: {post.title}</span>
+        Make main post<span className="sr-only">: {post.title}</span>
       </Button>
     </li>
   )

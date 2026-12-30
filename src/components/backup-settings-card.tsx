@@ -45,8 +45,8 @@ export function BackupSettingsCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Pengaturan backup</CardTitle>
-        <CardDescription>Berlaku untuk semua situs.</CardDescription>
+        <CardTitle>Backup settings</CardTitle>
+        <CardDescription>For all sites.</CardDescription>
       </CardHeader>
       <CardContent>
         <form
@@ -59,37 +59,35 @@ export function BackupSettingsCard({
             <div className="grid gap-5 sm:grid-cols-2">
               <Choice
                 name="level"
-                label="Kompresi"
+                label="Compression"
                 defaultValue={settings.level}
-                hint="Dibanding Maksimal, 7-Zip sekitar 8% dan zpaq 13% lebih kecil, tapi lebih lama. Gambar dan video hampir tidak mengecil."
+                hint="Compared with Maximum, 7-Zip is about 8% smaller and zpaq 13%, but they take longer. Images and videos hardly shrink."
               >
-                <NativeSelectOption value={3}>Cepat</NativeSelectOption>
-                <NativeSelectOption value={12}>Tinggi</NativeSelectOption>
-                <NativeSelectOption value={19}>Maksimal</NativeSelectOption>
+                <NativeSelectOption value={3}>Fast</NativeSelectOption>
+                <NativeSelectOption value={12}>High</NativeSelectOption>
+                <NativeSelectOption value={19}>Maximum</NativeSelectOption>
                 <NativeSelectOption value="lzma">
-                  Sangat tinggi (7-Zip)
+                  Very high (7-Zip)
                 </NativeSelectOption>
                 <NativeSelectOption value="zpaq">
-                  Paling kecil (zpaq)
+                  Smallest (zpaq)
                 </NativeSelectOption>
               </Choice>
               <Choice
                 name="schedule"
-                label="Jadwal otomatis"
+                label="Automatic schedule"
                 defaultValue={settings.schedule}
-                hint="Berjalan selama aplikasi ini menyala."
+                hint="Works while this app is running."
               >
-                <NativeSelectOption value="off">Mati</NativeSelectOption>
-                <NativeSelectOption value="daily">
-                  Setiap hari
-                </NativeSelectOption>
+                <NativeSelectOption value="off">Off</NativeSelectOption>
+                <NativeSelectOption value="daily">Every day</NativeSelectOption>
                 <NativeSelectOption value="weekly">
-                  Setiap minggu
+                  Every week
                 </NativeSelectOption>
               </Choice>
               <Choice
                 name="destination"
-                label="Simpan di"
+                label="Store in"
                 value={destination}
                 onChange={(event) =>
                   setDestination(
@@ -98,22 +96,22 @@ export function BackupSettingsCard({
                 }
               >
                 <NativeSelectOption value="local">
-                  Komputer ini
+                  This computer
                 </NativeSelectOption>
                 <NativeSelectOption value="s3">S3</NativeSelectOption>
                 <NativeSelectOption value="both">
-                  Komputer ini dan S3
+                  This computer and S3
                 </NativeSelectOption>
               </Choice>
               <TextField
                 name="keep"
-                label="Jumlah maksimal per situs"
+                label="Maximum number per site"
                 type="number"
                 min={1}
                 max={365}
                 required
                 defaultValue={settings.keep}
-                hint="Yang paling lama dihapus setelah backup baru berhasil."
+                hint="The oldest ones are deleted after a new backup succeeds."
               />
             </div>
             {destination !== 'local' && <S3Fields s3={settings.s3} />}
@@ -121,10 +119,10 @@ export function BackupSettingsCard({
             <div className="flex items-center gap-3">
               <Button type="submit" disabled={busy !== null}>
                 {busy && <Spinner data-icon="inline-start" />}
-                Simpan
+                Save
               </Button>
               <p role="status" className="text-sm empty:hidden">
-                {saved && !busy && 'Tersimpan.'}
+                {saved && !busy && 'Saved.'}
               </p>
             </div>
           </FieldGroup>
@@ -160,8 +158,8 @@ function S3Fields({ s3 }: { s3: BackupSettings['s3'] }) {
     <FieldSet>
       <FieldLegend>S3</FieldLegend>
       <FieldDescription>
-        Pastikan bucket-nya tidak publik. Isi backup mencakup database dan
-        password database situs.
+        Make sure the bucket is not public. A backup contains the database and
+        its password.
       </FieldDescription>
       <div className="grid gap-5 sm:grid-cols-2">
         <TextField
@@ -169,14 +167,14 @@ function S3Fields({ s3 }: { s3: BackupSettings['s3'] }) {
           label="Endpoint"
           type="url"
           defaultValue={s3?.endpoint}
-          hint="Kosongkan untuk Amazon S3. Isi untuk layanan lain, seperti Cloudflare R2 atau MinIO."
+          hint="Leave empty for Amazon S3. Fill in for other services, such as Cloudflare R2 or MinIO."
         />
         <TextField
           name="region"
           label="Region"
           required
           defaultValue={s3?.region}
-          hint="Misalnya ap-southeast-3. Untuk R2, isi auto."
+          hint="For example ap-southeast-3. For R2, enter auto."
         />
         <TextField
           name="bucket"
@@ -186,7 +184,7 @@ function S3Fields({ s3 }: { s3: BackupSettings['s3'] }) {
         />
         <TextField
           name="folder"
-          label="Folder (opsional)"
+          label="Folder (optional)"
           defaultValue={s3?.folder}
         />
         <TextField
@@ -200,7 +198,7 @@ function S3Fields({ s3 }: { s3: BackupSettings['s3'] }) {
           label="Secret key"
           type="password"
           required={!s3}
-          hint={s3 ? 'Kosongkan kalau tidak berubah.' : undefined}
+          hint={s3 ? 'Leave empty to keep the present one.' : undefined}
         />
       </div>
     </FieldSet>

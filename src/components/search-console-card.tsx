@@ -21,7 +21,7 @@ export function SearchConsoleCard(props: Props) {
       <CardHeader>
         <CardTitle>Google Search Console</CardTitle>
         <CardDescription>
-          Performa di pencarian Google, lewat plugin Site Kit by Google.
+          Performance in Google Search, through the Site Kit by Google plugin.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -38,7 +38,7 @@ function Search({ site, stored }: Props) {
   )
   if (!result)
     return (
-      <div role="status" aria-label="Memuat Search Console">
+      <div role="status" aria-label="Loading Search Console">
         <Skeleton className="h-64" />
       </div>
     )
@@ -47,7 +47,7 @@ function Search({ site, stored }: Props) {
       <div className="flex flex-col items-start gap-3">
         <ErrorNote>{result.error}</ErrorNote>
         <Button variant="outline" onClick={reload}>
-          Coba lagi
+          Try again
         </Button>
       </div>
     )
@@ -58,7 +58,7 @@ function Search({ site, stored }: Props) {
     <GoogleNotice
       site={site}
       missing={result.data.missing}
-      feature="data Search Console"
+      feature="Search Console data"
       onRetry={reload}
     />
   )

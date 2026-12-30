@@ -10,7 +10,7 @@ import {
   ItemDescription,
   ItemTitle,
 } from '@/components/ui/item'
-import { formatNumber, formatTime } from '@/format'
+import { formatCount, formatNumber, formatTime } from '@/format'
 import type { SiteSummary } from '@/overview'
 import { countUpdates } from '@/site-status'
 import type { SiteView } from '../../shared/types'
@@ -28,14 +28,14 @@ export function SiteItem({
   const button = cn(buttonVariants({ variant: 'outline', size: 'sm' }))
   const forSite = <span className="sr-only"> {site.name}</span>
   const numbers = [
-    describe('Klik Google', search, (report) =>
+    describe('Google clicks', search, (report) =>
       formatNumber(report.current.clicks),
     ),
-    describe('Audit SEO', seo, ({ audit }) =>
-      audit ? `${audit.score}/100` : 'belum ada',
+    describe('SEO audit', seo, ({ audit }) =>
+      audit ? `${audit.score}/100` : 'none yet',
     ),
     describe(
-      'Keamanan',
+      'Security',
       security,
       ({ score, maxScore }) => `${score}/${maxScore}`,
     ),
@@ -69,7 +69,7 @@ export function SiteItem({
         )}
         {uptime?.data.error && (
           <p className="text-destructive text-sm">
-            {uptime.data.error} sejak {formatTime(uptime.data.since)}.
+            Down since {formatTime(uptime.data.since)}: {uptime.data.error}.
           </p>
         )}
         {status && 'error' in status && (
@@ -94,25 +94,26 @@ function describe<T>(
   result: Loaded<{ report: T } | { missing: string }> | undefined,
   format: (report: T) => string,
 ) {
-  if (!result) return `${label}: memuat…`
-  if ('error' in result) return `${label}: gagal dimuat`
+  if (!result) return `${label}: loading…`
+  if ('error' in result) return `${label}: failed to load`
   return 'report' in result.data
     ? `${label}: ${format(result.data.report)}`
     : null
 }
 
 function StatusBadges({ status }: { status: SiteSummary['status'] }) {
-  if (!status) return <Badge variant="outline">Mengecek…</Badge>
-  if ('error' in status) return <Badge variant="destructive">Gagal dicek</Badge>
-  if (!status.data) return <Badge variant="outline">Tanpa connector</Badge>
+  if (!status) return <Badge variant="outline">Checking…</Badge>
+  if ('error' in status)
+    return <Badge variant="destructive">Check failed</Badge>
+  if (!status.data) return <Badge variant="outline">No connector</Badge>
   const updates = countUpdates(status.data)
   return (
     <>
       <Badge variant="outline">WordPress {status.data.core.version}</Badge>
       {updates > 0 ? (
-        <Badge>{updates} update</Badge>
+        <Badge>{formatCount(updates, 'update')}</Badge>
       ) : (
-        <Badge variant="secondary">Terbaru</Badge>
+        <Badge variant="secondary">Up to date</Badge>
       )}
     </>
   )

@@ -50,7 +50,7 @@ export function BackupItem({
       <ItemContent className="min-w-48">
         <ItemTitle className="flex-wrap">
           {time}
-          {backup.local && <Badge variant="secondary">Komputer</Badge>}
+          {backup.local && <Badge variant="secondary">Computer</Badge>}
           {backup.s3 && <Badge variant="secondary">S3</Badge>}
         </ItemTitle>
         <ItemDescription>{formatBytes(backup.size)}</ItemDescription>
@@ -61,13 +61,13 @@ export function BackupItem({
           variant="ghost"
           size="sm"
           disabled={disabled}
-          title={`Hapus backup ${time}?`}
-          description="Dihapus dari komputer ini dan dari S3. Tidak bisa dikembalikan."
-          confirmLabel="Hapus"
+          title={`Delete the backup of ${time}?`}
+          description="It is deleted from this computer and from S3. This cannot be undone."
+          confirmLabel="Delete"
           destructive
           onConfirm={onDelete}
         >
-          Hapus<span className="sr-only"> backup {time}</span>
+          Delete<span className="sr-only"> backup {time}</span>
         </ConfirmButton>
       </ItemActions>
     </Item>
@@ -75,8 +75,8 @@ export function BackupItem({
 }
 
 const PARTS = [
-  { key: 'files', label: 'File: WordPress, tema, plugin, dan media' },
-  { key: 'database', label: 'Database: artikel, pengaturan, dan pengguna' },
+  { key: 'files', label: 'Files: WordPress, themes, plugins and media' },
+  { key: 'database', label: 'Database: posts, settings and users' },
 ] as const
 
 function RestoreButton({
@@ -94,18 +94,19 @@ function RestoreButton({
       <AlertDialogTrigger
         render={<Button variant="outline" size="sm" disabled={disabled} />}
       >
-        Pulihkan<span className="sr-only"> backup {time}</span>
+        Restore<span className="sr-only"> backup {time}</span>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Pulihkan ke {time}?</AlertDialogTitle>
+          <AlertDialogTitle>Restore to {time}?</AlertDialogTitle>
           <AlertDialogDescription>
-            Semua perubahan di situs setelah waktu itu hilang, termasuk artikel,
-            komentar, dan pesanan baru. Kalau ragu, buat backup baru dulu.
+            Everything that changed on the site after that time is lost,
+            including posts, comments and new orders. When in doubt, make a new
+            backup first.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <FieldSet>
-          <FieldLegend variant="label">Yang dipulihkan</FieldLegend>
+          <FieldLegend variant="label">What to restore</FieldLegend>
           <FieldGroup className="gap-3">
             {PARTS.map(({ key, label }) => (
               <Field key={key} orientation="horizontal">
@@ -122,13 +123,13 @@ function RestoreButton({
           </FieldGroup>
         </FieldSet>
         <AlertDialogFooter>
-          <AlertDialogCancel>Batal</AlertDialogCancel>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
             disabled={!parts.files && !parts.database}
             onClick={() => onRestore(parts)}
           >
-            Pulihkan situs
+            Restore site
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

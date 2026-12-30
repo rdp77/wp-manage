@@ -32,10 +32,10 @@ export function MergedPostsCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Sudah digabung</CardTitle>
+        <CardTitle>Already merged</CardTitle>
         <CardDescription>
-          Artikel ini jadi draf dan alamatnya dialihkan. Kembalikan untuk
-          menerbitkannya lagi di alamat lama.
+          These posts are drafts now, and their addresses redirect. Restore one
+          to publish it at its old address again.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -49,7 +49,7 @@ export function MergedPostsCard({
               <span className="flex min-w-0 flex-col">
                 <span className="wrap-anywhere">{title}</span>
                 <span className="wrap-anywhere text-muted-foreground">
-                  Dialihkan ke {targetTitle}
+                  Redirects to {targetTitle}
                 </span>
               </span>
               <Button
@@ -59,7 +59,7 @@ export function MergedPostsCard({
                 onClick={() => restore(id)}
               >
                 {busy === String(id) && <Spinner data-icon="inline-start" />}
-                Kembalikan<span className="sr-only"> {title}</span>
+                Restore<span className="sr-only"> {title}</span>
               </Button>
             </li>
           ))}

@@ -15,13 +15,14 @@ import {
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
+import { formatCount } from '@/format'
 import type { RestoreResult } from '../../shared/types'
 
 const readBase64 = (file: File) =>
   new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '')
-    reader.onerror = () => reject(new Error('File tidak bisa dibaca.'))
+    reader.onerror = () => reject(new Error('The file cannot be read.'))
     reader.readAsDataURL(file)
   })
 
@@ -49,10 +50,10 @@ export function BackupCard({ onRestored }: { onRestored: () => unknown }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Backup data aplikasi</CardTitle>
+        <CardTitle>App data backup</CardTitle>
         <CardDescription>
-          Daftar situs, percakapan, riwayat, dan pengaturan dalam satu file
-          SQLite. Isi situs WordPress tidak termasuk.
+          The sites, conversations, history and settings in one SQLite file. The
+          content of the WordPress sites is not included.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
@@ -63,18 +64,20 @@ export function BackupCard({ onRestored }: { onRestored: () => unknown }) {
             className={cn(buttonVariants({ variant: 'outline' }))}
           >
             <DownloadIcon data-icon="inline-start" />
-            Unduh backup
+            Download backup
           </a>
           <p className="text-muted-foreground text-sm">
-            Password di dalamnya terenkripsi. Untuk memakainya di komputer lain,
-            salin juga kunci{' '}
-            <code className="wrap-anywhere">~/.config/wp-manage/key</code>, dan
-            jangan simpan keduanya di tempat yang sama.
+            The passwords in it are encrypted. To use it on another computer,
+            also copy the key{' '}
+            <code className="wrap-anywhere">~/.config/wp-manage/key</code>, and
+            do not keep both in the same place.
           </p>
         </div>
         <div className="flex flex-col items-start gap-3">
           <Field>
-            <FieldLabel htmlFor="restore-file">Pulihkan dari backup</FieldLabel>
+            <FieldLabel htmlFor="restore-file">
+              Restore from a backup
+            </FieldLabel>
             <Input
               ref={input}
               id="restore-file"
@@ -84,31 +87,33 @@ export function BackupCard({ onRestored }: { onRestored: () => unknown }) {
               onChange={(event) => setFile(event.target.files?.[0] ?? null)}
             />
             <FieldDescription>
-              Mengganti semua data sekarang. Data sekarang disimpan dulu di
-              folder data/backups.
+              Replaces all present data, which is first saved in the
+              data/backups folder.
             </FieldDescription>
           </Field>
           <ConfirmButton
             variant="outline"
             disabled={busy !== null || !file}
-            title="Ganti semua data aplikasi?"
-            description={`Data sekarang diganti dengan isi ${file?.name}. Situs WordPress tidak berubah.`}
-            confirmLabel="Pulihkan"
+            title="Replace all app data?"
+            description={`The present data is replaced with the content of ${file?.name}. The WordPress sites do not change.`}
+            confirmLabel="Restore"
             destructive
             onConfirm={restore}
           >
             {busy && <Spinner data-icon="inline-start" />}
-            {busy ? 'Memulihkan…' : 'Pulihkan'}
+            {busy ? 'Restoring…' : 'Restore'}
           </ConfirmButton>
         </div>
         <div role="status" className="empty:hidden">
           {result && (
             <Alert>
-              <AlertTitle>{result.sites} situs dipulihkan</AlertTitle>
+              <AlertTitle>
+                {formatCount(result.sites, 'site')} restored
+              </AlertTitle>
               <AlertDescription className="wrap-anywhere">
                 {result.lockedSites.length > 0 &&
-                  `Password ${result.lockedSites.join(', ')} tidak bisa dibaca karena kuncinya berbeda. Isi lagi di Pengaturan situs. `}
-                Data sebelumnya ada di {result.previous}.
+                  `The password of ${result.lockedSites.join(', ')} cannot be read because the key is different. Enter it again in the settings of the site. `}
+                The earlier data is in {result.previous}.
               </AlertDescription>
             </Alert>
           )}

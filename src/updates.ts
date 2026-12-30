@@ -1,20 +1,21 @@
 import { useCallback } from 'react'
 import type { SiteStatus, UpdateJob } from '../shared/types'
 import { api, useApi, usePolling } from './api'
+import { formatCount } from './format'
 import { updatablePlugins } from './site-status'
 
 export const BACKUP =
-  'Pastikan backup situs sudah ada. Aplikasi ini hanya mengembalikan file plugin secara otomatis. Untuk yang lain, buat dulu di menu Backup.'
+  'Make sure you have a backup of the site. This app only puts plugin files back by itself. For the rest, make one on the Backup page first.'
 
 /** What an update of everything on a site would change, in words. */
 export const describeUpdates = (status: SiteStatus) =>
   [
     updatablePlugins(status).length > 0 &&
-      `${updatablePlugins(status).length} plugin`,
+      `${formatCount(updatablePlugins(status).length, 'plugin')}`,
     status.core.newVersion && `WordPress ${status.core.newVersion}`,
   ]
     .filter(Boolean)
-    .join(' dan ')
+    .join(' and ')
 
 const PATH = '/updates'
 
