@@ -1,10 +1,9 @@
 import { createFileRoute, getRouteApi, useRouter } from '@tanstack/react-router'
 import { RefreshCwIcon } from 'lucide-react'
-import { api, errorMessage, useAction } from '@/api'
-import { TextLink } from '@/components/links'
+import { useCallback } from 'react'
+import { api, useAction } from '@/api'
 import { ConfirmButton, ErrorNote, Page } from '@/components/page'
 import { PluginItem } from '@/components/plugin-item'
-import { PluginReports } from '@/components/plugin-reports'
 import { ConnectorNotice } from '@/components/setup-notice'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -18,46 +17,52 @@ import {
 } from '@/components/ui/card'
 import { ItemGroup } from '@/components/ui/item'
 import { Spinner } from '@/components/ui/spinner'
-import type { SiteStatus } from '../../shared/types'
+import { formatTime } from '@/format'
+import { countUpdates, updatablePlugins } from '@/site-status'
+import { BACKUP, describeUpdates, useUpdateJob } from '@/updates'
+import type { SiteStatus, UpdateItem } from '../../shared/types'
 
-export const Route = createFileRoute('/sites/$siteId/')({
+export const Route = createFileRoute('/sites/$siteId/updates')({
   loader: ({ params }) =>
     api<SiteStatus | null>('GET', `/sites/${params.siteId}/status`),
   component: Updates,
 })
 const siteRoute = getRouteApi('/sites/$siteId')
 
-const BACKUP =
-  'Pastikan backup situs sudah ada. Aplikasi ini tidak membuat backup.'
-
 function Updates() {
   const status = Route.useLoaderData()
-  return status ? <UpdateList {...status} /> : <ConnectorMissing />
+  return status ? <UpdateList status={status} /> : <ConnectorMissing />
 }
 
 function ConnectorMissing() {
   const site = siteRoute.useLoaderData()
   const router = useRouter()
   return (
-    <Page
-      title={site.name}
-      description={<TextLink href={site.url}>{site.url}</TextLink>}
-    >
+    <Page title="Update" description={site.name}>
       <ConnectorNotice
-        feature="update WordPress dan plugin, data SEO, dan keamanan"
+        feature="update WordPress dan plugin"
         onRetry={() => router.invalidate()}
       />
     </Page>
   )
 }
 
-function UpdateList({ core, php, plugins }: SiteStatus) {
+function describeJob(item?: UpdateItem) {
+  if (!item) return 'Mengupdate situs lain'
+  return item.step ? `Mengupdate ${item.step}` : 'Menyiapkan update'
+}
+
+function UpdateList({ status }: { status: SiteStatus }) {
+  const { core, php, plugins } = status
   const site = siteRoute.useLoaderData()
   const router = useRouter()
   const { busy, error, run } = useAction()
-  const disabled = busy !== null
+  const reload = useCallback(() => router.invalidate(), [router])
+  const { job, running, start } = useUpdateJob(reload)
+  const item = job?.items.find(({ siteId }) => siteId === site.id)
+  const disabled = busy !== null || running
 
-  const updatable = plugins.filter((p) => p.newVersion && p.canUpdate)
+  const updatable = updatablePlugins(status)
   const sorted = plugins.toSorted(
     (a, b) => Number(!a.newVersion) - Number(!b.newVersion),
   )
@@ -69,32 +74,12 @@ function UpdateList({ core, php, plugins }: SiteStatus) {
   const post = (path: string, body = {}) =>
     api('POST', `/sites/${site.id}/${path}`, body)
 
-  const everything = [
-    updatable.length > 0 && `${updatable.length} plugin`,
-    core.newVersion && `WordPress ${core.newVersion}`,
-  ]
-    .filter(Boolean)
-    .join(' dan ')
-
-  // Plugins first, in the order WordPress uses for its automatic updates.
-  const updateAll = () =>
-    act(`Mengupdate ${everything}`, async () => {
-      const failures: string[] = []
-      for (const { file, name } of updatable)
-        await post('update-plugin', { plugin: file }).catch((cause) =>
-          failures.push(`${name}: ${errorMessage(cause)}`),
-        )
-      if (core.newVersion)
-        await post('update-core').catch((cause) =>
-          failures.push(`WordPress: ${errorMessage(cause)}`),
-        )
-      if (failures.length) throw new Error(failures.join(' '))
-    })
+  const everything = describeUpdates(status)
 
   return (
     <Page
-      title={site.name}
-      description={<TextLink href={site.url}>{site.url}</TextLink>}
+      title="Update"
+      description={site.name}
       actions={
         <div className="flex flex-wrap gap-2">
           <Button
@@ -109,13 +94,13 @@ function UpdateList({ core, php, plugins }: SiteStatus) {
             <RefreshCwIcon data-icon="inline-start" />
             Cek update
           </Button>
-          {updatable.length + Number(core.newVersion !== null) > 1 && (
+          {countUpdates(status) > 1 && (
             <ConfirmButton
               disabled={disabled}
               title={`Update ${everything}?`}
               description={BACKUP}
               confirmLabel="Update semua"
-              onConfirm={updateAll}
+              onConfirm={() => run('Memulai update', () => start([site.id]))}
             >
               Update semua
             </ConfirmButton>
@@ -124,16 +109,22 @@ function UpdateList({ core, php, plugins }: SiteStatus) {
       }
     >
       <div role="status" className="empty:hidden">
-        {busy && (
+        {(busy || running) && (
           <Alert>
             <Spinner />
-            <AlertTitle>{busy}…</AlertTitle>
+            <AlertTitle>{busy ?? describeJob(item)}…</AlertTitle>
             <AlertDescription>
-              Jangan tutup halaman ini sampai selesai.
+              Tetap berjalan walau halaman ini ditutup, selama aplikasinya
+              menyala.
             </AlertDescription>
           </Alert>
         )}
       </div>
+      {job?.finishedAt && item?.error && (
+        <ErrorNote>
+          Update {formatTime(job.finishedAt)}: {item.error}
+        </ErrorNote>
+      )}
       <ErrorNote>{error}</ErrorNote>
 
       <Card>
@@ -175,8 +166,6 @@ function UpdateList({ core, php, plugins }: SiteStatus) {
           </CardAction>
         </CardHeader>
       </Card>
-
-      <PluginReports key={site.id} site={site} />
 
       <Card>
         <CardHeader>

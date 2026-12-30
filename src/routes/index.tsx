@@ -1,16 +1,17 @@
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
 import { cn } from 'cn'
 import { GlobeIcon, PlusIcon } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { api, errorMessage } from '@/api'
+import { api } from '@/api'
+import { BackupCard } from '@/components/backup-card'
 import { ModelCard } from '@/components/model-card'
 import { Page } from '@/components/page'
-import { SearchConsoleCard } from '@/components/search-console-card'
+import { RecentChats } from '@/components/recent-chats'
+import { SiteItem } from '@/components/site-item'
 import { Stat } from '@/components/stat'
-import { Badge } from '@/components/ui/badge'
-import { buttonVariants } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
@@ -24,80 +25,36 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty'
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemTitle,
-} from '@/components/ui/item'
+import { ItemGroup } from '@/components/ui/item'
 import { Spinner } from '@/components/ui/spinner'
+import { formatNumber } from '@/format'
+import { type SiteSummary, useSiteSummaries } from '@/overview'
+import { countUpdates } from '@/site-status'
 import type {
   ClaudeSettings,
+  Overview,
   RecentChat,
-  SiteStatus,
   SiteView,
 } from '../../shared/types'
 
 export const Route = createFileRoute('/')({
   loader: async () => {
-    const [sites, recent, claude] = await Promise.all([
+    const [sites, overview, recent, claude] = await Promise.all([
       api<SiteView[]>('GET', '/sites'),
+      api<Overview>('GET', '/overview'),
       api<RecentChat[]>('GET', '/recent-chats'),
       api<ClaudeSettings>('GET', '/claude'),
     ])
-    return { sites, recent, claude }
+    return { sites, overview, recent, claude }
   },
   component: Dashboard,
 })
 
-type Check = { status: SiteStatus | null } | { error: string }
-
-/** Checks every site separately, so a slow one does not hold up the page. */
-function useChecks(sites: SiteView[]) {
-  const [checks, setChecks] = useState<Record<number, Check>>({})
-  const ids = sites.map((site) => site.id).join()
-
-  useEffect(() => {
-    let active = true
-    for (const id of ids.split(',').filter(Boolean))
-      api<SiteStatus | null>('GET', `/sites/${id}/status`)
-        .then(
-          (status): Check => ({ status }),
-          (cause): Check => ({ error: errorMessage(cause) }),
-        )
-        .then((check) => {
-          if (active) setChecks((all) => ({ ...all, [id]: check }))
-        })
-    return () => {
-      active = false
-    }
-  }, [ids])
-  return checks
-}
-
-const countUpdates = ({ core, plugins }: SiteStatus) =>
-  Number(core.newVersion !== null) +
-  plugins.filter((plugin) => plugin.newVersion && plugin.canUpdate).length
-
 function Dashboard() {
-  const { sites, recent, claude } = Route.useLoaderData()
+  const { sites, overview, recent, claude } = Route.useLoaderData()
   const router = useRouter()
-  const checks = useChecks(sites)
+  const { summaries, refreshing, refresh } = useSiteSummaries(sites, overview)
 
-  const known = sites.flatMap((site) => checks[site.id] ?? [])
-  const checking = known.length < sites.length
-  const updates = known.reduce(
-    (sum, check) =>
-      'status' in check && check.status
-        ? sum + countUpdates(check.status)
-        : sum,
-    0,
-  )
-  const failed = known.filter((check) => 'error' in check).length
-
-  const spinner = <Spinner aria-label="Mengecek" />
   const add = (
     <Link to="/sites/new" className={buttonVariants()}>
       <PlusIcon data-icon="inline-start" />
@@ -123,117 +80,106 @@ function Dashboard() {
         </Empty>
       ) : (
         <>
-          <dl className="grid grid-cols-3 gap-3" aria-busy={checking}>
-            <Stat label="Situs" value={sites.length} />
-            <Stat
-              label="Update tersedia"
-              value={checking ? spinner : updates}
-            />
-            <Stat label="Gagal dicek" value={checking ? spinner : failed} />
-          </dl>
+          <Totals sites={sites} summaries={summaries} />
           <Card>
             <CardHeader>
               <CardTitle>Situs</CardTitle>
+              <CardDescription>
+                Klik satu situs untuk membuka dashboard-nya.
+              </CardDescription>
+              <CardAction className="flex flex-wrap justify-end gap-2">
+                <Link
+                  to="/updates"
+                  className={cn(
+                    buttonVariants({ variant: 'outline', size: 'sm' }),
+                  )}
+                >
+                  Update banyak situs
+                </Link>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={refreshing}
+                  onClick={refresh}
+                >
+                  {refreshing && <Spinner data-icon="inline-start" />}
+                  {refreshing ? 'Memperbarui…' : 'Cek ulang'}
+                </Button>
+              </CardAction>
             </CardHeader>
             <CardContent>
               <ItemGroup>
                 {sites.map((site) => (
-                  <SiteItem key={site.id} site={site} check={checks[site.id]} />
+                  <SiteItem
+                    key={site.id}
+                    site={site}
+                    summary={summaries[site.id] ?? {}}
+                  />
                 ))}
               </ItemGroup>
             </CardContent>
           </Card>
-          <SearchConsoleCard sites={sites} />
         </>
       )}
 
       <ModelCard settings={claude} onSaved={() => router.invalidate()} />
 
-      {recent.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Prompt terakhir</CardTitle>
-            <CardDescription>
-              Buka untuk melanjutkan percakapan.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ul className="flex flex-col gap-3">
-              {recent.map((chat) => (
-                <li key={chat.id} className="flex flex-col">
-                  <Link
-                    to="/sites/$siteId/prompt"
-                    params={{ siteId: String(chat.siteId) }}
-                    search={{ chat: chat.id }}
-                    className="truncate font-medium underline-offset-4 hover:underline"
-                  >
-                    {chat.title}
-                  </Link>
-                  <span className="truncate text-muted-foreground text-sm">
-                    {chat.siteName}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
-      )}
+      <BackupCard onRestored={() => router.invalidate()} />
+
+      <RecentChats chats={recent} />
     </Page>
   )
 }
 
-function SiteItem({ site, check }: { site: SiteView; check?: Check }) {
-  const params = { siteId: String(site.id) }
-  const link = cn(buttonVariants({ variant: 'outline', size: 'sm' }))
-  const forSite = <span className="sr-only"> {site.name}</span>
-  return (
-    <Item
-      variant="outline"
-      role="listitem"
-      className="relative hover:bg-muted/50"
-    >
-      <ItemContent className="min-w-48">
-        <ItemTitle className="flex-wrap">
-          {/* Covers the whole item, so a click anywhere opens the site. */}
-          <Link
-            to="/sites/$siteId"
-            params={params}
-            className="underline-offset-4 after:absolute after:inset-0 hover:underline"
-          >
-            {site.name}
-          </Link>
-          <CheckBadge check={check} />
-        </ItemTitle>
-        <ItemDescription className="break-all">{site.url}</ItemDescription>
-        {check && 'error' in check && (
-          <p className="text-destructive text-sm">{check.error}</p>
-        )}
-      </ItemContent>
-      <ItemActions className="relative">
-        <Link to="/sites/$siteId" params={params} className={link}>
-          Update{forSite}
-        </Link>
-        <Link to="/sites/$siteId/prompt" params={params} className={link}>
-          Prompt{forSite}
-        </Link>
-      </ItemActions>
-    </Item>
-  )
-}
+const sum = (values: number[]) => values.reduce((all, value) => all + value, 0)
 
-function CheckBadge({ check }: { check?: Check }) {
-  if (!check) return <Badge variant="outline">Mengecek…</Badge>
-  if ('error' in check) return <Badge variant="destructive">Gagal dicek</Badge>
-  if (!check.status) return <Badge variant="outline">Tanpa connector</Badge>
-  const updates = countUpdates(check.status)
+/** Key numbers of all sites together. */
+function Totals({
+  sites,
+  summaries,
+}: {
+  sites: SiteView[]
+  summaries: Record<number, SiteSummary>
+}) {
+  const checks = sites.flatMap(({ id }) => summaries[id]?.status ?? [])
+  const checking = checks.length < sites.length
+  const updates = checks.flatMap((check) =>
+    'data' in check && check.data ? countUpdates(check.data) : [],
+  )
+  const failed = checks.filter((check) => 'error' in check).length
+
+  const searches = sites.flatMap(
+    ({ id }) => summaries[id]?.['search-console'] ?? [],
+  )
+  const searching = searches.length < sites.length
+  const clicks = searches.flatMap((result) =>
+    'data' in result && 'report' in result.data
+      ? result.data.report.current.clicks
+      : [],
+  )
+
+  const spinner = <Spinner aria-label="Mengecek" />
+  const show = (values: number[]) =>
+    values.length ? formatNumber(sum(values)) : '-'
+  const source = (values: number[]) =>
+    `Data ${values.length} dari ${sites.length} situs`
   return (
-    <>
-      <Badge variant="outline">WordPress {check.status.core.version}</Badge>
-      {updates > 0 ? (
-        <Badge>{updates} update</Badge>
-      ) : (
-        <Badge variant="secondary">Terbaru</Badge>
-      )}
-    </>
+    <dl
+      className="grid grid-cols-2 gap-3 md:grid-cols-4"
+      aria-busy={checking || searching}
+    >
+      <Stat label="Situs" value={sites.length} />
+      <Stat
+        label="Update tersedia"
+        value={checking ? spinner : show(updates)}
+        note={checking ? undefined : source(updates)}
+      />
+      <Stat
+        label="Klik Google, 28 hari"
+        value={searching ? spinner : show(clicks)}
+        note={searching ? undefined : source(clicks)}
+      />
+      <Stat label="Gagal dicek" value={checking ? spinner : failed} />
+    </dl>
   )
 }

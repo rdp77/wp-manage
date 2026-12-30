@@ -6,10 +6,9 @@ import {
   type Options,
   query,
 } from '@anthropic-ai/claude-agent-sdk'
-import { eq } from 'drizzle-orm'
 import type { ClaudeModel, ClaudeSettings } from '../shared/types.ts'
-import { dataDir, db } from './db.ts'
-import { settings } from './schema.ts'
+import { dataDir } from './db.ts'
+import { readSetting, writeSetting } from './settings.ts'
 import { WordPressError } from './wordpress.ts'
 
 /** Claude Code keeps its sessions per folder, so this must stay the same. */
@@ -52,9 +51,7 @@ function readUserSettings(): UserSettings {
 
 const MODEL_KEY = 'claude_model'
 
-const chosenModel = () =>
-  db.select().from(settings).where(eq(settings.key, MODEL_KEY)).get()?.value ??
-  null
+const chosenModel = () => readSetting(MODEL_KEY)
 
 /** The model Claude Code itself would use, in its own order of precedence. */
 function defaultModel() {
@@ -73,15 +70,18 @@ export const getClaudeSettings = (): ClaudeSettings => ({
   defaultModel: defaultModel(),
 })
 
-export function setModel(model: string | null) {
-  if (model === null)
-    db.delete(settings).where(eq(settings.key, MODEL_KEY)).run()
-  else
-    db.insert(settings)
-      .values({ key: MODEL_KEY, value: model })
-      .onConflictDoUpdate({ target: settings.key, set: { value: model } })
-      .run()
+export const setModel = (model: string | null) => writeSetting(MODEL_KEY, model)
+
+const AI_ERRORS: Record<string, string> = {
+  authentication_failed:
+    'Claude Code belum login. Jalankan perintah claude di terminal, lalu ketik /login.',
+  billing_error: 'Akun Claude bermasalah dengan pembayaran atau saldo.',
+  rate_limit: 'Batas pemakaian Claude tercapai. Coba lagi nanti.',
+  overloaded: 'Layanan Claude sedang penuh. Coba lagi sebentar lagi.',
 }
+
+export const explainAiError = (error: string, detail = error) =>
+  AI_ERRORS[error] ?? `Claude gagal menjawab. ${detail}`
 
 /** Includes the id, because several models can share a display name. */
 function modelName({ value, resolvedModel, displayName }: ModelInfo) {

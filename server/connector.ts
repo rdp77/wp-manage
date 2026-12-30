@@ -4,7 +4,9 @@ import type {
   SecurityReport,
   SeoReport,
   SiteStatus,
+  TagArchives,
 } from '../shared/types.ts'
+import { connectorVersion, connectorZip } from './connector-zip.ts'
 import {
   CONNECTOR,
   ConnectorMissingError,
@@ -13,7 +15,7 @@ import {
   WordPressError,
 } from './wordpress.ts'
 
-const callConnector = <T>(
+export const callConnector = <T>(
   site: Credentials,
   path: string,
   body?: Record<string, unknown>,
@@ -25,11 +27,32 @@ export async function getStatus(
   refresh = false,
 ): Promise<SiteStatus | null> {
   try {
-    return await callConnector(site, `status?refresh=${refresh ? 1 : 0}`)
+    return withConnectorUpdate(
+      await callConnector(site, `status?refresh=${refresh ? 1 : 0}`),
+    )
   } catch (error) {
     if (error instanceof ConnectorMissingError) return null
     throw error
   }
+}
+
+const isOlder = (version: string, than: string) =>
+  version.localeCompare(than, 'en', { numeric: true }) < 0
+
+/** wordpress.org does not know the connector, so this app announces its updates. */
+function withConnectorUpdate(status: SiteStatus): SiteStatus {
+  const latest = connectorVersion()
+  const plugins = status.plugins.map((plugin) =>
+    plugin.self
+      ? {
+          ...plugin,
+          newVersion: isOlder(plugin.version, latest) ? latest : null,
+          // Older versions cannot replace themselves.
+          canUpdate: !isOlder(plugin.version, '1.6.0'),
+        }
+      : plugin,
+  )
+  return { ...status, plugins }
 }
 
 /** Checks the address and login. The connector is optional. */
@@ -52,7 +75,12 @@ export async function updateCore(site: Credentials) {
 }
 
 export const updatePlugin = (site: Credentials, plugin: string) =>
-  callConnector(site, 'update-plugin', { plugin })
+  plugin.endsWith('/wp-manage-connector.php')
+    ? callConnector(site, 'update-connector', {
+        version: connectorVersion(),
+        package: Buffer.from(connectorZip()).toString('base64'),
+      })
+    : callConnector(site, 'update-plugin', { plugin })
 
 export const setPluginActive = (
   site: Credentials,
@@ -167,3 +195,9 @@ export async function saveSeo(
     throw error
   }
 }
+
+export const getTagArchives = (site: Credentials) =>
+  callConnector<TagArchives>(site, 'tag-archives')
+
+export const setTagArchives = (site: Credentials, indexed: boolean) =>
+  callConnector<TagArchives>(site, 'tag-archives', { indexed })

@@ -15,10 +15,21 @@ const failure = (text: string): CallToolResult => ({
   isError: true,
 })
 
-/** The only MCP server Claude sees. It forwards calls to the site. */
+type Change = { name: string; args: Record<string, unknown>; error?: string }
+
+const errorText = ({ isError, content }: CallToolResult) =>
+  isError
+    ? content.map((part) => ('text' in part ? part.text : '')).join(' ')
+    : undefined
+
+/**
+ * The only MCP server Claude sees. It forwards calls to the site, and reports
+ * those of tools that do not say that they only read.
+ */
 export function siteServer(
   tools: Map<string, SiteTool>,
   signal: AbortSignal,
+  onChange: (change: Change) => void,
 ): McpSdkServerConfigWithInstance {
   const instance = new McpServer(
     { name: 'site', version: '1.0.0' },
@@ -29,11 +40,14 @@ export function siteServer(
     const tool = tools.get(name)
     if (!tool) return failure(`Unknown tool: ${name}`)
     if (signal.aborted) return failure('The user stopped this run.')
-    try {
-      return (await tool.call(args)) as CallToolResult
-    } catch (error) {
-      return failure(error instanceof Error ? error.message : String(error))
-    }
+    const result = await tool.call(args).then(
+      (answer) => answer as CallToolResult,
+      (error) =>
+        failure(error instanceof Error ? error.message : String(error)),
+    )
+    if (!tool.definition.annotations?.readOnlyHint)
+      onChange({ name, args, error: errorText(result) })
+    return result
   }
 
   instance.server.setRequestHandler(ListToolsRequestSchema, () => ({

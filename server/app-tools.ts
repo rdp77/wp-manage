@@ -1,7 +1,10 @@
 import { z } from 'zod'
 import * as connector from './connector.ts'
+import * as contentPlugins from './content-plugins.ts'
+import { getIndexReport } from './index-status.ts'
 import type { SiteTool } from './mcp.ts'
 import type { Site } from './schema.ts'
+import { updateCore, updatePlugin } from './updates.ts'
 
 const date = z.iso.date()
 
@@ -10,6 +13,7 @@ function tool<T extends z.ZodObject>(
   description: string,
   input: T,
   run: (input: z.output<T>) => Promise<unknown>,
+  annotations?: { readOnlyHint: boolean },
 ): [string, SiteTool] {
   const inputSchema = z.toJSONSchema(input, {
     io: 'input',
@@ -17,7 +21,7 @@ function tool<T extends z.ZodObject>(
   return [
     name,
     {
-      definition: { name, description, inputSchema },
+      definition: { name, description, inputSchema, annotations },
       call: async (args) => ({
         content: [
           {
@@ -30,9 +34,17 @@ function tool<T extends z.ZodObject>(
   ]
 }
 
+/** A tool that changes nothing, so it stays out of the history. */
+const readTool = <T extends z.ZodObject>(
+  name: string,
+  description: string,
+  input: T,
+  run: (input: z.output<T>) => Promise<unknown>,
+) => tool(name, description, input, run, { readOnlyHint: true })
+
 /** Tools this app adds to those of the site. Most need the connector. */
 export const appTools = (site: Site): [string, SiteTool][] => [
-  tool(
+  readTool(
     'wp-manage-check-updates',
     'Lists the WordPress version, the installed plugins, and the updates available for them. newVersion is null when there is no update. canUpdate is false when a plugin needs a licence first.',
     z.object({
@@ -50,22 +62,22 @@ export const appTools = (site: Site): [string, SiteTool][] => [
   ),
   tool(
     'wp-manage-update-wordpress',
-    'Updates WordPress itself to the newest version, including its database. Makes no backup.',
+    'Updates WordPress itself to the newest version, including its database, and checks that the site still works. Makes no backup.',
     z.object({}),
-    () => connector.updateCore(site),
+    () => updateCore(site),
   ),
   tool(
     'wp-manage-update-plugin',
-    'Updates one plugin to its newest version. Makes no backup.',
+    'Updates one plugin to its newest version, and checks that the site still works. Makes no backup.',
     z.object({
       plugin: z
         .string()
         .min(1)
         .describe('The "file" of the plugin, from wp-manage-check-updates.'),
     }),
-    ({ plugin }) => connector.updatePlugin(site, plugin),
+    ({ plugin }) => updatePlugin(site, plugin),
   ),
-  tool(
+  readTool(
     'wp-manage-search-console',
     'Reads Google Search Console: clicks, impressions, ctr (0 to 1) and average position in Google Search. Rows are grouped by the dimensions; without dimensions there is one total. Numbers of the last three days are incomplete. This is search traffic, not all visitors.',
     z.object({
@@ -77,6 +89,12 @@ export const appTools = (site: Site): [string, SiteTool][] => [
       limit: z.number().int().min(1).max(1000).default(100),
     }),
     (query) => connector.searchConsole(site, query),
+  ),
+  readTool(
+    'wp-manage-index-status',
+    'Reads the last check of which pages Google has indexed, and its reason for the others. null means it never ran: the user starts it on the dashboard of the site.',
+    z.object({}),
+    async () => getIndexReport(site),
   ),
   tool(
     'wp-manage-save-seo',
@@ -98,7 +116,7 @@ export const appTools = (site: Site): [string, SiteTool][] => [
       return { saved: fields }
     },
   ),
-  tool(
+  readTool(
     'wp-manage-security-status',
     'Reads All-In-One Security: its score, the protections that are off, the locked IP addresses, and the failed logins of the last week. Never recommend a protection with blocksThisApp: it would lock this app out of the site.',
     z.object({}),
@@ -109,5 +127,35 @@ export const appTools = (site: Site): [string, SiteTool][] => [
     'Unlocks an IP address that All-In-One Security locked out after failed logins.',
     z.object({ ip: z.string().describe('One of the locked addresses.') }),
     ({ ip }) => connector.unlockIp(site, ip),
+  ),
+  readTool(
+    'wp-manage-turnau-status',
+    'Reads Turnau, the plugin that writes SEO articles from a keyword list: what it does now, its limits, the number of keywords per status, and the newest keywords with their articles. "problem" says why it cannot write. "mode" says whether new articles become drafts, get scheduled, or go live at once.',
+    contentPlugins.turnauQuery,
+    (query) => contentPlugins.getTurnau(site, query),
+  ),
+  tool(
+    'wp-manage-turnau-add-keywords',
+    'Adds keywords to Turnau. Keywords that are too similar to existing ones are skipped. Queued keywords are written automatically only when "automatic" is on.',
+    contentPlugins.turnauKeywordsInput,
+    (input) => contentPlugins.addTurnauKeywords(site, input),
+  ),
+  tool(
+    'wp-manage-turnau-write',
+    'Starts writing one Turnau article in the background. It costs AI tokens, and the article may go live at once, depending on "mode". It takes minutes: this returns before it is done, so do not wait for it.',
+    contentPlugins.turnauWriteInput,
+    (input) => contentPlugins.writeTurnau(site, input),
+  ),
+  readTool(
+    'wp-manage-shortsmith-status',
+    'Reads Shortsmith, the plugin that writes articles from YouTube Shorts: what it does now, waiting jobs, the number of videos per status, and the newest videos with their articles. "problem" says why it cannot write. Videos with status "skipped" are no Shorts.',
+    contentPlugins.shortsmithQuery,
+    (query) => contentPlugins.getShortsmith(site, query),
+  ),
+  tool(
+    'wp-manage-shortsmith-run',
+    'Adds a background job to Shortsmith. "run" costs AI tokens and its articles may go live at once. It takes minutes: this returns before it is done, so do not wait for it. "added" is false when the same job was waiting already.',
+    contentPlugins.shortsmithJobInput,
+    (input) => contentPlugins.addShortsmithJob(site, input),
   ),
 ]

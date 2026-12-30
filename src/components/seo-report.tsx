@@ -1,10 +1,12 @@
+import { Link } from '@tanstack/react-router'
+import { cn } from 'cn'
 import { api, useAction } from '@/api'
 import { Details } from '@/components/details'
 import { ButtonLink, TextLink } from '@/components/links'
 import { ErrorNote } from '@/components/page'
 import { Stat } from '@/components/stat'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { CardContent, CardFooter } from '@/components/ui/card'
 import { Spinner } from '@/components/ui/spinner'
 import { formatTime } from '@/format'
@@ -102,6 +104,22 @@ export function SeoReportView({
           {busy && <Spinner data-icon="inline-start" />}
           {busy ? 'Mengaudit…' : 'Jalankan audit'}
         </Button>
+        {posts.fair + posts.bad > 0 && (
+          <Link
+            to="/sites/$siteId/seo-fix"
+            params={{ siteId: String(site.id) }}
+            className={cn(buttonVariants({ variant: 'outline' }))}
+          >
+            Perbaiki dengan Claude
+          </Link>
+        )}
+        <Link
+          to="/sites/$siteId/cleanup"
+          params={{ siteId: String(site.id) }}
+          className={cn(buttonVariants({ variant: 'outline' }))}
+        >
+          Rapikan konten
+        </Link>
         <ButtonLink href={`${site.url}/wp-admin/admin.php?page=rank-math`}>
           Buka Rank Math
         </ButtonLink>

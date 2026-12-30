@@ -14,9 +14,7 @@ function wpmc_register_seo_routes() {
 		array(
 			'methods'             => 'GET',
 			'callback'            => 'wpmc_seo',
-			'permission_callback' => static function () {
-				return current_user_can( 'manage_options' );
-			},
+			'permission_callback' => 'wpmc_can_manage_options',
 			'args'                => array(
 				'audit' => array(
 					'type'        => 'boolean',
@@ -60,40 +58,10 @@ function wpmc_seo( WP_REST_Request $request ) {
 	);
 	// phpcs:enable
 
-	$worst = get_posts(
-		array(
-			'post_type'      => $types,
-			'post_status'    => 'publish',
-			'posts_per_page' => 5,
-			'orderby'        => 'meta_value_num',
-			'order'          => 'ASC',
-			'meta_query'     => array(
-				array(
-					'key'     => 'rank_math_seo_score',
-					'value'   => array( 0, 80 ),
-					'compare' => 'BETWEEN',
-					'type'    => 'NUMERIC',
-				),
-			),
-			'meta_key'       => 'rank_math_seo_score',
-		)
-	);
-
 	return array(
 		'version' => defined( 'RANK_MATH_VERSION' ) ? RANK_MATH_VERSION : rank_math()->version,
 		'posts'   => array_map( 'intval', $counts ),
-		'worst'   => array_map(
-			static function ( $post ) {
-				return array(
-					'id'      => $post->ID,
-					'title'   => wpmc_plain_text( get_the_title( $post ) ),
-					'url'     => get_permalink( $post ),
-					'editUrl' => get_edit_post_link( $post, 'raw' ),
-					'score'   => (int) get_post_meta( $post->ID, 'rank_math_seo_score', true ),
-				);
-			},
-			$worst
-		),
+		'worst'   => array_map( 'wpmc_seo_post', wpmc_low_score_posts( 5 ) ),
 		'audit'   => wpmc_seo_audit( $request['audit'] ),
 	);
 }

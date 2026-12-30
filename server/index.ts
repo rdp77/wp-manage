@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url'
 import { serve } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { app } from './app.ts'
+import { startMonitor } from './monitor.ts'
 
 const root = fileURLToPath(new URL('../dist', import.meta.url))
 app.use('*', serveStatic({ root }))
@@ -12,3 +13,4 @@ const port = Number(process.env.PORT ?? 8787)
 serve({ fetch: app.fetch, port, hostname: '127.0.0.1' }, () =>
   console.log(`WP Manage: http://localhost:${port}`),
 )
+startMonitor()

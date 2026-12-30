@@ -20,9 +20,7 @@ function wpmc_register_search_console_routes() {
 		array(
 			'methods'             => 'GET',
 			'callback'            => 'wpmc_search_console',
-			'permission_callback' => static function () {
-				return current_user_can( 'manage_options' );
-			},
+			'permission_callback' => 'wpmc_can_manage_options',
 			'args'                => array(
 				'startDate'  => $date_arg,
 				'endDate'    => $date_arg,
@@ -46,16 +44,16 @@ function wpmc_register_search_console_routes() {
 }
 
 /**
- * Reads Search Console with the Google account the current user connected in Site Kit.
+ * Runs $work with the Search Console module of Site Kit, for the Google account
+ * the current user connected there. Turns everything that goes wrong into a WP_Error.
  *
  * Site Kit's own REST route fails here: it picks the user on init, before
  * WordPress has checked the application password. So build its objects now.
  */
-function wpmc_search_console( WP_REST_Request $request ) {
+function wpmc_with_site_kit( callable $work ) {
 	if ( ! defined( 'GOOGLESITEKIT_PLUGIN_MAIN_FILE' ) ) {
 		return new WP_Error( 'wpmc_no_site_kit', 'Site Kit by Google is not active on this site.', array( 'status' => 409 ) );
 	}
-
 	try {
 		$context        = new Google\Site_Kit\Context( GOOGLESITEKIT_PLUGIN_MAIN_FILE );
 		$options        = new Google\Site_Kit\Core\Storage\Options( $context );
@@ -64,24 +62,33 @@ function wpmc_search_console( WP_REST_Request $request ) {
 		if ( ! $authentication->is_authenticated() ) {
 			return new WP_Error( 'wpmc_site_kit_disconnected', 'This WordPress user has not connected a Google account in Site Kit.', array( 'status' => 409 ) );
 		}
-
 		$modules = new Google\Site_Kit\Core\Modules\Modules( $context, $options, $user_options, $authentication );
-		$rows    = $modules->get_module( 'search-console' )->get_data(
-			'searchanalytics',
-			array(
-				'startDate'  => $request['startDate'],
-				'endDate'    => $request['endDate'],
-				'dimensions' => $request['dimensions'],
-				'limit'      => $request['limit'],
-			)
-		);
+		return $work( $modules->get_module( 'search-console' ) );
 	} catch ( Throwable $error ) {
 		// These are internal classes of Site Kit, so an update may change them.
-		return new WP_Error( 'wpmc_site_kit_failed', 'Site Kit: ' . $error->getMessage(), array( 'status' => 500 ) );
+		// Errors of Google itself come as JSON.
+		$answer  = json_decode( $error->getMessage(), true );
+		$message = isset( $answer['error']['message'] ) ? $answer['error']['message'] : $error->getMessage();
+		return new WP_Error( 'wpmc_site_kit_failed', 'Site Kit: ' . wpmc_plain_text( $message ), array( 'status' => 500 ) );
 	}
+}
 
-	if ( is_wp_error( $rows ) ) {
-		return new WP_Error( 'wpmc_site_kit_failed', 'Site Kit: ' . wp_strip_all_tags( $rows->get_error_message() ), array( 'status' => 502 ) );
-	}
-	return array( 'rows' => $rows ? $rows : array() );
+function wpmc_search_console( WP_REST_Request $request ) {
+	return wpmc_with_site_kit(
+		static function ( $module ) use ( $request ) {
+			$rows = $module->get_data(
+				'searchanalytics',
+				array(
+					'startDate'  => $request['startDate'],
+					'endDate'    => $request['endDate'],
+					'dimensions' => $request['dimensions'],
+					'limit'      => $request['limit'],
+				)
+			);
+			if ( is_wp_error( $rows ) ) {
+				return new WP_Error( 'wpmc_site_kit_failed', 'Site Kit: ' . wp_strip_all_tags( $rows->get_error_message() ), array( 'status' => 502 ) );
+			}
+			return array( 'rows' => $rows ? $rows : array() );
+		}
+	);
 }

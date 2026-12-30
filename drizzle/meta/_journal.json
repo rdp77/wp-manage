@@ -15,6 +15,27 @@
       "when": 1798624216767,
       "tag": "0001_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798634877421,
+      "tag": "0002_reports_activities",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798637205626,
+      "tag": "0003_index_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798638646911,
+      "tag": "0004_remove_telegram",
+      "breakpoints": true
     }
   ]
 }

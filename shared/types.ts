@@ -28,6 +28,20 @@ export type SiteStatus = {
   plugins: PluginStatus[]
 }
 
+/** `skipped`: an earlier site broke, so this one was left alone. */
+type UpdateState = 'waiting' | 'running' | 'done' | 'failed' | 'skipped'
+
+export type UpdateItem = {
+  siteId: number
+  state: UpdateState
+  /** What is being updated now. */
+  step: string | null
+  error: string | null
+}
+
+/** The update of one or more sites that runs, or ran last. */
+export type UpdateJob = { items: UpdateItem[]; finishedAt: string | null }
+
 export type SearchMetrics = {
   clicks: number
   impressions: number
@@ -49,10 +63,44 @@ export type SearchReport = {
   pages: SearchRow[]
 }
 
+/** Why the site cannot report from Google. */
+export type MissingForGoogle = 'connector' | 'site-kit' | 'google-account'
+
+export type IndexedPage = {
+  url: string
+  title: string
+  indexed: boolean
+  /** Google's own words, in English. */
+  reason: string
+  lastCrawl: string | null
+}
+
+export type IndexReport = { total: number; pages: IndexedPage[] }
+
+/** A check that runs, or how the last one ended. */
+export type IndexCheck = {
+  running: boolean
+  checked: number
+  /** Null until the site has answered. */
+  total: number | null
+  missing: MissingForGoogle | null
+  error: string | null
+}
+
+export type IndexStatus = {
+  report: IndexReport | null
+  check: IndexCheck | null
+}
+
+/** `day` is a date such as "2026-12-30". */
+export type IndexPoint = { day: string; indexed: number; total: number }
+
+export type IndexResult =
+  { report: IndexReport } | { missing: MissingForGoogle }
+
 /** `missing` names what the site still needs before it can report. */
 export type SearchResult =
-  | { report: SearchReport }
-  | { missing: 'connector' | 'site-kit' | 'google-account' }
+  { report: SearchReport } | { missing: MissingForGoogle }
 
 export type SeoReport = {
   version: string
@@ -64,13 +112,7 @@ export type SeoReport = {
     bad: number
     unscored: number
   }
-  worst: {
-    id: number
-    title: string
-    url: string
-    editUrl: string | null
-    score: number
-  }[]
+  worst: SeoPost[]
   audit: {
     score: number
     date: string
@@ -83,6 +125,50 @@ export type SeoReport = {
     }[]
   } | null
 }
+
+export type SeoFields = {
+  title: string
+  description: string
+  focusKeyword: string
+}
+
+export type SeoPost = {
+  id: number
+  title: string
+  url: string
+  editUrl: string | null
+  score: number
+  /** What Rank Math has stored. Empty means: its default. */
+  seo: SeoFields
+}
+
+export type SeoSuggestion = SeoFields & { postId: number }
+
+export type MergeablePost = {
+  id: number
+  title: string
+  url: string
+  focusKeyword: string
+  words: number
+}
+
+/** Posts about the same subject, as Claude proposes to merge them. */
+export type MergeGroup = {
+  mainId: number
+  otherIds: number[]
+  reason: string
+  /** What the main post should take over from the others. May be empty. */
+  additions: string
+}
+
+export type MergeOverview = {
+  posts: MergeablePost[]
+  merged: { id: number; title: string; url: string; targetTitle: string }[]
+  /** Null when Claude has not looked yet. */
+  groups: MergeGroup[] | null
+}
+
+export type TagArchives = { total: number; indexed: boolean }
 
 export type SecurityReport = {
   version: string
@@ -105,9 +191,132 @@ export type SecurityReport = {
   }
 }
 
+/** An article in WordPress. */
+export type Article = {
+  id: number
+  title: string
+  status: string
+  url: string
+  editUrl: string | null
+}
+
+export type TurnauStatus =
+  'idea' | 'queued' | 'processing' | 'done' | 'failed' | 'duplicate'
+
+type TurnauKeyword = {
+  id: number
+  keyword: string
+  status: TurnauStatus
+  score: number
+  message: string
+  canWrite: boolean
+  /** Asked for, but the background run has not begun yet. */
+  starting: boolean
+  article: Article | null
+}
+
+export type TurnauReport = {
+  version: string
+  /** Why nothing can be written now, or empty. */
+  problem: string
+  automatic: boolean
+  mode: 'draft' | 'schedule' | 'publish'
+  current: { keyword: string; step: string } | null
+  writtenToday: number
+  dailyLimit: number
+  tokens: number
+  /** 0 means no limit. */
+  tokenBudget: number
+  counts: Record<TurnauStatus, number>
+  keywords: TurnauKeyword[]
+}
+
+export type ShortsmithStatus =
+  | 'pending'
+  | 'processing'
+  | 'needs_transcript'
+  | 'published'
+  | 'scheduled'
+  | 'drafted'
+  | 'dryrun'
+  | 'failed'
+  | 'duplicate'
+  | 'skipped'
+
+type ShortsmithVideo = {
+  videoId: string
+  title: string
+  status: ShortsmithStatus
+  message: string
+  canWrite: boolean
+  articles: (Article & { language: string })[]
+}
+
+export type ShortsmithReport = {
+  version: string
+  /** Why nothing can be written now, or empty. */
+  problem: string
+  automatic: boolean
+  running: boolean
+  message: string
+  /** Names of the jobs that wait. */
+  waiting: string[]
+  nextRun: string | null
+  lastRun: string | null
+  tokens: number
+  /** 0 means no limit. */
+  tokenBudget: number
+  counts: Partial<Record<ShortsmithStatus, number>>
+  videos: ShortsmithVideo[]
+}
+
 /** A report of a plugin on the site, or what the site lacks for it. */
 export type PluginReport<T> =
   { report: T } | { missing: 'connector' | 'plugin' }
+
+/** A result, and when the site gave it. */
+export type Stored<T> = { data: T; checkedAt: string }
+
+export type Uptime = {
+  /** Why visitors cannot open the site, or null. */
+  error: string | null
+  since: string
+}
+
+/** The latest stored results, by site id. */
+export type Overview = Record<
+  number,
+  {
+    status?: Stored<SiteStatus | null>
+    'search-console'?: Stored<SearchResult>
+    seo?: Stored<PluginReport<SeoReport>>
+    security?: Stored<PluginReport<SecurityReport>>
+    uptime?: Stored<Uptime>
+  }
+>
+
+export type Activity = {
+  id: number
+  source: 'app' | 'prompt' | 'monitor'
+  action: string
+  detail: string | null
+  error: string | null
+  createdAt: string
+}
+
+export type RestoreResult = {
+  sites: number
+  /** Sites whose password was encrypted with another key. */
+  lockedSites: string[]
+  /** Where the replaced data was saved. */
+  previous: string
+}
+
+/** Elementor's new editor, the only one its MCP tools can fully use. */
+export type AtomicEditor = { active: boolean }
+
+/** What a page built with Elementor looks like, with changes that are not live. */
+export type PagePreview = { url: string; editUrl: string; html: string }
 
 export type ChatSummary = { id: number; title: string }
 
@@ -136,10 +345,9 @@ export type ChatView = {
   title: string
   messages: { id: number; role: 'user' | 'assistant'; parts: ChatPart[] }[]
   running: boolean
+  /** Why the last run failed. */
+  error: string | null
 }
 
 /** Server-sent events of a chat run. `saved` means: reload the chat. */
-export type RunEvent =
-  | { type: 'delta'; text: string }
-  | { type: 'saved' }
-  | { type: 'error'; message: string }
+export type RunEvent = { type: 'delta'; text: string } | { type: 'saved' }

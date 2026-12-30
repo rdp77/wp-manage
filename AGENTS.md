@@ -27,6 +27,7 @@ These rules apply to every change. When two rules conflict, choose the simpler c
 
 **Keep it robust**
 
+- Run work that takes longer than a few seconds in the server, and let the page follow it. Closing the page must not leave it half done.
 - Validate everything that enters the server with Zod. In the connector, use REST `args` and a `permission_callback` on every route.
 - Handle the failures that really happen: site unreachable, plugin missing or outdated, login refused, timeout. Tell the user what happened and what to do next.
 - Never hide an error or report success without checking. One failing site or plugin must not break the rest of the page.
@@ -39,19 +40,28 @@ These rules apply to every change. When two rules conflict, choose the simpler c
 - Build with shadcn/ui from `src/components/ui`. Add a missing one with `pnpm dlx shadcn@latest add <name>`, and do not edit those files.
 - Use the shared components, so the same thing looks the same everywhere:
 
-| Need                              | Use                                                      |
-| --------------------------------- | -------------------------------------------------------- |
-| Page with title and actions       | `Page` in `page.tsx`                                     |
-| Section of a page                 | `Card` with header, content and footer                   |
-| Key number                        | `Stat` in `stat.tsx`                                     |
-| Error                             | `ErrorNote` in `page.tsx`                                |
-| Something missing on the site     | `SetupNotice` or `ConnectorNotice` in `setup-notice.tsx` |
-| Long list that starts closed      | `Details` in `details.tsx`                               |
-| Link to another website           | `TextLink` or `ButtonLink` in `links.tsx`                |
-| Risky action                      | `ConfirmButton` in `page.tsx`                            |
-| Numbers and dates                 | `src/format.ts`                                          |
-| Loading data after the page opens | `useApi` in `src/api.ts`                                 |
-| Running an action                 | `useAction` in `src/api.ts`                              |
+| Need                                         | Use                                                      |
+| -------------------------------------------- | -------------------------------------------------------- |
+| Page with title and actions                  | `Page` in `page.tsx`                                     |
+| Section of a page                            | `Card` with header, content and footer                   |
+| Key number                                   | `Stat` in `stat.tsx`                                     |
+| Error                                        | `ErrorNote` in `page.tsx`                                |
+| Something missing on the site                | `SetupNotice` or `ConnectorNotice` in `setup-notice.tsx` |
+| Why a plugin cannot work, or its progress    | `PluginProblem`, `PluginActivity` in `plugin-state.tsx`  |
+| Keyword or video with its articles           | `ArticleItem` in `article-item.tsx`                      |
+| Following background work                    | `usePolling` in `src/api.ts`                             |
+| Long list that starts closed                 | `Details` in `details.tsx`                               |
+| Link to another website                      | `TextLink` or `ButtonLink` in `links.tsx`                |
+| Risky action                                 | `ConfirmButton` in `page.tsx`                            |
+| Numbers and dates                            | `src/format.ts`                                          |
+| Loading data after the page opens            | `useApi` in `src/api.ts`                                 |
+| Updating everything on one or more sites     | `useUpdateJob` in `src/updates.ts`                       |
+| Following a prompt run                       | `useChatRun` in `src/chat-run.ts`                        |
+| Report of a plugin                           | `ReportCard` in `report-card.tsx`                        |
+| Showing the stored result while loading      | second argument of `useApi`                              |
+| Results of every site for the main dashboard | `useSiteSummaries` in `src/overview.ts`                  |
+| Something missing for Google data            | `GoogleNotice` in `google-notice.tsx`                    |
+| Running an action                            | `useAction` in `src/api.ts`                              |
 
 - Use theme colours such as `text-muted-foreground`, never fixed ones. Space with `gap-*`.
 - Every view needs a loading, an empty and an error state.
@@ -61,8 +71,16 @@ These rules apply to every change. When two rules conflict, choose the simpler c
 ## Where things are
 
 - `server/app.ts`: API routes. `wordpress.ts`: calls to a site and their errors. `connector.ts`: what the app asks of a site.
+- `server/content-plugins.ts`: Turnau and Shortsmith.
+- `server/site-routes.ts`: API routes of one site. A route that changes a site needs a line in `ACTIONS` in `activity.ts`.
+- `server/reports.ts`: latest stored results. `monitor.ts`: checks while the app runs. `secrets.ts`: encryption.
+- `server/updates.ts`: updates with a check afterwards, for one or more sites. `health.ts`: whether pages open.
+- `server/merge.ts`: proposals to merge similar posts.
+- `server/backup.ts`: backup and restore of the database. List a new table in `TABLES`.
+- `server/elementor.ts`: calls to Elementor MCP, and the Atomic Editor.
+- `server/preview.ts`: preview of an Elementor page. `src/elementor-page.ts`: which page a chat changed.
 - `server/chat.ts`: a prompt run. `app-tools.ts`: tools this app gives Claude.
-- `src/routes`: pages. `src/components`: shared parts.
+- `src/routes`: pages. `index.tsx` is the dashboard of all sites, `sites.$siteId.index.tsx` the dashboard of one site. `src/components`: shared parts.
 - `wordpress/wp-manage-connector`: the WordPress plugin, one file per feature in `includes`. Raise its version when its behaviour changes.
 
 ## Before you finish

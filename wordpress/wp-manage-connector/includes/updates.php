@@ -233,6 +233,11 @@ function wpmc_update_plugin( WP_REST_Request $request ) {
 		return new WP_Error( 'wpmc_no_update', $plugin['Name'] . ' is already up to date.', array( 'status' => 409 ) );
 	}
 
+	return wpmc_run_plugin_update( $file );
+}
+
+/** Installs the update that WordPress knows for a plugin, and returns the new version. */
+function wpmc_run_plugin_update( $file ) {
 	ignore_user_abort( true );
 	$skin     = new WP_Ajax_Upgrader_Skin();
 	$upgrader = new Plugin_Upgrader( $skin );

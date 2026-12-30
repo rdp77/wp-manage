@@ -1,3 +1,4 @@
+import { ConnectorDownload } from '@/components/links'
 import { ConfirmButton } from '@/components/page'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -41,7 +42,9 @@ export function PluginItem({
           Versi {plugin.version}
           {plugin.newVersion &&
             !plugin.canUpdate &&
-            '. Update butuh lisensi aktif.'}
+            (plugin.self
+              ? '. Kali ini unggah manual di wp-admin. Setelah itu bisa diupdate dari sini.'
+              : '. Update butuh lisensi aktif.')}
         </ItemDescription>
       </ItemContent>
       <ItemActions className="flex-wrap">
@@ -60,6 +63,9 @@ export function PluginItem({
           <Button size="sm" disabled={disabled} onClick={onUpdate}>
             Update{forPlugin}
           </Button>
+        )}
+        {plugin.self && plugin.newVersion && !plugin.canUpdate && (
+          <ConnectorDownload />
         )}
         {!plugin.self &&
           (plugin.active ? (

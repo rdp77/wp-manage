@@ -1,0 +1,119 @@
+import { Link } from '@tanstack/react-router'
+import { cn } from 'cn'
+import type { Loaded } from '@/api'
+import { Badge } from '@/components/ui/badge'
+import { buttonVariants } from '@/components/ui/button'
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemTitle,
+} from '@/components/ui/item'
+import { formatNumber, formatTime } from '@/format'
+import type { SiteSummary } from '@/overview'
+import { countUpdates } from '@/site-status'
+import type { SiteView } from '../../shared/types'
+
+/** A site on the main dashboard. Opens the dashboard of that site. */
+export function SiteItem({
+  site,
+  summary,
+}: {
+  site: SiteView
+  summary: SiteSummary
+}) {
+  const { status, 'search-console': search, seo, security, uptime } = summary
+  const params = { siteId: String(site.id) }
+  const button = cn(buttonVariants({ variant: 'outline', size: 'sm' }))
+  const forSite = <span className="sr-only"> {site.name}</span>
+  const numbers = [
+    describe('Klik Google', search, (report) =>
+      formatNumber(report.current.clicks),
+    ),
+    describe('Audit SEO', seo, ({ audit }) =>
+      audit ? `${audit.score}/100` : 'belum ada',
+    ),
+    describe(
+      'Keamanan',
+      security,
+      ({ score, maxScore }) => `${score}/${maxScore}`,
+    ),
+  ].filter((text) => text !== null)
+
+  return (
+    <Item
+      variant="outline"
+      role="listitem"
+      className="relative hover:bg-muted/50"
+    >
+      <ItemContent className="min-w-48">
+        <ItemTitle className="flex-wrap">
+          {/* Covers the whole item, so a click anywhere opens the site. */}
+          <Link
+            to="/sites/$siteId"
+            params={params}
+            className="underline-offset-4 after:absolute after:inset-0 hover:underline"
+          >
+            {site.name}
+          </Link>
+          <StatusBadges status={status} />
+        </ItemTitle>
+        <ItemDescription className="break-all">{site.url}</ItemDescription>
+        {numbers.length > 0 && (
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            {numbers.map((text) => (
+              <li key={text}>{text}</li>
+            ))}
+          </ul>
+        )}
+        {uptime?.data.error && (
+          <p className="text-destructive text-sm">
+            {uptime.data.error} sejak {formatTime(uptime.data.since)}.
+          </p>
+        )}
+        {status && 'error' in status && (
+          <p className="text-destructive text-sm">{status.error}</p>
+        )}
+      </ItemContent>
+      <ItemActions className="relative">
+        <Link to="/sites/$siteId/updates" params={params} className={button}>
+          Update{forSite}
+        </Link>
+        <Link to="/sites/$siteId/prompt" params={params} className={button}>
+          Prompt{forSite}
+        </Link>
+      </ItemActions>
+    </Item>
+  )
+}
+
+/** Null when the site does not have the plugin behind this number. */
+function describe<T>(
+  label: string,
+  result: Loaded<{ report: T } | { missing: string }> | undefined,
+  format: (report: T) => string,
+) {
+  if (!result) return `${label}: memuat…`
+  if ('error' in result) return `${label}: gagal dimuat`
+  return 'report' in result.data
+    ? `${label}: ${format(result.data.report)}`
+    : null
+}
+
+function StatusBadges({ status }: { status: SiteSummary['status'] }) {
+  if (!status) return <Badge variant="outline">Mengecek…</Badge>
+  if ('error' in status) return <Badge variant="destructive">Gagal dicek</Badge>
+  if (!status.data) return <Badge variant="outline">Tanpa connector</Badge>
+  const updates = countUpdates(status.data)
+  return (
+    <>
+      <Badge variant="outline">WordPress {status.data.core.version}</Badge>
+      {updates > 0 ? (
+        <Badge>{updates} update</Badge>
+      ) : (
+        <Badge variant="secondary">Terbaru</Badge>
+      )}
+    </>
+  )
+}

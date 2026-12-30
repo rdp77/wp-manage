@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { RunEvent } from '../shared/types'
+import type { RunEvent, Stored } from '../shared/types'
 
 async function send(
   method: string,
@@ -31,12 +31,12 @@ export async function api<T = unknown>(
   return (await send(method, path, body)).json()
 }
 
-export async function* runChat(
+/** What a running prompt does, until it ends. */
+export async function* chatEvents(
   path: string,
-  text: string,
   signal: AbortSignal,
 ): AsyncGenerator<RunEvent> {
-  const response = await send('POST', path, { text }, signal)
+  const response = await send('GET', path, undefined, signal)
   if (!response.body) return
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
   let buffer = ''
@@ -75,23 +75,28 @@ export function useAction() {
 
 export type Loaded<T> = { data: T } | { error: string } | null
 
-/** Loads data after the page is shown. The result is null while loading. */
-export function useApi<T>(path: string) {
-  const [result, setResult] = useState<Loaded<T>>(null)
+export const load = <T>(path: string) =>
+  api<T>('GET', path).then(
+    (data) => ({ data }),
+    (cause) => ({ error: errorMessage(cause) }),
+  )
+
+/**
+ * Loads data after the page is shown. The result is null while loading, or
+ * `stored` if there is an earlier one.
+ */
+export function useApi<T>(path: string, stored?: Stored<T>) {
+  const earlier = stored ? { data: stored.data } : null
+  const [result, setResult] = useState<Loaded<T>>(earlier)
   const [attempt, setAttempt] = useState(0)
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new attempt loads again
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new attempt loads again, a new stored result does not
   useEffect(() => {
     let active = true
-    setResult(null)
-    api<T>('GET', path)
-      .then(
-        (data) => ({ data }),
-        (cause) => ({ error: errorMessage(cause) }),
-      )
-      .then((loaded) => {
-        if (active) setResult(loaded)
-      })
+    setResult(attempt === 0 ? earlier : null)
+    load<T>(path).then((loaded) => {
+      if (active) setResult(loaded)
+    })
     return () => {
       active = false
     }
@@ -100,4 +105,22 @@ export function useApi<T>(path: string) {
   const reload = useCallback(() => setAttempt((n) => n + 1), [])
   const setData = useCallback((data: T) => setResult({ data }), [])
   return { result, reload, setData }
+}
+
+const POLL_MS = 5000
+
+/** Loads the data again every few seconds while something runs on the site. */
+export function usePolling<T>(
+  path: string,
+  active: boolean,
+  onData: (data: T) => void,
+) {
+  useEffect(() => {
+    if (!active) return
+    const timer = setInterval(() => {
+      // The page keeps the last data when one try fails; the next one follows.
+      api<T>('GET', path).then(onData, () => {})
+    }, POLL_MS)
+    return () => clearInterval(timer)
+  }, [path, active, onData])
 }

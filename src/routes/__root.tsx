@@ -5,15 +5,16 @@ import {
   useParams,
 } from '@tanstack/react-router'
 import { cn } from 'cn'
+import { HouseIcon, SettingsIcon } from 'lucide-react'
 import { buttonVariants } from '@/components/ui/button'
 
 export const Route = createRootRoute({ component: Root })
 
 const PAGES = [
-  { to: '/', label: 'Dashboard' },
-  { to: '/sites/$siteId', label: 'Situs' },
+  { to: '/sites/$siteId', label: 'Dashboard' },
+  { to: '/sites/$siteId/updates', label: 'Update' },
   { to: '/sites/$siteId/prompt', label: 'Prompt' },
-  { to: '/sites/$siteId/settings', label: 'Pengaturan' },
+  { to: '/sites/$siteId/seo', label: 'SEO' },
 ] as const
 
 function Root() {
@@ -25,12 +26,13 @@ function Root() {
           <Link
             to="/"
             className={cn(
-              'whitespace-nowrap font-semibold',
-              // The menu needs the room, and has its own link to this page.
-              siteId && 'max-sm:hidden',
+              buttonVariants({ variant: 'ghost', size: 'sm' }),
+              // The menu of a site needs the room on a phone.
+              siteId && 'max-sm:px-1.5',
             )}
           >
-            WP Manage
+            <HouseIcon data-icon="inline-start" />
+            <span className={cn(siteId && 'max-sm:sr-only')}>Semua situs</span>
           </Link>
           {siteId && (
             <nav aria-label="Menu situs" className="flex sm:gap-1">
@@ -39,13 +41,29 @@ function Root() {
                   key={to}
                   to={to}
                   params={{ siteId }}
-                  className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+                  className={cn(
+                    buttonVariants({ variant: 'ghost', size: 'sm' }),
+                    'max-sm:px-2',
+                  )}
                   activeOptions={{ exact: true, includeSearch: false }}
                   activeProps={{ className: 'bg-muted' }}
                 >
                   {label}
                 </Link>
               ))}
+              <Link
+                to="/sites/$siteId/settings"
+                params={{ siteId }}
+                aria-label="Pengaturan"
+                className={cn(
+                  buttonVariants({ variant: 'ghost', size: 'sm' }),
+                  'max-sm:px-2',
+                )}
+                activeProps={{ className: 'bg-muted' }}
+              >
+                <SettingsIcon data-icon="inline-start" />
+                <span className="max-sm:hidden">Pengaturan</span>
+              </Link>
             </nav>
           )}
         </div>

@@ -6,6 +6,7 @@ import {
 } from '@tanstack/react-router'
 import { useState } from 'react'
 import { api, useAction } from '@/api'
+import { AtomicEditorCard } from '@/components/atomic-editor-card'
 import { ConfirmButton, ErrorNote, Page } from '@/components/page'
 import { SiteForm } from '@/components/site-form'
 import { Badge } from '@/components/ui/badge'
@@ -86,6 +87,8 @@ function Settings() {
           </div>
         </CardContent>
       </Card>
+
+      <AtomicEditorCard siteId={site.id} />
 
       <Card>
         <CardHeader>

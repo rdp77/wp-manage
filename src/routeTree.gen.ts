@@ -10,15 +10,26 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as UpdatesRouteImport } from './routes/updates'
 import { Route as SitesSiteIdRouteImport } from './routes/sites.$siteId'
 import { Route as SitesNewRouteImport } from './routes/sites.new'
 import { Route as SitesSiteIdIndexRouteImport } from './routes/sites.$siteId.index'
+import { Route as SitesSiteIdActivityRouteImport } from './routes/sites.$siteId.activity'
+import { Route as SitesSiteIdCleanupRouteImport } from './routes/sites.$siteId.cleanup'
 import { Route as SitesSiteIdPromptRouteImport } from './routes/sites.$siteId.prompt'
+import { Route as SitesSiteIdSeoRouteImport } from './routes/sites.$siteId.seo'
+import { Route as SitesSiteIdSeoFixRouteImport } from './routes/sites.$siteId.seo-fix'
 import { Route as SitesSiteIdSettingsRouteImport } from './routes/sites.$siteId.settings'
+import { Route as SitesSiteIdUpdatesRouteImport } from './routes/sites.$siteId.updates'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UpdatesRoute = UpdatesRouteImport.update({
+  id: '/updates',
+  path: '/updates',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SitesSiteIdRoute = SitesSiteIdRouteImport.update({
@@ -36,9 +47,29 @@ const SitesSiteIdIndexRoute = SitesSiteIdIndexRouteImport.update({
   path: '/',
   getParentRoute: () => SitesSiteIdRoute,
 } as any)
+const SitesSiteIdActivityRoute = SitesSiteIdActivityRouteImport.update({
+  id: '/activity',
+  path: '/activity',
+  getParentRoute: () => SitesSiteIdRoute,
+} as any)
+const SitesSiteIdCleanupRoute = SitesSiteIdCleanupRouteImport.update({
+  id: '/cleanup',
+  path: '/cleanup',
+  getParentRoute: () => SitesSiteIdRoute,
+} as any)
 const SitesSiteIdPromptRoute = SitesSiteIdPromptRouteImport.update({
   id: '/prompt',
   path: '/prompt',
+  getParentRoute: () => SitesSiteIdRoute,
+} as any)
+const SitesSiteIdSeoRoute = SitesSiteIdSeoRouteImport.update({
+  id: '/seo',
+  path: '/seo',
+  getParentRoute: () => SitesSiteIdRoute,
+} as any)
+const SitesSiteIdSeoFixRoute = SitesSiteIdSeoFixRouteImport.update({
+  id: '/seo-fix',
+  path: '/seo-fix',
   getParentRoute: () => SitesSiteIdRoute,
 } as any)
 const SitesSiteIdSettingsRoute = SitesSiteIdSettingsRouteImport.update({
@@ -46,59 +77,101 @@ const SitesSiteIdSettingsRoute = SitesSiteIdSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => SitesSiteIdRoute,
 } as any)
+const SitesSiteIdUpdatesRoute = SitesSiteIdUpdatesRouteImport.update({
+  id: '/updates',
+  path: '/updates',
+  getParentRoute: () => SitesSiteIdRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/updates': typeof UpdatesRoute
   '/sites/$siteId': typeof SitesSiteIdRouteWithChildren
   '/sites/new': typeof SitesNewRoute
+  '/sites/$siteId/activity': typeof SitesSiteIdActivityRoute
+  '/sites/$siteId/cleanup': typeof SitesSiteIdCleanupRoute
   '/sites/$siteId/prompt': typeof SitesSiteIdPromptRoute
+  '/sites/$siteId/seo': typeof SitesSiteIdSeoRoute
+  '/sites/$siteId/seo-fix': typeof SitesSiteIdSeoFixRoute
   '/sites/$siteId/settings': typeof SitesSiteIdSettingsRoute
+  '/sites/$siteId/updates': typeof SitesSiteIdUpdatesRoute
   '/sites/$siteId/': typeof SitesSiteIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/updates': typeof UpdatesRoute
   '/sites/new': typeof SitesNewRoute
+  '/sites/$siteId/activity': typeof SitesSiteIdActivityRoute
+  '/sites/$siteId/cleanup': typeof SitesSiteIdCleanupRoute
   '/sites/$siteId/prompt': typeof SitesSiteIdPromptRoute
+  '/sites/$siteId/seo': typeof SitesSiteIdSeoRoute
+  '/sites/$siteId/seo-fix': typeof SitesSiteIdSeoFixRoute
   '/sites/$siteId/settings': typeof SitesSiteIdSettingsRoute
+  '/sites/$siteId/updates': typeof SitesSiteIdUpdatesRoute
   '/sites/$siteId': typeof SitesSiteIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/updates': typeof UpdatesRoute
   '/sites/$siteId': typeof SitesSiteIdRouteWithChildren
   '/sites/new': typeof SitesNewRoute
+  '/sites/$siteId/activity': typeof SitesSiteIdActivityRoute
+  '/sites/$siteId/cleanup': typeof SitesSiteIdCleanupRoute
   '/sites/$siteId/prompt': typeof SitesSiteIdPromptRoute
+  '/sites/$siteId/seo': typeof SitesSiteIdSeoRoute
+  '/sites/$siteId/seo-fix': typeof SitesSiteIdSeoFixRoute
   '/sites/$siteId/settings': typeof SitesSiteIdSettingsRoute
+  '/sites/$siteId/updates': typeof SitesSiteIdUpdatesRoute
   '/sites/$siteId/': typeof SitesSiteIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/updates'
     | '/sites/$siteId'
     | '/sites/new'
+    | '/sites/$siteId/activity'
+    | '/sites/$siteId/cleanup'
     | '/sites/$siteId/prompt'
+    | '/sites/$siteId/seo'
+    | '/sites/$siteId/seo-fix'
     | '/sites/$siteId/settings'
+    | '/sites/$siteId/updates'
     | '/sites/$siteId/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/updates'
     | '/sites/new'
+    | '/sites/$siteId/activity'
+    | '/sites/$siteId/cleanup'
     | '/sites/$siteId/prompt'
+    | '/sites/$siteId/seo'
+    | '/sites/$siteId/seo-fix'
     | '/sites/$siteId/settings'
+    | '/sites/$siteId/updates'
     | '/sites/$siteId'
   id:
     | '__root__'
     | '/'
+    | '/updates'
     | '/sites/$siteId'
     | '/sites/new'
+    | '/sites/$siteId/activity'
+    | '/sites/$siteId/cleanup'
     | '/sites/$siteId/prompt'
+    | '/sites/$siteId/seo'
+    | '/sites/$siteId/seo-fix'
     | '/sites/$siteId/settings'
+    | '/sites/$siteId/updates'
     | '/sites/$siteId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  UpdatesRoute: typeof UpdatesRoute
   SitesSiteIdRoute: typeof SitesSiteIdRouteWithChildren
   SitesNewRoute: typeof SitesNewRoute
 }
@@ -110,6 +183,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/updates': {
+      id: '/updates'
+      path: '/updates'
+      fullPath: '/updates'
+      preLoaderRoute: typeof UpdatesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sites/$siteId': {
@@ -133,11 +213,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitesSiteIdIndexRouteImport
       parentRoute: typeof SitesSiteIdRoute
     }
+    '/sites/$siteId/activity': {
+      id: '/sites/$siteId/activity'
+      path: '/activity'
+      fullPath: '/sites/$siteId/activity'
+      preLoaderRoute: typeof SitesSiteIdActivityRouteImport
+      parentRoute: typeof SitesSiteIdRoute
+    }
+    '/sites/$siteId/cleanup': {
+      id: '/sites/$siteId/cleanup'
+      path: '/cleanup'
+      fullPath: '/sites/$siteId/cleanup'
+      preLoaderRoute: typeof SitesSiteIdCleanupRouteImport
+      parentRoute: typeof SitesSiteIdRoute
+    }
     '/sites/$siteId/prompt': {
       id: '/sites/$siteId/prompt'
       path: '/prompt'
       fullPath: '/sites/$siteId/prompt'
       preLoaderRoute: typeof SitesSiteIdPromptRouteImport
+      parentRoute: typeof SitesSiteIdRoute
+    }
+    '/sites/$siteId/seo': {
+      id: '/sites/$siteId/seo'
+      path: '/seo'
+      fullPath: '/sites/$siteId/seo'
+      preLoaderRoute: typeof SitesSiteIdSeoRouteImport
+      parentRoute: typeof SitesSiteIdRoute
+    }
+    '/sites/$siteId/seo-fix': {
+      id: '/sites/$siteId/seo-fix'
+      path: '/seo-fix'
+      fullPath: '/sites/$siteId/seo-fix'
+      preLoaderRoute: typeof SitesSiteIdSeoFixRouteImport
       parentRoute: typeof SitesSiteIdRoute
     }
     '/sites/$siteId/settings': {
@@ -147,18 +255,35 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitesSiteIdSettingsRouteImport
       parentRoute: typeof SitesSiteIdRoute
     }
+    '/sites/$siteId/updates': {
+      id: '/sites/$siteId/updates'
+      path: '/updates'
+      fullPath: '/sites/$siteId/updates'
+      preLoaderRoute: typeof SitesSiteIdUpdatesRouteImport
+      parentRoute: typeof SitesSiteIdRoute
+    }
   }
 }
 
 interface SitesSiteIdRouteChildren {
+  SitesSiteIdActivityRoute: typeof SitesSiteIdActivityRoute
+  SitesSiteIdCleanupRoute: typeof SitesSiteIdCleanupRoute
   SitesSiteIdPromptRoute: typeof SitesSiteIdPromptRoute
+  SitesSiteIdSeoRoute: typeof SitesSiteIdSeoRoute
+  SitesSiteIdSeoFixRoute: typeof SitesSiteIdSeoFixRoute
   SitesSiteIdSettingsRoute: typeof SitesSiteIdSettingsRoute
+  SitesSiteIdUpdatesRoute: typeof SitesSiteIdUpdatesRoute
   SitesSiteIdIndexRoute: typeof SitesSiteIdIndexRoute
 }
 
 const SitesSiteIdRouteChildren: SitesSiteIdRouteChildren = {
+  SitesSiteIdActivityRoute: SitesSiteIdActivityRoute,
+  SitesSiteIdCleanupRoute: SitesSiteIdCleanupRoute,
   SitesSiteIdPromptRoute: SitesSiteIdPromptRoute,
+  SitesSiteIdSeoRoute: SitesSiteIdSeoRoute,
+  SitesSiteIdSeoFixRoute: SitesSiteIdSeoFixRoute,
   SitesSiteIdSettingsRoute: SitesSiteIdSettingsRoute,
+  SitesSiteIdUpdatesRoute: SitesSiteIdUpdatesRoute,
   SitesSiteIdIndexRoute: SitesSiteIdIndexRoute,
 }
 
@@ -168,6 +293,7 @@ const SitesSiteIdRouteWithChildren = SitesSiteIdRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  UpdatesRoute: UpdatesRoute,
   SitesSiteIdRoute: SitesSiteIdRouteWithChildren,
   SitesNewRoute: SitesNewRoute,
 }

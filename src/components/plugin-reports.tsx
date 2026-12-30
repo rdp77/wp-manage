@@ -1,64 +1,82 @@
-import type { ReactNode } from 'react'
-import { type Loaded, useApi } from '@/api'
-import { ErrorNote } from '@/components/page'
+import { useApi } from '@/api'
+import { isMissing, ReportCard } from '@/components/report-card'
 import { SecurityReportView } from '@/components/security-report'
-import { SeoReportView } from '@/components/seo-report'
 import { ConnectorNotice } from '@/components/setup-notice'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
-import { Skeleton } from '@/components/ui/skeleton'
+import { ShortsmithReportView } from '@/components/shortsmith-report'
+import { TurnauReportView } from '@/components/turnau-report'
 import type {
+  Overview,
   PluginReport,
   SecurityReport,
-  SeoReport,
+  ShortsmithReport,
   SiteView,
+  TurnauReport,
 } from '../../shared/types'
 
-const isMissing = (
-  result: Loaded<PluginReport<unknown>>,
-  what: 'connector' | 'plugin',
-) =>
-  result !== null &&
-  'data' in result &&
-  'missing' in result.data &&
-  result.data.missing === what
-
-/** Rank Math and All-In-One Security, for sites that have them. */
-export function PluginReports({ site }: { site: SiteView }) {
-  const seo = useApi<PluginReport<SeoReport>>(`/sites/${site.id}/seo`)
+/** Turnau, Shortsmith and All-In-One Security, for sites that have them. */
+export function PluginReports({
+  site,
+  stored,
+}: {
+  site: SiteView
+  stored: Overview[number]
+}) {
+  const path = `/sites/${site.id}`
   const security = useApi<PluginReport<SecurityReport>>(
-    `/sites/${site.id}/security`,
+    `${path}/security`,
+    stored.security,
+  )
+  const turnau = useApi<PluginReport<TurnauReport>>(`${path}/turnau`)
+  const shortsmith = useApi<PluginReport<ShortsmithReport>>(
+    `${path}/shortsmith`,
   )
 
-  if (
-    isMissing(seo.result, 'connector') ||
-    isMissing(security.result, 'connector')
-  )
-    return (
-      <ConnectorNotice
-        feature="data Rank Math dan All-In-One Security"
-        onRetry={() => {
-          seo.reload()
-          security.reload()
-        }}
-      />
-    )
+  // An older connector knows some of these plugins, but not all.
+  const outdated = [
+    { name: 'All-In-One Security', ...security },
+    { name: 'Turnau', ...turnau },
+    { name: 'Shortsmith', ...shortsmith },
+  ].filter(({ result }) => isMissing(result, 'connector'))
 
   return (
     <>
-      <ReportCard title="SEO" plugin="Rank Math" result={seo.result}>
+      {outdated.length > 0 && (
+        <ConnectorNotice
+          feature={`data ${outdated.map(({ name }) => name).join(', ')}`}
+          onRetry={() => {
+            for (const { reload } of outdated) reload()
+          }}
+        />
+      )}
+      <ReportCard
+        title="Turnau"
+        description="Artikel dari daftar kata kunci."
+        result={turnau.result}
+      >
         {(report) => (
-          <SeoReportView site={site} report={report} onChange={seo.setData} />
+          <TurnauReportView
+            site={site}
+            report={report}
+            onChange={turnau.setData}
+          />
+        )}
+      </ReportCard>
+      <ReportCard
+        title="Shortsmith"
+        description="Artikel dari YouTube Shorts."
+        result={shortsmith.result}
+      >
+        {(report) => (
+          <ShortsmithReportView
+            site={site}
+            report={report}
+            onChange={shortsmith.setData}
+          />
         )}
       </ReportCard>
       <ReportCard
         title="Keamanan"
-        plugin="All-In-One Security"
+        description="Dari plugin All-In-One Security."
         result={security.result}
       >
         {(report) => (
@@ -70,41 +88,5 @@ export function PluginReports({ site }: { site: SiteView }) {
         )}
       </ReportCard>
     </>
-  )
-}
-
-/** Shows nothing when the site does not have the plugin. */
-function ReportCard<T>({
-  title,
-  plugin,
-  result,
-  children,
-}: {
-  title: string
-  plugin: string
-  result: Loaded<PluginReport<T>>
-  children: (report: T) => ReactNode
-}) {
-  if (isMissing(result, 'plugin')) return null
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        <CardDescription>Dari plugin {plugin}.</CardDescription>
-      </CardHeader>
-      {result && 'data' in result && 'report' in result.data ? (
-        children(result.data.report)
-      ) : (
-        <CardContent>
-          {result && 'error' in result ? (
-            <ErrorNote>{result.error}</ErrorNote>
-          ) : (
-            <div role="status" aria-label={`Memuat ${title}`}>
-              <Skeleton className="h-24" />
-            </div>
-          )}
-        </CardContent>
-      )}
-    </Card>
   )
 }

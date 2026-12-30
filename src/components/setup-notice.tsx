@@ -52,7 +52,8 @@ export function ConnectorNotice({
     >
       Dibutuhkan untuk {feature}. Unduh, lalu unggah di wp-admin lewat Plugins,
       Add New, Upload Plugin. Kalau versi lama sudah terpasang, pilih "Replace
-      current with uploaded".
+      current with uploaded". Versi 1.6.0 ke atas cukup diupdate dari menu
+      Update.
     </SetupNotice>
   )
 }

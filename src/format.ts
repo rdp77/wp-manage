@@ -19,3 +19,9 @@ export const formatTime = (date: string) =>
     dateStyle: 'medium',
     timeStyle: 'short',
   })
+
+/** A number and its limit, such as "2 dari 3". A limit of 0 means no limit. */
+export const formatLimit = (value: number, limit: number) =>
+  limit
+    ? `${formatNumber(value)} dari ${formatNumber(limit)}`
+    : formatNumber(value)

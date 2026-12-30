@@ -14,8 +14,16 @@ export class WordPressError extends Error {
 /** The site works, but the plugin that runs updates is not active there. */
 export class ConnectorMissingError extends WordPressError {}
 
-export const authorization = (site: Omit<Credentials, 'url'>) =>
-  `Basic ${Buffer.from(`${site.username}:${site.appPassword}`).toString('base64')}`
+export function authorization({
+  username,
+  appPassword,
+}: Omit<Credentials, 'url'>) {
+  if (!appPassword)
+    throw new WordPressError(
+      'Application Password situs ini tidak bisa dibaca karena kunci enkripsinya hilang. Isi lagi di Pengaturan.',
+    )
+  return `Basic ${Buffer.from(`${username}:${appPassword}`).toString('base64')}`
+}
 
 /** What the REST API of the site says about itself, to explain a failure. */
 async function describeSite(site: Credentials) {
@@ -66,6 +74,7 @@ async function send(
   route: string,
   body?: Record<string, unknown>,
 ) {
+  const Authorization = authorization(site)
   const url = new URL(`${site.url}/wp-json/${route}`)
   // Keeps caches from answering with an older response.
   url.searchParams.set('_', String(Date.now()))
@@ -73,7 +82,7 @@ async function send(
     return await fetch(url, {
       method: body ? 'POST' : 'GET',
       headers: {
-        Authorization: authorization(site),
+        Authorization,
         ...(body && { 'Content-Type': 'application/json' }),
       },
       body: body && JSON.stringify(body),

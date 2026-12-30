@@ -5,7 +5,20 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
-import type { ChatView } from '../shared/types.ts'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { getTableName, is } from 'drizzle-orm'
+import { SQLiteTable } from 'drizzle-orm/sqlite-core'
+import { unzipSync } from 'fflate'
+import type {
+  Activity,
+  ChatView,
+  IndexStatus,
+  MergeOverview,
+  Overview,
+  PagePreview,
+  RestoreResult,
+  SiteStatus,
+} from '../shared/types.ts'
 
 // Runs the real Claude Code, with an empty configuration and a fake model.
 const configDir = mkdtempSync(join(tmpdir(), 'wp-manage-test-'))
@@ -15,10 +28,22 @@ process.env.CLAUDE_CONFIG_DIR = configDir
 process.env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = '1'
 process.env.ANTHROPIC_API_KEY = 'test'
 process.env.DATABASE_PATH = ':memory:'
+process.env.WP_MANAGE_BACKUP_DIR = join(configDir, 'backups')
+process.env.WP_MANAGE_KEY_FILE = join(configDir, 'key')
 
 const { app } = await import('./app.ts')
 const { getSearchReport } = await import('./search-console.ts')
 const { getSecurity, getSeo, saveSeo } = await import('./connector.ts')
+const { addShortsmithJob, getShortsmith, getTurnau } = await import(
+  './content-plugins.ts'
+)
+const { connectorVersion } = await import('./connector-zip.ts')
+const { db } = await import('./db.ts')
+const { checkAllPages, isIndexCheckDue } = await import('./index-status.ts')
+const { startUpdates } = await import('./updates.ts')
+const { TABLES } = await import('./backup.ts')
+const schema = await import('./schema.ts')
+const { indexHistory, sites } = schema
 const { siteInput } = await import('./site-input.ts')
 
 const readJson = async (request: IncomingMessage) => {
@@ -34,6 +59,14 @@ const listen = async (server: Server) => {
 const toolCalls: string[] = []
 let searchError: string | null = null
 let savedSeo: unknown
+let installed: unknown[] = []
+let sentConnector: unknown
+let wordpressUrl = ''
+let previewUrl = ''
+let editorActive = false
+let updated: string[] = []
+let homeStatus = 200
+let editorStuck = false
 type Answer = { data: unknown; status?: number }
 
 const day = (date: string, clicks: number, position: number) => ({
@@ -47,8 +80,20 @@ const day = (date: string, clicks: number, position: number) => ({
 /** The REST routes of the fake site, by path. */
 const routes: Record<string, (message: unknown, url: URL) => Answer> = {
   '/wp-manage/v1/status': () => ({
-    data: { core: { version: '7.2' }, php: '8.3', plugins: [] },
+    data: { core: { version: '7.2' }, php: '8.3', plugins: installed },
   }),
+  '/wp-manage/v1/update-plugin': (message) => {
+    const { plugin } = message as { plugin: string }
+    updated.push(plugin)
+    if (plugin === 'perusak') homeStatus = 500
+    return plugin === 'gagal'
+      ? { data: { message: 'Tidak bisa' }, status: 500 }
+      : { data: {} }
+  },
+  '/wp-manage/v1/update-connector': (message) => {
+    sentConnector = message
+    return { data: { version: '1' } }
+  },
   '/wp-manage/v1/update-core': () => {
     toolCalls.push('update-core')
     return { data: { version: '7.3' } }
@@ -83,6 +128,46 @@ const routes: Record<string, (message: unknown, url: URL) => Answer> = {
       },
     }
   },
+  '/wp-manage/v1/index-status': (_, { searchParams }) => {
+    const offset = Number(searchParams.get('offset'))
+    const pages = [0, 1, 2, 3, 4, 5, 6]
+      .slice(offset, offset + Number(searchParams.get('limit')))
+      .map((n) => ({ url: `https://a.test/${n}`, indexed: n === 0 }))
+    return { data: { total: 7, pages } }
+  },
+  '/wp-manage/v1/seo-posts': () => ({
+    data: {
+      posts: [{ id: 7, title: 'Kopi', content: 'Tentang kopi', seo: {} }],
+    },
+  }),
+  '/wp-manage/v1/merge-posts': () => ({
+    data: {
+      posts: [1, 2, 3, 4].map((id) => ({
+        id,
+        title: `Artikel ${id}`,
+        start: '',
+      })),
+      merged: [],
+    },
+  }),
+  '/wp-manage/v1/unlock-ip': () => ({
+    data: { code: 'wpmc_not_locked', message: 'Not locked' },
+    status: 409,
+  }),
+  '/wp-manage/v1/turnau': (_, { searchParams }) => ({
+    data: {
+      limit: searchParams.get('limit'),
+      status: searchParams.get('status'),
+    },
+  }),
+  '/wp-manage/v1/shortsmith': () => ({
+    data: { code: 'wpmc_no_shortsmith', message: 'no' },
+    status: 409,
+  }),
+  '/wp-manage/v1/shortsmith/jobs': () => ({
+    data: { code: 'wpmc_shortsmith_blocked', message: 'No channel' },
+    status: 409,
+  }),
   '/rankmath/v1/updateMeta': (message) => {
     savedSeo = message
     return { data: { slug: true } }
@@ -102,7 +187,11 @@ function answerPlainSite(path: string, authorization?: string): Answer {
 type McpMessage = {
   id?: number
   method: string
-  params: { name: string; protocolVersion: string }
+  params: {
+    name: string
+    protocolVersion: string
+    arguments: Record<string, unknown>
+  }
 }
 
 const mcpMethods: Record<string, (params: McpMessage['params']) => unknown> = {
@@ -119,11 +208,24 @@ const mcpMethods: Record<string, (params: McpMessage['params']) => unknown> = {
         annotations: { readOnlyHint: true },
       },
       { name: 'delete-page', inputSchema: { type: 'object' } },
+      ...[
+        'elementor-create-preview-link',
+        'elementor-list-experiments',
+        'elementor-manage-experiments',
+      ].map((name) => ({ name, inputSchema: { type: 'object' } })),
     ],
   }),
-  'tools/call': ({ name }) => {
+  'tools/call': ({ name, arguments: args }) => {
     toolCalls.push(name)
-    return { content: [{ type: 'text', text: 'done' }] }
+    if (name === 'elementor-manage-experiments' && !editorStuck)
+      editorActive = args.action === 'enable_atomic_editor'
+    const answers: Record<string, unknown> = {
+      'elementor-create-preview-link': { url: previewUrl, edit_url: '' },
+      'elementor-list-experiments': { atomic_editor: { active: editorActive } },
+      'elementor-manage-experiments': {},
+    }
+    const text = answers[name] ? JSON.stringify(answers[name]) : 'done'
+    return { content: [{ type: 'text', text }] }
   },
 }
 
@@ -140,6 +242,10 @@ const wordpress = createServer(async (request, response) => {
   const message = await readJson(request)
   const url = new URL(request.url ?? '/', 'http://localhost')
   const [site, path] = url.pathname.split('/wp-json')
+  if (url.pathname === '/' && request.method === 'GET')
+    return response.writeHead(homeStatus).end('Beranda')
+  if (url.pathname === '/halaman')
+    return response.end('<html><head></head><body>Halo</body></html>')
 
   let answer: Answer
   if (site === '/plain')
@@ -157,7 +263,7 @@ const wordpress = createServer(async (request, response) => {
 
 let callCount = 0
 /** Replies of the fake model, in order: a tool name, or text. */
-let script: ({ tool: string } | { text: string })[] = []
+let script: ({ tool: string } | { text: string } | { json: unknown })[] = []
 let requests: {
   model: string
   tools?: { name: string }[]
@@ -169,7 +275,10 @@ const model = createServer(async (request, response) => {
     return response.writeHead(404).end()
   requests.push(body)
   const next = script.shift() ?? { text: 'unexpected request' }
-  const isTool = 'tool' in next
+  const toolName =
+    'tool' in next
+      ? `mcp__site__${next.tool}`
+      : 'json' in next && 'StructuredOutput'
   const events = [
     {
       type: 'message_start',
@@ -187,29 +296,35 @@ const model = createServer(async (request, response) => {
     {
       type: 'content_block_start',
       index: 0,
-      content_block: isTool
+      content_block: toolName
         ? {
             type: 'tool_use',
             id: `call_${++callCount}`,
-            name: `mcp__site__${next.tool}`,
+            name: toolName,
             input: {},
           }
         : { type: 'text', text: '' },
     },
-    ...(isTool
+    ...('tool' in next
       ? []
       : [
           {
             type: 'content_block_delta',
             index: 0,
-            delta: { type: 'text_delta', text: next.text },
+            delta:
+              'json' in next
+                ? {
+                    type: 'input_json_delta',
+                    partial_json: JSON.stringify(next.json),
+                  }
+                : { type: 'text_delta', text: next.text },
           },
         ]),
     { type: 'content_block_stop', index: 0 },
     {
       type: 'message_delta',
       delta: {
-        stop_reason: isTool ? 'tool_use' : 'end_turn',
+        stop_reason: toolName ? 'tool_use' : 'end_turn',
         stop_sequence: null,
       },
       usage: { output_tokens: 1 },
@@ -236,8 +351,9 @@ const call = (path: string, body?: unknown, headers = {}) =>
 let siteId: number
 before(async () => {
   process.env.ANTHROPIC_BASE_URL = await listen(model)
+  wordpressUrl = await listen(wordpress)
   const response = await call('/api/sites', {
-    url: await listen(wordpress),
+    url: wordpressUrl,
     username: 'admin',
     appPassword: 'secret',
   })
@@ -261,7 +377,12 @@ async function startChat() {
   const view = async () => (await (await call(path)).json()) as ChatView
   return {
     view,
-    run: async (text: string) => (await call(`${path}/run`, { text })).text(),
+    path,
+    run: async (text: string) => {
+      const started = await call(`${path}/run`, { text })
+      assert.equal(started.status, 202)
+      return (await call(`${path}/events`)).text()
+    },
   }
 }
 
@@ -339,6 +460,19 @@ test('plugin reports say what is missing, and warn about lockouts', async () => 
   )
 })
 
+test('Turnau and Shortsmith are read, and say why they cannot work', async () => {
+  const url = `http://127.0.0.1:${(wordpress.address() as AddressInfo).port}`
+  const site = { url, username: 'admin', appPassword: 'secret' }
+  assert.deepEqual(await getTurnau(site, { status: 'idea' }), {
+    report: { limit: '20', status: 'idea' },
+  })
+  assert.deepEqual(await getTurnau({ ...site, url: `${url}/plain` }), {
+    missing: 'connector',
+  })
+  assert.deepEqual(await getShortsmith(site), { missing: 'plugin' })
+  await assert.rejects(addShortsmithJob(site, { kind: 'run' }), /No channel/)
+})
+
 test('saving SEO fields leaves the others alone', async () => {
   const url = `http://127.0.0.1:${(wordpress.address() as AddressInfo).port}`
   const site = { url, username: 'admin', appPassword: 'secret' }
@@ -405,16 +539,233 @@ test('Claude gets the tools of the site and nothing else', async () => {
     names?.filter((name) => name !== 'DeferredToolPlaceholder').sort(),
     [
       'mcp__site__delete-page',
+      'mcp__site__elementor-create-preview-link',
+      'mcp__site__elementor-list-experiments',
+      'mcp__site__elementor-manage-experiments',
       'mcp__site__list-pages',
       'mcp__site__wp-manage-check-updates',
+      'mcp__site__wp-manage-index-status',
       'mcp__site__wp-manage-save-seo',
       'mcp__site__wp-manage-search-console',
       'mcp__site__wp-manage-security-status',
+      'mcp__site__wp-manage-shortsmith-run',
+      'mcp__site__wp-manage-shortsmith-status',
+      'mcp__site__wp-manage-turnau-add-keywords',
+      'mcp__site__wp-manage-turnau-status',
+      'mcp__site__wp-manage-turnau-write',
       'mcp__site__wp-manage-unlock-ip',
       'mcp__site__wp-manage-update-plugin',
       'mcp__site__wp-manage-update-wordpress',
     ],
   )
+})
+
+test('changes are recorded with who made them and what failed', async () => {
+  await call(`/api/sites/${siteId}/update-core`, {})
+  await call(`/api/sites/${siteId}/unlock-ip`, { ip: '10.0.0.1' })
+  script = [{ tool: 'list-pages' }, { tool: 'delete-page' }, { text: 'Beres.' }]
+  await (await startChat()).run('hapus halaman')
+
+  const response = await call(`/api/sites/${siteId}/activities?limit=3`)
+  const activities = (await response.json()) as Activity[]
+  assert.deepEqual(
+    activities.map(({ source, action, error }) => [source, action, error]),
+    [
+      ['prompt', 'delete-page', null],
+      ['app', 'Membuka kunci IP', 'Not locked'],
+      ['app', 'Update WordPress', null],
+    ],
+  )
+})
+
+test('the latest results are kept for the main dashboard', async () => {
+  await call(`/api/sites/${siteId}/status`)
+  const overview = (await (await call('/api/overview')).json()) as Overview
+  assert.equal(overview[siteId].status?.data?.core.version, '7.2')
+})
+
+test('the index check runs by itself and replaces the result at the end', async () => {
+  const path = `/api/sites/${siteId}`
+  const started = await call(`${path}/index-check`, {})
+  const first = (await started.json()) as IndexStatus
+  assert.deepEqual([first.check?.running, first.report], [true, null])
+  let status = first
+  while (status.check?.running) {
+    await sleep(20)
+    status = (await (await call(`${path}/index-status`)).json()) as IndexStatus
+  }
+  assert.equal(status.check?.error, null)
+  assert.equal(status.report?.pages.length, 7)
+})
+
+test('a prompt goes on without the browser, until the user stops it', async () => {
+  script = [{ tool: 'list-pages' }, { text: 'Beres.' }]
+  const chat = await startChat()
+  await call(`${chat.path}/run`, { text: 'halo' })
+  // Nobody follows the events.
+  assert.equal((await chat.view()).running, true)
+  assert.equal((await call(`${chat.path}/run`, { text: 'lagi' })).status, 409)
+  while ((await chat.view()).running) await sleep(50)
+  assert.match(JSON.stringify((await chat.view()).messages), /Beres/)
+
+  script = [{ tool: 'delete-page' }, { text: 'Terlalu jauh.' }]
+  const stopped = await startChat()
+  await call(`${stopped.path}/run`, { text: 'halo' })
+  await call(`${stopped.path}/stop`, {})
+  while ((await stopped.view()).running) await sleep(50)
+  assert.doesNotMatch(JSON.stringify(await stopped.view()), /Terlalu/)
+  assert.equal((await stopped.view()).error, null)
+})
+
+test('updates go on after a failure, and stop when the site breaks', async () => {
+  const plugin = (name: string) => ({
+    file: name,
+    name,
+    version: '1',
+    newVersion: '2',
+    canUpdate: true,
+  })
+  const [site] = db.select().from(sites).all()
+  const finish = async () => {
+    updated = []
+    const job = startUpdates([site, { ...site, id: site.id }], 0)
+    assert.throws(() => startUpdates([site], 0), /masih berjalan/)
+    while (!job.finishedAt) await sleep(20)
+    return job.items.map(({ state, error }) => [state, error])
+  }
+  installed = [plugin('gagal'), plugin('b')]
+  const failed = await finish()
+  assert.deepEqual(updated, ['gagal', 'b', 'gagal', 'b'])
+  assert.deepEqual(failed[0], ['failed', 'gagal: Tidak bisa'])
+
+  installed = [plugin('perusak'), plugin('b')]
+  const [broken, next] = await finish()
+  assert.deepEqual(updated, ['perusak'])
+  assert.match(String(broken[1]), /error setelah update perusak.*HTTP 500/)
+  assert.deepEqual(next, ['skipped', null])
+
+  const [closed] = await finish()
+  assert.match(String(closed[1]), /sedang error/)
+  assert.deepEqual(updated, [])
+  homeStatus = 200
+  installed = []
+})
+
+test('Claude proposes SEO texts, and only for the asked posts', async () => {
+  const texts = { title: 'Kopi', description: 'Isi', focusKeyword: 'kopi' }
+  const suggestions = [
+    { postId: 7, ...texts },
+    { postId: 8, ...texts },
+  ]
+  script = [{ json: { suggestions } }, { text: 'Selesai.' }]
+  const path = `/api/sites/${siteId}/seo-suggestions`
+  const response = await call(path, { postIds: [7] })
+  assert.deepEqual(await response.json(), [{ postId: 7, ...texts }])
+})
+
+test('merge proposals never name a post twice or one that is gone', async () => {
+  const texts = { reason: 'Sama', additions: '' }
+  const groups = [
+    { mainId: 1, otherIds: [2, 1, 99], ...texts },
+    { mainId: 3, otherIds: [2], ...texts },
+    { mainId: 98, otherIds: [4], ...texts },
+  ]
+  script = [{ json: { groups } }, { text: 'Selesai.' }]
+  const expected = [{ mainId: 1, otherIds: [2], ...texts }]
+  const path = `/api/sites/${siteId}`
+  const proposed = await call(`${path}/merge-suggestions`, {})
+  assert.deepEqual(((await proposed.json()) as MergeOverview).groups, expected)
+  const stored = await call(`${path}/merge-posts`)
+  assert.deepEqual(((await stored.json()) as MergeOverview).groups, expected)
+})
+
+test('the app offers and installs updates of its own connector', async () => {
+  const connector = 'wp-manage-connector/wp-manage-connector.php'
+  const offer = async (version: string) => {
+    installed = [{ file: connector, version, self: true }]
+    const response = await call(`/api/sites/${siteId}/status`)
+    const { plugins } = (await response.json()) as SiteStatus
+    return { canUpdate: plugins[0].canUpdate, update: plugins[0].newVersion }
+  }
+  const latest = connectorVersion()
+  assert.deepEqual(await offer('1.2.0'), { canUpdate: false, update: latest })
+  assert.deepEqual(await offer(latest), { canUpdate: true, update: null })
+  installed = []
+
+  const response = await call(`/api/sites/${siteId}/update-plugin`, {
+    plugin: connector,
+  })
+  assert.equal(response.status, 200)
+  const { version, package: zip } = sentConnector as Record<string, string>
+  assert.equal(version, latest)
+  assert.ok(
+    unzipSync(Buffer.from(zip, 'base64'))[connector],
+    'the package has the plugin in its folder',
+  )
+})
+
+test('a complete index check adds one point a day to the chart', async () => {
+  const [site] = db.select().from(sites).all()
+  db.delete(indexHistory).run()
+  assert.equal(isIndexCheckDue(site), true)
+  await checkAllPages(site)
+  await checkAllPages(site)
+  assert.equal(isIndexCheckDue(site), false)
+  const response = await call(`/api/sites/${siteId}/index-history`)
+  const day = new Date().toISOString().slice(0, 10)
+  assert.deepEqual(await response.json(), [{ day, indexed: 1, total: 7 }])
+})
+
+test('a preview shows the page, and only from the site itself', async () => {
+  const path = `/api/sites/${siteId}/preview/5`
+  assert.equal((await call(path)).status, 502, 'the connector is missing')
+  installed = [{ file: 'c', version: connectorVersion(), self: true }]
+  previewUrl = `${wordpressUrl}/halaman`
+  const preview = (await (await call(path)).json()) as PagePreview
+  assert.match(preview.html, /<head><base href="http[^"]+" target="_blank">/)
+  previewUrl = 'https://other.test/'
+  assert.equal((await call(path)).status, 502)
+  installed = []
+})
+
+test('the Atomic Editor is switched, and a change that failed is reported', async () => {
+  const path = `/api/sites/${siteId}/atomic-editor`
+  assert.deepEqual(await (await call(path)).json(), { active: false })
+  const on = await call(path, { active: true })
+  assert.deepEqual(await on.json(), { active: true })
+  editorStuck = true
+  assert.equal((await call(path, { active: false })).status, 502)
+  editorStuck = false
+})
+
+test('a backup covers every table', () => {
+  const tables = Object.values(schema).filter((value) => is(value, SQLiteTable))
+  assert.deepEqual(new Set(TABLES), new Set(tables.map(getTableName)))
+})
+
+test('a backup restores the data, and a wrong file changes nothing', async () => {
+  const names = async () =>
+    ((await (await call('/api/sites')).json()) as { name: string }[]).map(
+      ({ name }) => name,
+    )
+  const before = await names()
+  const download = await call('/api/backup.db')
+  const file = Buffer.from(await download.arrayBuffer()).toString('base64')
+
+  db.update(sites).set({ name: 'Berubah' }).run()
+  const wrong = Buffer.from('not a database').toString('base64')
+  assert.equal((await call('/api/restore', { file: wrong })).status, 400)
+  assert.deepEqual(new Set(await names()), new Set(['Berubah']))
+
+  const restored = await call('/api/restore', { file })
+  assert.equal(restored.status, 200)
+  const result = (await restored.json()) as RestoreResult
+  assert.deepEqual(result.lockedSites, [])
+  assert.deepEqual(await names(), before)
+  const chats = await call(`/api/sites/${siteId}/chats`)
+  assert.ok(((await chats.json()) as unknown[]).length > 0)
+  // The replaced data can be restored too.
+  assert.ok(result.previous.startsWith(configDir))
 })
 
 test('requests from other websites are refused', async () => {

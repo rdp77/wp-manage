@@ -27,34 +27,68 @@ For daily use without dev mode, run `pnpm build && pnpm start` and open http://l
 | Search Console                            | WP Manage Connector and [Site Kit by Google](https://wordpress.org/plugins/google-site-kit/)                                                      |
 | SEO                                       | WP Manage Connector and [Rank Math](https://wordpress.org/plugins/seo-by-rank-math/), with its setup wizard finished                              |
 | Security                                  | WP Manage Connector and [All-In-One Security](https://wordpress.org/plugins/all-in-one-wp-security-and-firewall/)                                 |
+| Articles from keywords                    | WP Manage Connector and [Turnau](https://github.com/rdp77/turnau)                                                                                 |
+| Articles from YouTube Shorts              | WP Manage Connector and Shortsmith                                                                                                                |
 
 [EMCP Tools](https://github.com/msrbuilds/elementor-mcp) also works, through the "MCP tambahan" field.
 
-Search Console, SEO and Security need connector 1.2.0 or newer. To update it, download it again and upload it in wp-admin under Plugins > Add New > Upload Plugin, then choose "Replace current with uploaded".
+Search Console, SEO and Security need connector 1.2.0 or newer, Turnau and Shortsmith need 1.3.0, the index status and "Perbaiki SEO" need 1.4.0, "Rapikan konten" needs 1.5.0, the Elementor preview needs 1.6.0. From 1.6.0 on, update the connector from the "Update" page of the site, like any other plugin. To update an older one, download it again and upload it in wp-admin under Plugins > Add New > Upload Plugin, then choose "Replace current with uploaded".
+
+## Dashboards
+
+- The main dashboard ("Semua situs") covers all sites: waiting updates, Google clicks, and the SEO and security score of each site. It also has the Claude model setting.
+- Each site has its own dashboard with its versions, Search Console and security data, and recent prompts. Click a site to open it. "Update", "Prompt", "SEO" and "Pengaturan" are separate pages in the menu of the site.
+
+The main dashboard shows the stored results of the last check at once, and asks a site again only when they are older than 10 minutes. "Cek ulang" asks all sites now.
+
+"Riwayat perubahan" lists what you changed through this app, what Claude ran through Prompt, and when the site was down. Tools that say they only read are left out. Changes made in wp-admin are not in it. The app keeps the last 1,000 entries of each site.
 
 ## Updates
 
-The "Situs" page of a site updates WordPress, a single plugin, or everything at once. "Update semua" updates the plugins first and WordPress last.
+The "Update" page of a site updates WordPress, a single plugin, or everything at once. "Update semua" updates the plugins first and WordPress last.
+
+"Update banyak situs" on the main dashboard does the same for the sites you select, one after the other. A failure on one site does not stop the others.
+
+After every update the app opens the home page and up to three other pages that worked before. When one of them is broken, it stops at once, also for the sites that still wait, and says which update did it. It cannot restore the old version: do that in wp-admin or the hosting panel.
+
+Updates run in the server of this app, so you can close the page, but not the app.
 
 You can also ask for updates in Prompt, for example "update WordPress and all plugins".
 
 ## Search Console
 
-The dashboard compares the last 28 complete days with the 28 days before: clicks, impressions, CTR, average position, top queries, and top pages. Prompt can read the same data for other periods.
+The dashboard of a site compares the last 28 complete days with the 28 days before: clicks, impressions, CTR, average position, top queries, and top pages. Prompt can read the same data for other periods.
 
 The connector reads this data through Site Kit, so this app needs no Google login of its own, and the Google token stays in WordPress. Site Kit keeps one Google connection per WordPress user, so connect the site here with the administrator who set up Site Kit.
 
 The connector uses internal classes of Site Kit, because Site Kit's own API does not accept Application Passwords. It was tested with Site Kit 1.194.0. A later Site Kit release could break it; the dashboard then shows the error.
 
+### Index status
+
+"Cek indeks" on the "SEO" page asks Google for every published page whether it is in the index, and why not. It takes about a second per page, and goes on when you close the page. Google allows 2,000 checks a day. The last complete result stays visible until the new one is ready.
+
+While the app runs, it also checks every site once a week. The chart shows the result of every complete check.
+
 ## SEO with Rank Math
 
-The site page shows the score of the last Rank Math site audit, its problems, and the published content with the lowest scores. "Jalankan audit" runs the audit again. As in Rank Math itself, this sends the site address to rankmath.com.
+The "SEO" page of a site shows the score of the last Rank Math site audit, its problems, and the published content with the lowest scores. "Jalankan audit" runs the audit again. As in Rank Math itself, this sends the site address to rankmath.com.
+
+"Perbaiki dengan Claude" lists the content with a score of 80 or less. Claude writes a title, description and focus keyword for the ones you select. Nothing is saved until you check the texts and press "Simpan".
+
+### Rapikan konten
+
+This page helps when many pages compete for the same search:
+
+- **Tag pages**: gives all tag pages `noindex` and takes them out of the sitemap, or undoes that. Visitors can still open them. It also clears the LiteSpeed cache.
+- **Similar posts**: Claude reads the title and the start of every post, and the search data if there is any, and proposes which posts answer the same search. Nothing changes until you press "Gabungkan". The merged posts then become drafts, and their addresses redirect (301) to the main post through the Redirections module of Rank Math. "Kembalikan" publishes a merged post at its old address again.
+
+Merging does not move text. "Lengkapi isinya dulu" opens Prompt with a request to add the missing parts to the main post, which you can read before you send it.
 
 In Prompt, Claude can use the abilities Rank Math offers over MCP (audit, scores, redirections, 404 logs, settings, and more). This app adds a tool that saves the SEO title, meta description, and focus keyword of a post. Rank Math recalculates a post's score only when you open and save the post in its editor.
 
 ## Security with All-In-One Security
 
-The site page shows the security score, the protections that are off, the locked IP addresses, and the failed logins of the last 7 days. You can unlock an address there or through Prompt. Change the settings themselves in wp-admin.
+The dashboard of a site shows the security score, the protections that are off, the locked IP addresses, and the failed logins of the last 7 days. You can unlock an address there or through Prompt. Change the settings themselves in wp-admin.
 
 Keep these three off, because they lock this app out of the site:
 
@@ -64,20 +98,47 @@ Keep these three off, because they lock this app out of the site:
 
 All-In-One Security has no API, so the connector uses its internal classes. It was tested with version 5.5.1.
 
+## Articles with Turnau and Shortsmith
+
+The dashboard of a site shows what both plugins are doing, their limits, and their newest keywords or videos with the articles.
+
+- Turnau: add keywords to the queue or as ideas, and start one article.
+- Shortsmith: write the articles of one video or of the waiting videos, and look for new videos.
+
+Prompt can do the same. Writing runs in the background on the site with WP-Cron and uses the AI key and token budget of the plugin. The settings of the plugin decide whether an article becomes a draft, gets scheduled, or goes live at once. Change those settings in wp-admin.
+
+The connector uses internal classes of both plugins. It was tested with Turnau 0.4.1 and Shortsmith 0.23.0. After renaming a class or method in those plugins, check `includes/turnau.php` and `includes/shortsmith.php` in the connector.
+
 ## How Prompt works
 
 The server runs the `claude` installed on this computer, with the login and model from `~/.claude/settings.json`. It does not use your Claude Code hooks, plugins, permission rules, or built-in tools. Claude runs with permissions bypassed (like `--dangerously-skip-permissions`), so changes to the site happen at once, without a confirmation. It can only use the tools of the site, not the files or terminal of this computer.
 
-You can choose a different model for this app on the dashboard. That choice is stored in the database and overrides `WP_MANAGE_MODEL` in `.env`.
+A prompt goes on when you leave the page. Only "Hentikan" or closing the app stops it.
+
+You can choose a different model for this app on the main dashboard. That choice is stored in the database and overrides `WP_MANAGE_MODEL` in `.env`.
+
+### Designing pages with Elementor
+
+Claude can only build and edit page content when the Atomic Editor of Elementor is on. Turn it on under "Pengaturan" of the site, or ask for it in Prompt. This needs Elementor MCP, but not the connector. Turning it off can break pages that were built with it. Most classic widgets cannot be edited this way.
+
+When Claude changes an Elementor page, a preview appears beside the chat, at desktop or phone width. "Terbitkan" and "Batalkan" send a prompt that publishes the page or undoes the last request. Changes to a page that is already live stay hidden from visitors until you publish them.
+
+The connector corrects the preview links of Elementor, which otherwise can show an old state and store unpublished changes in the cache of the live page. It was tested with Elementor 4.4.6.
+
+## Monitoring
+
+While the app runs, it opens every site every 5 minutes. The main dashboard shows when a site is down, and the history of the site keeps every outage. When this computer is off or offline, nothing is checked.
 
 ## Security
 
 - The app has no login and only accepts connections from this computer. Do not expose it to the internet.
-- Application Passwords are stored unencrypted in `data/wp-manage.db`, which only your user account can read.
+- Application Passwords are encrypted in `data/wp-manage.db`. The key is in `~/.config/wp-manage/key` (or `WP_MANAGE_KEY_FILE`), so a copy of the database alone is useless. Someone with access to your user account can read both. If you move the app to another computer, copy the key too, or enter the passwords again.
 - Your prompts, and the site content and search data the AI reads, are sent to the service your Claude Code uses.
 - A prompt can change, publish, or delete site content, and update WordPress and plugins, right away. Keep backups, and try it on a staging site first.
-- The app does not make a backup before an update.
+- The app does not make a backup of a site before an update.
 
 ## Database
+
+"Backup data aplikasi" on the main dashboard downloads the database as one SQLite file, and restores such a file. It holds the sites, chats, history and settings of this app, not the content of the sites. A restore first saves the current data in `data/backups` (or `WP_MANAGE_BACKUP_DIR`), which keeps the last five. Backups of older versions of this app are upgraded. The encryption key is not in the file.
 
 The schema is in `server/schema.ts`. After changing it, run `pnpm db:generate`. Migrations are applied when the server starts.

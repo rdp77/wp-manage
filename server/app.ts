@@ -1,26 +1,31 @@
-import { and, desc, eq } from 'drizzle-orm'
+import { and, desc, eq, inArray } from 'drizzle-orm'
 import { type Context, Hono } from 'hono'
 import { streamSSE } from 'hono/streaming'
 import { z } from 'zod'
 import type { SiteView } from '../shared/types.ts'
-import { forgetSession, runChat, viewChat } from './chat.ts'
+import { recordRequests } from './activity.ts'
+import { createBackup, restoreBackup } from './backup.ts'
+import {
+  followChat,
+  forgetSession,
+  isAnyChatRunning,
+  isChatRunning,
+  startChat,
+  stopChat,
+  viewChat,
+} from './chat.ts'
 import { getClaudeSettings, listModels, setModel } from './claude.ts'
 import * as connector from './connector.ts'
 import { connectorZip } from './connector-zip.ts'
 import { db } from './db.ts'
+import { body, findSite, HttpError } from './http.ts'
 import { withTools } from './mcp.ts'
+import { forgetReports, getOverview } from './reports.ts'
 import { chats, type Site, sites } from './schema.ts'
-import { getSearchReport } from './search-console.ts'
 import { siteInput } from './site-input.ts'
+import { siteRoutes } from './site-routes.ts'
+import { getUpdateJob, isUpdating, startUpdates } from './updates.ts'
 import { WordPressError } from './wordpress.ts'
-
-class HttpError extends Error {
-  readonly status: 400 | 403 | 404 | 409
-  constructor(status: 400 | 403 | 404 | 409, message: string) {
-    super(message)
-    this.status = status
-  }
-}
 
 const LOCAL_NAMES = new Set(['localhost', '127.0.0.1', '[::1]'])
 
@@ -54,15 +59,7 @@ app.use('/api/*', async (c, next) => {
   await next()
 })
 
-const body = async <T extends z.ZodType>(c: Context, schema: T) =>
-  schema.parse(await c.req.json().catch(() => null))
-
-function findSite(c: Context): Site {
-  const id = Number(c.req.param('siteId'))
-  const site = db.select().from(sites).where(eq(sites.id, id)).get()
-  if (!site) throw new HttpError(404, 'Situs tidak ditemukan.')
-  return site
-}
+app.use('/api/sites/*', recordRequests)
 
 function findChat(c: Context) {
   const site = findSite(c)
@@ -78,6 +75,11 @@ function findChat(c: Context) {
     .get()
   if (!chat) throw new HttpError(404, 'Percakapan tidak ditemukan.')
   return { site, chat }
+}
+
+function assertChatsIdle(owned: { id: number }[]) {
+  if (owned.some(({ id }) => isChatRunning(id)))
+    throw new HttpError(409, 'Claude masih bekerja. Hentikan dulu prompt-nya.')
 }
 
 // Never includes the application password.
@@ -105,6 +107,22 @@ app.get('/api/connector.zip', (c) => {
   return c.body(connectorZip())
 })
 
+app.get('/api/backup.db', (c) => {
+  const day = new Date().toISOString().slice(0, 10)
+  c.header('Content-Type', 'application/vnd.sqlite3')
+  c.header('Content-Disposition', `attachment; filename="wp-manage-${day}.db"`)
+  return c.body(createBackup())
+})
+
+app.post('/api/restore', async (c) => {
+  // The file, as base64.
+  const { file } = await body(c, z.object({ file: z.string().min(1) }))
+  if (isAnyChatRunning())
+    throw new HttpError(409, 'Tunggu sampai prompt yang berjalan selesai.')
+  if (isUpdating()) throw new HttpError(409, 'Tunggu sampai update selesai.')
+  return c.json(restoreBackup(Buffer.from(file, 'base64')))
+})
+
 app.get('/api/claude', (c) => c.json(getClaudeSettings()))
 
 app.get('/api/claude/models', async (c) => c.json(await listModels()))
@@ -115,6 +133,20 @@ app.put('/api/claude', async (c) => {
     throw new HttpError(400, 'Model ini tidak tersedia di Claude Code.')
   setModel(model)
   return c.json(getClaudeSettings())
+})
+
+app.get('/api/overview', (c) => c.json(getOverview()))
+
+app.get('/api/updates', (c) => c.json(getUpdateJob()))
+
+app.post('/api/updates', async (c) => {
+  const { siteIds } = await body(
+    c,
+    z.object({ siteIds: z.array(z.number().int()).min(1) }),
+  )
+  const chosen = db.select().from(sites).where(inArray(sites.id, siteIds)).all()
+  if (!chosen.length) throw new HttpError(404, 'Situs tidak ditemukan.')
+  return c.json(startUpdates(chosen), 202)
 })
 
 app.get('/api/recent-chats', (c) =>
@@ -166,6 +198,7 @@ app.put('/api/sites/:siteId', async (c) => {
     appPassword: input.appPassword || site.appPassword,
   }
   await connector.checkConnection(changed)
+  if (input.url !== site.url) forgetReports(site)
   return c.json(
     viewSite(
       db
@@ -181,67 +214,14 @@ app.put('/api/sites/:siteId', async (c) => {
 app.delete('/api/sites/:siteId', async (c) => {
   const site = findSite(c)
   const owned = db.select().from(chats).where(eq(chats.siteId, site.id)).all()
+  assertChatsIdle(owned)
+  if (isUpdating()) throw new HttpError(409, 'Tunggu sampai update selesai.')
   await Promise.all(owned.map(forgetSession))
   db.delete(sites).where(eq(sites.id, site.id)).run()
   return c.json({})
 })
 
-app.get('/api/sites/:siteId/status', async (c) =>
-  c.json(
-    await connector.getStatus(findSite(c), c.req.query('refresh') === '1'),
-  ),
-)
-
-app.get('/api/sites/:siteId/search-console', async (c) =>
-  c.json(await getSearchReport(findSite(c))),
-)
-
-app.get('/api/sites/:siteId/seo', async (c) =>
-  c.json(await connector.getSeo(findSite(c))),
-)
-
-app.post('/api/sites/:siteId/seo-audit', async (c) =>
-  c.json(await connector.getSeo(findSite(c), true)),
-)
-
-app.get('/api/sites/:siteId/security', async (c) =>
-  c.json(await connector.getSecurity(findSite(c))),
-)
-
-app.post('/api/sites/:siteId/unlock-ip', async (c) => {
-  const { ip } = await body(c, z.object({ ip: z.string().min(1) }))
-  await connector.unlockIp(findSite(c), ip)
-  return c.json({})
-})
-
-app.post('/api/sites/:siteId/update-core', async (c) =>
-  c.json(await connector.updateCore(findSite(c))),
-)
-
-app.post('/api/sites/:siteId/upgrade-database', async (c) => {
-  await connector.upgradeDatabase(findSite(c))
-  return c.json({})
-})
-
-const pluginInput = z.object({ plugin: z.string().min(1) })
-
-app.post('/api/sites/:siteId/update-plugin', async (c) => {
-  const { plugin } = await body(c, pluginInput)
-  await connector.updatePlugin(findSite(c), plugin)
-  return c.json({})
-})
-
-app.post('/api/sites/:siteId/plugin-active', async (c) => {
-  const input = await body(c, pluginInput.extend({ active: z.boolean() }))
-  await connector.setPluginActive(findSite(c), input.plugin, input.active)
-  return c.json({})
-})
-
-app.post('/api/sites/:siteId/plugin-auto-update', async (c) => {
-  const input = await body(c, pluginInput.extend({ enabled: z.boolean() }))
-  await connector.setPluginAutoUpdate(findSite(c), input.plugin, input.enabled)
-  return c.json({})
-})
+app.route('/api/sites/:siteId', siteRoutes)
 
 app.get('/api/sites/:siteId/tools', async (c) =>
   c.json(await withTools(findSite(c), async (tools) => [...tools.keys()])),
@@ -278,6 +258,7 @@ app.get('/api/sites/:siteId/chats/:chatId', (c) =>
 
 app.delete('/api/sites/:siteId/chats/:chatId', async (c) => {
   const { chat } = findChat(c)
+  assertChatsIdle([chat])
   await forgetSession(chat)
   db.delete(chats).where(eq(chats.id, chat.id)).run()
   return c.json({})
@@ -286,17 +267,26 @@ app.delete('/api/sites/:siteId/chats/:chatId', async (c) => {
 app.post('/api/sites/:siteId/chats/:chatId/run', async (c) => {
   const { site, chat } = findChat(c)
   const { text } = await body(c, z.object({ text: promptText }))
+  startChat(chat, site, text)
+  return c.json({}, 202)
+})
+
+app.get('/api/sites/:siteId/chats/:chatId/events', (c) => {
+  const { chat } = findChat(c)
   return streamSSE(c, async (stream) => {
-    const abort = new AbortController()
-    stream.onAbort(() => abort.abort())
-    await runChat(
-      chat,
-      site,
-      text,
+    const left = new AbortController()
+    stream.onAbort(() => left.abort())
+    await followChat(
+      chat.id,
       (event) => stream.writeSSE({ data: JSON.stringify(event) }),
-      abort.signal,
+      left.signal,
     )
   })
+})
+
+app.post('/api/sites/:siteId/chats/:chatId/stop', (c) => {
+  stopChat(findChat(c).chat.id)
+  return c.json({})
 })
 
 app.all('/api/*', () => {
