@@ -18,7 +18,14 @@ import {
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 
-/** The scrolling area of every page except the chat. */
+/**
+ * The scrolling area of every page except the chat. `relative` keeps hidden
+ * text (`sr-only`) inside it, which otherwise gives the window a second scrollbar.
+ */
+function ScrollArea({ children }: { children: ReactNode }) {
+  return <div className="relative h-full overflow-y-auto">{children}</div>
+}
+
 export function Page({
   title,
   description,
@@ -31,7 +38,7 @@ export function Page({
   children: ReactNode
 }) {
   return (
-    <div className="h-full overflow-y-auto">
+    <ScrollArea>
       <div className="mx-auto flex max-w-4xl flex-col gap-6 p-4 md:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 flex-col gap-1">
@@ -46,7 +53,7 @@ export function Page({
         </div>
         {children}
       </div>
-    </div>
+    </ScrollArea>
   )
 }
 
@@ -122,15 +129,17 @@ export function LoadError({ error }: ErrorComponentProps) {
 
 export function Loading() {
   return (
-    <div
-      role="status"
-      aria-label="Memuat"
-      className="mx-auto flex max-w-4xl flex-col gap-6 p-4 md:p-8"
-    >
-      <Skeleton className="h-8 w-48" />
-      <Skeleton className="h-24" />
-      <Skeleton className="h-64" />
-    </div>
+    <ScrollArea>
+      <div
+        role="status"
+        aria-label="Memuat"
+        className="mx-auto flex max-w-4xl flex-col gap-6 p-4 md:p-8"
+      >
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-24" />
+        <Skeleton className="h-64" />
+      </div>
+    </ScrollArea>
   )
 }
 

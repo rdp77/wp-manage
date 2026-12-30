@@ -64,10 +64,18 @@ You can also ask for updates in Prompt, for example "update WordPress and all pl
 The "Backup" page of a site makes a complete backup: WordPress, themes, plugins, media and the database. It needs connector 1.8.0.
 
 - The connector only reads. This app downloads everything, compresses it, and reads the result back to check it, so the hosting needs no extra room.
-- **Compression**: fast, high or maximum (zstd 3, 12 or 19), or smallest (LZMA2 with [7-Zip](https://www.7-zip.org), which must be installed on this computer, also to restore). On WordPress with plugins, smallest was 8% smaller than maximum, in 2.5 times the time, with about 1.5 GB of memory. Images and videos hardly get smaller. The result is a normal `.tar.zst` or `.tar.xz` file, which `tar` can open too.
+- **Compression**: see the table. Images and videos hardly get smaller. Every backup is read back and checked, whatever the method, and backups of all methods stay restorable when you choose another one.
 - **Places**: `data/sites` on this computer (or `WP_MANAGE_SITE_BACKUP_DIR`), S3, or both. S3 also means services with the same API, such as Cloudflare R2 or MinIO.
 - **Maximum number**: after a good backup, the oldest ones above the limit are deleted, in each place by itself.
 - **Schedule**: every day or week, while the app runs.
+
+| Compression   | Method  | Size    | Time  | Needs on this computer, also to restore                                                       |
+| ------------- | ------- | ------- | ----- | --------------------------------------------------------------------------------------------- |
+| Maksimal      | zstd 19 | 59.2 MB | 40 s  | Nothing                                                                                       |
+| Sangat tinggi | LZMA2   | 54.7 MB | 101 s | [7-Zip](https://www.7-zip.org), 1.5 GB memory                                                 |
+| Paling kecil  | zpaq 4  | 51.7 MB | 123 s | [zpaq](https://mattmahoney.net/dc/zpaq.html), 1.7 GB memory, disk space for the unpacked site |
+
+Measured with WordPress and six plugins, 312 MB. "Cepat" and "Tinggi" are zstd 3 and 12. A zpaq backup takes as long to read as to make, and a restore reads it twice.
 
 Left out are caches, the folders of other backup plugins, links, and folders next to WordPress that do not belong to it. Multisite, and a `wp-content` in another place, are not supported.
 
