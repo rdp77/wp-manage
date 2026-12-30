@@ -2,6 +2,7 @@ import {
   createRootRoute,
   Link,
   Outlet,
+  useMatch,
   useParams,
 } from '@tanstack/react-router'
 import { cn } from 'cn'
@@ -15,8 +16,16 @@ const PAGES = [
   { to: '/sites/$siteId/updates', label: 'Updates' },
   { to: '/sites/$siteId/prompt', label: 'Prompt' },
   { to: '/sites/$siteId/seo', label: 'SEO' },
-  { to: '/sites/$siteId/turnau', label: 'Turnau' },
-  { to: '/sites/$siteId/shortsmith', label: 'Shortsmith' },
+] as const
+
+/** Only for sites that have the plugin. */
+const PLUGIN_PAGES = [
+  { to: '/sites/$siteId/turnau', label: 'Turnau', mainFile: 'turnau.php' },
+  {
+    to: '/sites/$siteId/shortsmith',
+    label: 'Shortsmith',
+    mainFile: 'shortsmith.php',
+  },
 ] as const
 
 /** Only an icon on a phone, where the menu has little room. */
@@ -27,6 +36,12 @@ const TOOLS = [
 
 function Root() {
   const { siteId } = useParams({ strict: false })
+  const site = useMatch({ from: '/sites/$siteId', shouldThrow: false })
+  const installed = site?.loaderData?.contentPlugins ?? []
+  const pages = [
+    ...PAGES,
+    ...PLUGIN_PAGES.filter(({ mainFile }) => installed.includes(mainFile)),
+  ]
   return (
     <div className="flex h-dvh flex-col">
       <header className="shrink-0 border-b">
@@ -47,7 +62,7 @@ function Root() {
               aria-label="Site menu"
               className="flex flex-wrap justify-end py-1 sm:gap-1"
             >
-              {PAGES.map(({ to, label }) => (
+              {pages.map(({ to, label }) => (
                 <Link
                   key={to}
                   to={to}

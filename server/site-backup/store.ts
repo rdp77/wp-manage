@@ -38,6 +38,12 @@ const EXTENSIONS = { 3: 'zst', 12: 'zst', 19: 'zst', lzma: 'xz', zpaq: 'zpaq' }
 export const newBackupName = (level: BackupSettings['level']) =>
   `${new Date().toISOString().slice(0, 19).replace('T', '_').replaceAll(':', '-')}Z.tar.${EXTENSIONS[level]}`
 
+/** The program a backup needs, or a level of zstd. */
+export function levelOf(name: string): BackupSettings['level'] {
+  if (name.endsWith('.xz')) return 'lzma'
+  return name.endsWith('.zpaq') ? 'zpaq' : 3
+}
+
 /** Null for files that are not finished backups. */
 function readDate(name: string) {
   const [, day, hours, minutes, seconds] = NAME.exec(name) ?? []

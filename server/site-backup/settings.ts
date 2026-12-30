@@ -1,11 +1,10 @@
 import { z } from 'zod'
-import type { BackupSettings } from '../../shared/types.ts'
+import type { BackupSettingsView } from '../../shared/types.ts'
 import { HttpError } from '../http.ts'
 import { decrypt, encrypt } from '../secrets.ts'
 import { readSetting, writeSetting } from '../settings.ts'
+import { assertLevelWorks, missingPrograms } from './programs.ts'
 import { createS3 } from './s3.ts'
-import { findSevenZip } from './seven-zip.ts'
-import { assertZpaq } from './zpaq.ts'
 
 const required = (message: string) => z.string().trim().min(1, message)
 
@@ -63,8 +62,9 @@ export function readBackupSettings(): Stored {
   return text ? backupSettingsInput.parse(JSON.parse(text)) : DEFAULTS
 }
 
-export function viewBackupSettings(): BackupSettings {
-  const { s3, ...settings } = readBackupSettings()
+export function viewBackupSettings(): BackupSettingsView {
+  const { s3, ...stored } = readBackupSettings()
+  const settings = { ...stored, missingPrograms: missingPrograms() }
   if (!s3) return { ...settings, s3 }
   const { secretAccessKey: _, ...visible } = s3
   return { ...settings, s3: visible }
@@ -80,8 +80,7 @@ function completeS3(s3: S3Access): S3Access {
 }
 
 export async function saveBackupSettings(input: Stored) {
-  if (input.level === 'lzma') findSevenZip()
-  if (input.level === 'zpaq') assertZpaq()
+  assertLevelWorks(input.level)
   const s3 = input.s3 && completeS3(input.s3)
   if (input.destination !== 'local') {
     if (!s3) throw new HttpError(400, 'Enter the S3 details first.')

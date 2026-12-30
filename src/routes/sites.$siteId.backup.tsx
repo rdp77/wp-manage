@@ -5,6 +5,7 @@ import { useBackupJob } from '@/backup-job'
 import { BackupItem } from '@/components/backup-item'
 import { BackupJobCard } from '@/components/backup-job-card'
 import { BackupSettingsCard } from '@/components/backup-settings-card'
+import { MissingPrograms } from '@/components/missing-programs'
 import { ErrorNote, Page } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import {
@@ -18,13 +19,14 @@ import { ItemGroup } from '@/components/ui/item'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatBytes, formatCount } from '@/format'
 import type {
-  BackupSettings,
+  BackupProgram,
+  BackupSettingsView,
   SiteBackup,
   SiteBackups,
 } from '../../shared/types'
 
 export const Route = createFileRoute('/sites/$siteId/backup')({
-  loader: () => api<BackupSettings>('GET', '/backup-settings'),
+  loader: () => api<BackupSettingsView>('GET', '/backup-settings'),
   component: Backup,
 })
 const siteRoute = getRouteApi('/sites/$siteId')
@@ -40,6 +42,10 @@ function Backup() {
   )
   const { busy, error, run } = useAction()
   const disabled = running || busy !== null
+  // The chosen compression, when its program is gone.
+  const missing = settings.missingPrograms.filter(
+    (program) => program === settings.level,
+  )
 
   return (
     <Page
@@ -47,13 +53,18 @@ function Backup() {
       description={site.name}
       actions={
         <Button
-          disabled={disabled}
+          disabled={disabled || missing.length > 0}
           onClick={() => run('start', () => start(`${path}/backups`))}
         >
           Back up now
         </Button>
       }
     >
+      <MissingPrograms
+        title="Backups cannot run with the chosen compression"
+        programs={missing}
+        onRetry={() => router.invalidate()}
+      />
       <ErrorNote>{error}</ErrorNote>
       {job && running && job.siteId !== site.id && (
         <p role="status" className="text-muted-foreground text-sm">
@@ -83,6 +94,7 @@ function Backup() {
           {result && 'data' in result && (
             <BackupList
               {...result.data}
+              missingPrograms={settings.missingPrograms}
               disabled={disabled}
               onRestore={(name, parts) =>
                 run('start', () =>
@@ -101,6 +113,7 @@ function Backup() {
       </Card>
       <BackupSettingsCard
         settings={settings}
+        onRetry={() => router.invalidate()}
         onSaved={async () => {
           await router.invalidate()
           reload()
@@ -113,10 +126,12 @@ function Backup() {
 function BackupList({
   backups,
   s3Error,
+  missingPrograms,
   disabled,
   onRestore,
   onDelete,
 }: SiteBackups & {
+  missingPrograms: BackupProgram[]
   disabled: boolean
   onRestore: (
     name: string,
@@ -142,6 +157,7 @@ function BackupList({
               <BackupItem
                 key={backup.name}
                 backup={backup}
+                missingPrograms={missingPrograms}
                 disabled={disabled}
                 onRestore={(parts) => onRestore(backup.name, parts)}
                 onDelete={() => onDelete(backup.name)}

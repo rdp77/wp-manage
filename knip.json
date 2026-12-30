@@ -1,5 +1,4 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignore": [".agents/**", "src/components/ui/**", "src/lib/utils.ts"],
-  "ignoreBinaries": ["zpaq"]
+  "ignore": [".agents/**", "src/components/ui/**", "src/lib/utils.ts"]
 }

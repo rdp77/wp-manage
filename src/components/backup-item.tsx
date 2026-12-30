@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { PROGRAMS } from '@/components/missing-programs'
 import { ConfirmButton } from '@/components/page'
 import {
   AlertDialog,
@@ -29,22 +30,29 @@ import {
   ItemTitle,
 } from '@/components/ui/item'
 import { formatBytes, formatTime } from '@/format'
-import type { SiteBackup } from '../../shared/types'
+import type { BackupProgram, SiteBackup } from '../../shared/types'
 
 export type RestoreParts = { files: boolean; database: boolean }
 
+const EXTENSIONS = { lzma: '.xz', zpaq: '.zpaq' }
+
 export function BackupItem({
   backup,
+  missingPrograms,
   disabled,
   onRestore,
   onDelete,
 }: {
   backup: SiteBackup
+  missingPrograms: BackupProgram[]
   disabled: boolean
   onRestore: (parts: RestoreParts) => void
   onDelete: () => void
 }) {
   const time = formatTime(backup.createdAt)
+  const missing = missingPrograms.find((program) =>
+    backup.name.endsWith(EXTENSIONS[program]),
+  )
   return (
     <Item variant="outline" role="listitem">
       <ItemContent className="min-w-48">
@@ -53,10 +61,18 @@ export function BackupItem({
           {backup.local && <Badge variant="secondary">Computer</Badge>}
           {backup.s3 && <Badge variant="secondary">S3</Badge>}
         </ItemTitle>
-        <ItemDescription>{formatBytes(backup.size)}</ItemDescription>
+        <ItemDescription>
+          {formatBytes(backup.size)}
+          {missing &&
+            `. Install ${PROGRAMS[missing].name} on this computer to restore it.`}
+        </ItemDescription>
       </ItemContent>
       <ItemActions className="flex-wrap">
-        <RestoreButton time={time} disabled={disabled} onRestore={onRestore} />
+        <RestoreButton
+          time={time}
+          disabled={disabled || missing !== undefined}
+          onRestore={onRestore}
+        />
         <ConfirmButton
           variant="ghost"
           size="sm"

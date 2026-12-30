@@ -306,9 +306,12 @@ export type Activity = {
   createdAt: string
 }
 
+/** Compression by another program: LZMA by 7-Zip, or zpaq. */
+export type BackupProgram = 'lzma' | 'zpaq'
+
 export type BackupSettings = {
-  /** A level of zstd, or a smaller and slower format: LZMA by 7-Zip, or zpaq. */
-  level: 3 | 12 | 19 | 'lzma' | 'zpaq'
+  /** A level of zstd, or a smaller and slower format. */
+  level: 3 | 12 | 19 | BackupProgram
   destination: 'local' | 's3' | 'both'
   schedule: 'off' | 'daily' | 'weekly'
   /** How many backups of a site stay in each place. */
@@ -321,6 +324,11 @@ export type BackupSettings = {
     folder: string
     accessKeyId: string
   } | null
+}
+
+/** With the programs that are not installed on this computer. */
+export type BackupSettingsView = BackupSettings & {
+  missingPrograms: BackupProgram[]
 }
 
 export type SiteBackup = {

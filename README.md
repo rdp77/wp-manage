@@ -73,6 +73,8 @@ The "Backup" page of a site makes a complete backup: WordPress, themes, plugins,
 | Very high   | LZMA2   | 54.7 MB | 101 s | [7-Zip](https://www.7-zip.org), 1.5 GB memory                                                 |
 | Smallest    | zpaq 4  | 51.7 MB | 123 s | [zpaq](https://mattmahoney.net/dc/zpaq.html), 1.7 GB memory, disk space for the unpacked site |
 
+The page says when 7-Zip or zpaq is not installed on this computer, and how to install it. Until then you cannot choose that compression, or restore a backup made with it.
+
 Measured with WordPress and six plugins, 312 MB. "Fast" and "High" are zstd 3 and 12. A zpaq backup takes as long to read as to make, and a restore reads it twice.
 
 Left out are caches, the folders of other backup plugins, links, and folders next to WordPress that do not belong to it. Multisite, and a `wp-content` in another place, are not supported.
@@ -128,7 +130,7 @@ All-In-One Security has no API, so the connector uses its internal classes. It w
 
 ## Articles with Turnau and Shortsmith
 
-Each plugin has its own page in the menu of a site. It shows what the plugin is doing, its limits, and its newest keywords or videos with the articles.
+Each plugin has its own page in the menu of a site. The menu shows it only when the plugin is installed. When it is installed but not active, you can activate it on that page. It shows what the plugin is doing, its limits, and its newest keywords or videos with the articles.
 
 - Turnau: add keywords to the queue or as ideas, and start one article.
 - Shortsmith: write the articles of one video or of the waiting videos, and look for new videos.

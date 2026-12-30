@@ -18,6 +18,7 @@ import {
 import { ItemGroup } from '@/components/ui/item'
 import { Spinner } from '@/components/ui/spinner'
 import { formatTime } from '@/format'
+import { useMenuUpdate } from '@/installed-plugins'
 import { countUpdates, updatablePlugins } from '@/site-status'
 import { BACKUP, describeUpdates, useUpdateJob } from '@/updates'
 import type { SiteStatus, UpdateItem } from '../../shared/types'
@@ -31,6 +32,7 @@ const siteRoute = getRouteApi('/sites/$siteId')
 
 function Updates() {
   const status = Route.useLoaderData()
+  useMenuUpdate(status)
   return status ? <UpdateList status={status} /> : <ConnectorMissing />
 }
 

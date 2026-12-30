@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import {
   createReadStream,
@@ -9,30 +9,23 @@ import {
 } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { pipeline } from 'node:stream/promises'
-import { WordPressError as UserError } from '../wordpress.ts'
+import { requireCommand } from './programs.ts'
 
 const TAR = 'backup.tar'
 const ARCHIVE = 'backup.zpaq'
 export const TEMPORARY = 'zpaq-'
-
-export function assertZpaq() {
-  if (spawnSync('zpaq').error)
-    throw new UserError(
-      'This compression needs zpaq, which is not installed on this computer. On Ubuntu: sudo apt install zpaq.',
-    )
-}
 
 /**
  * Unlike the others, zpaq cannot work on a stream. So it gets a folder beside the backup,
  * where there is room, and not in /tmp, which can be in memory.
  */
 function createFolder(file: string, signal: AbortSignal) {
-  assertZpaq()
+  const command = requireCommand('zpaq')
   const folder = mkdtempSync(join(dirname(file), TEMPORARY))
   return {
     path: (name: string) => join(folder, name),
     async run(...args: string[]) {
-      const child = spawn('zpaq', args, {
+      const child = spawn(command, args, {
         cwd: folder,
         stdio: 'ignore',
         signal,

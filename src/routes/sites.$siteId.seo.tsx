@@ -25,6 +25,7 @@ function Seo() {
         path="seo"
         stored={stored}
         plugin="Rank Math"
+        mainFile="rank-math.php"
         purpose="The SEO scores and fixes on this page use the Rank Math plugin."
         installPath="plugin-install.php?s=rank%20math&tab=search"
         description="SEO scores of the site and its content."

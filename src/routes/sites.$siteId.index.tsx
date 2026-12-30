@@ -19,6 +19,7 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useMenuUpdate } from '@/installed-plugins'
 import type {
   Activity,
   ChatSummary,
@@ -88,6 +89,7 @@ function SiteData({
     `/sites/${site.id}/status`,
     stored.status,
   )
+  useMenuUpdate(result && 'data' in result ? result.data : null)
   if (result && 'data' in result && !result.data)
     return (
       <ConnectorNotice

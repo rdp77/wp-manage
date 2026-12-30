@@ -18,8 +18,9 @@ function Shortsmith() {
         site={site}
         path="shortsmith"
         plugin="Shortsmith"
-        purpose="This page uses the Shortsmith plugin, which writes articles from YouTube Shorts. Install or activate it on the site."
-        installPath="plugins.php"
+        mainFile="shortsmith.php"
+        purpose="This page uses the Shortsmith plugin, which writes articles from YouTube Shorts."
+        installPath="plugin-install.php"
         title="Articles"
         description="Written from YouTube Shorts."
       >

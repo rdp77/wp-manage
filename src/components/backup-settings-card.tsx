@@ -1,5 +1,6 @@
 import { type ComponentProps, type ReactNode, useState } from 'react'
 import { api, useAction } from '@/api'
+import { MissingPrograms } from '@/components/missing-programs'
 import { ErrorNote } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import {
@@ -20,15 +21,21 @@ import {
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Spinner } from '@/components/ui/spinner'
-import type { BackupSettings } from '../../shared/types'
+import type {
+  BackupProgram,
+  BackupSettings,
+  BackupSettingsView,
+} from '../../shared/types'
 
 /** Settings for the backups of all sites. */
 export function BackupSettingsCard({
   settings,
   onSaved,
+  onRetry,
 }: {
-  settings: BackupSettings
+  settings: BackupSettingsView
   onSaved: () => unknown
+  onRetry: () => unknown
 }) {
   const [destination, setDestination] = useState(settings.destination)
   const [saved, setSaved] = useState(false)
@@ -66,12 +73,16 @@ export function BackupSettingsCard({
                 <NativeSelectOption value={3}>Fast</NativeSelectOption>
                 <NativeSelectOption value={12}>High</NativeSelectOption>
                 <NativeSelectOption value={19}>Maximum</NativeSelectOption>
-                <NativeSelectOption value="lzma">
-                  Very high (7-Zip)
-                </NativeSelectOption>
-                <NativeSelectOption value="zpaq">
-                  Smallest (zpaq)
-                </NativeSelectOption>
+                <ProgramOption
+                  program="lzma"
+                  label="Very high (7-Zip)"
+                  settings={settings}
+                />
+                <ProgramOption
+                  program="zpaq"
+                  label="Smallest (zpaq)"
+                  settings={settings}
+                />
               </Choice>
               <Choice
                 name="schedule"
@@ -114,6 +125,11 @@ export function BackupSettingsCard({
                 hint="The oldest ones are deleted after a new backup succeeds."
               />
             </div>
+            <MissingPrograms
+              title="Not every compression is available"
+              programs={settings.missingPrograms}
+              onRetry={onRetry}
+            />
             {destination !== 'local' && <S3Fields s3={settings.s3} />}
             <ErrorNote>{error}</ErrorNote>
             <div className="flex items-center gap-3">
@@ -202,6 +218,24 @@ function S3Fields({ s3 }: { s3: BackupSettings['s3'] }) {
         />
       </div>
     </FieldSet>
+  )
+}
+
+function ProgramOption({
+  program,
+  label,
+  settings: { level, missingPrograms },
+}: {
+  program: BackupProgram
+  label: string
+  settings: BackupSettingsView
+}) {
+  const missing = missingPrograms.includes(program)
+  return (
+    // The form leaves out a disabled option, so the present one stays enabled.
+    <NativeSelectOption value={program} disabled={missing && level !== program}>
+      {missing ? `${label}, not installed` : label}
+    </NativeSelectOption>
   )
 }
 

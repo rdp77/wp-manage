@@ -6,12 +6,14 @@ import type { Site } from '../schema.ts'
 import { lockSites } from '../site-lock.ts'
 import { WordPressError } from '../wordpress.ts'
 import { writeBackup } from './create.ts'
+import { assertLevelWorks } from './programs.ts'
 import { type Progress, progressOf } from './progress.ts'
 import { type RestoreParts, restoreSite } from './restore.ts'
 import { readBackupSettings } from './settings.ts'
 import {
   assertBackupName,
   fetchBackup,
+  levelOf,
   localFolder,
   newBackupName,
   removeLocal,
@@ -87,6 +89,7 @@ function describe(error: unknown) {
 export const startBackup = (site: Site, source: Activity['source'] = 'app') =>
   start(site, 'backup', source, async (progress) => {
     const { level, destination, keep } = readBackupSettings()
+    assertLevelWorks(level)
     const name = newBackupName(level)
     const file = join(localFolder(site), name)
     try {
@@ -119,6 +122,8 @@ async function sendToS3(site: Site, name: string, progress: Progress) {
 export function startRestore(site: Site, name: string, parts: RestoreParts) {
   assertBackupName(name)
   return start(site, 'restore', 'app', async (progress) => {
+    // Before a download from S3, which can take long.
+    assertLevelWorks(levelOf(name))
     const { file, temporary } = await fetchBackup(site, name, progress)
     try {
       await restoreSite(site, file, parts, progress)

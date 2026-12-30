@@ -18,8 +18,9 @@ function Turnau() {
         site={site}
         path="turnau"
         plugin="Turnau"
-        purpose="This page uses the Turnau plugin, which writes articles from a list of keywords. Install or activate it on the site."
-        installPath="plugins.php"
+        mainFile="turnau.php"
+        purpose="This page uses the Turnau plugin, which writes articles from a list of keywords."
+        installPath="plugin-install.php"
         title="Articles"
         description="Written from a list of keywords."
       >

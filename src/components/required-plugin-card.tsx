@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 import { useApi } from '@/api'
-import { ButtonLink } from '@/components/links'
+import { MissingPlugin } from '@/components/missing-plugin'
 import { isMissing, ReportCard } from '@/components/report-card'
-import { ConnectorNotice, SetupNotice } from '@/components/setup-notice'
+import { ConnectorNotice } from '@/components/setup-notice'
 import type { PluginReport, SiteView, Stored } from '../../shared/types'
 
 /** The report of a plugin that its page cannot do without. */
@@ -11,6 +11,7 @@ export function RequiredPluginCard<T>({
   path,
   stored,
   plugin,
+  mainFile,
   purpose,
   installPath,
   title = plugin,
@@ -22,6 +23,8 @@ export function RequiredPluginCard<T>({
   path: string
   stored?: Stored<PluginReport<T>>
   plugin: string
+  /** The PHP file of the plugin, without its folder. */
+  mainFile: string
   /** Shown when the plugin is missing. */
   purpose: string
   /** Where to get the plugin, below wp-admin. */
@@ -41,17 +44,14 @@ export function RequiredPluginCard<T>({
     return <ConnectorNotice feature={`${plugin} data`} onRetry={reload} />
   if (isMissing(result, 'plugin'))
     return (
-      <SetupNotice
-        title={`${plugin} is not active`}
-        action={
-          <ButtonLink href={`${site.url}/wp-admin/${installPath}`}>
-            Open plugins in wp-admin
-          </ButtonLink>
-        }
+      <MissingPlugin
+        site={site}
+        plugin={plugin}
+        mainFile={mainFile}
+        purpose={purpose}
+        installPath={installPath}
         onRetry={reload}
-      >
-        {purpose}
-      </SetupNotice>
+      />
     )
   return (
     <ReportCard title={title} description={description} result={result}>

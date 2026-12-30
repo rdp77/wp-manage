@@ -18,10 +18,11 @@ process.env.WP_MANAGE_SITE_BACKUP_DIR = join(dir, 'sites')
 const { createArchive, verifyArchive } = await import(
   './site-backup/archive.ts'
 )
-const { findSevenZip } = await import('./site-backup/seven-zip.ts')
-const { assertZpaq } = await import('./site-backup/zpaq.ts')
+const { missingPrograms } = await import('./site-backup/programs.ts')
 const { backUpWhenDue } = await import('./site-backup/schedule.ts')
-const { getBackupJob } = await import('./site-backup/job.ts')
+const { getBackupJob, startBackup, startRestore } = await import(
+  './site-backup/job.ts'
+)
 const { readBackupSettings, saveBackupSettings, viewBackupSettings } =
   await import('./site-backup/settings.ts')
 const { listBackups, localFolder, removeBackup, removeOldBackups } =
@@ -44,16 +45,6 @@ const site = db
   .returning()
   .get()
 
-function isInstalled(level: 3 | 'lzma' | 'zpaq') {
-  try {
-    if (level === 'lzma') findSevenZip()
-    if (level === 'zpaq') assertZpaq()
-    return true
-  } catch {
-    return false
-  }
-}
-
 const { signal } = new AbortController()
 const settings = {
   level: 3 as const,
@@ -65,15 +56,16 @@ const settings = {
 
 for (const level of [3, 'lzma', 'zpaq'] as const)
   test(`an archive (${level}) is read back whole, and a damaged one is refused`, async (t) => {
-    if (!isInstalled(level)) return t.skip('its program is missing')
+    if (missingPrograms().some((program) => program === level))
+      return t.skip('its program is missing')
     const file = join(dir, 'archive')
     const archive = createArchive(file, level, signal)
     // Larger than one block, and one file that became shorter while it was read.
-    const large = archive.open('files/besar.bin', 70 * 1024 * 1024)
+    const large = archive.open('files/large.bin', 70 * 1024 * 1024)
     for (let mb = 0; mb < 70; mb++)
       await large.write(Buffer.alloc(1024 * 1024, mb))
     await large.close()
-    const short = archive.open('files/é/pendek.txt', 10)
+    const short = archive.open('files/é/short.txt', 10)
     await short.write(Buffer.from('abc'))
     await short.close()
     await archive.finish({
@@ -88,7 +80,7 @@ for (const level of [3, 'lzma', 'zpaq'] as const)
     const manifest = await verifyArchive(file, signal, (count) => {
       bytes += count
     })
-    assert.equal(manifest.entries['files/é/pendek.txt'].size, 10)
+    assert.equal(manifest.entries['files/é/short.txt'].size, 10)
     assert.ok(bytes > 70 * 1024 * 1024)
 
     const content = readFileSync(file)
@@ -114,13 +106,13 @@ test('the oldest backups are deleted, and other files are left alone', async () 
   const names = ['01', '02', '03'].map(
     (day) => `2026-01-${day}_10-00-00Z.tar.${day === '02' ? 'xz' : 'zst'}`,
   )
-  for (const name of [...names, 'catatan.txt'])
+  for (const name of [...names, 'notes.txt'])
     writeFileSync(join(folder, name), 'x')
   await removeOldBackups(site, 2)
   assert.deepEqual(readdirSync(folder).sort(), [
     names[1],
     names[2],
-    'catatan.txt',
+    'notes.txt',
   ])
   const { backups } = await listBackups(site)
   assert.deepEqual(
@@ -165,4 +157,29 @@ test('a scheduled backup runs when the last one is too old', async () => {
   rmSync(join(localFolder(site), today))
   await backUpWhenDue(site)
   assert.match(getBackupJob()?.error ?? '', /Cannot reach/)
+})
+
+test('a missing program is reported, and stops a backup or restore at once', async (t) => {
+  const { PATH } = process.env
+  await saveBackupSettings(settings)
+  process.env.PATH = dir
+  t.after(() => {
+    process.env.PATH = PATH
+  })
+  assert.deepEqual(viewBackupSettings().missingPrograms, ['lzma', 'zpaq'])
+  await assert.rejects(
+    saveBackupSettings({ ...settings, level: 'lzma' }),
+    /needs 7-Zip/,
+  )
+  const name = '2026-01-04_10-00-00Z.tar.zpaq'
+  await startRestore(site, name, { files: true, database: true }).finished
+  assert.match(getBackupJob()?.error ?? '', /needs zpaq/)
+
+  // It was removed after the setting was saved.
+  writeFileSync(join(dir, '7z'), '#!/bin/sh\n', { mode: 0o755 })
+  assert.deepEqual(viewBackupSettings().missingPrograms, ['zpaq'])
+  await saveBackupSettings({ ...settings, level: 'lzma' })
+  rmSync(join(dir, '7z'))
+  await startBackup(site).finished
+  assert.match(getBackupJob()?.error ?? '', /needs 7-Zip/)
 })
