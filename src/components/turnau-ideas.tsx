@@ -109,9 +109,9 @@ function IdeaList({
   const [chosen, setChosen] = useState(
     () => new Set(ideas.filter(({ good }) => good).map((idea) => idea.keyword)),
   )
-  const picked = ideas.filter(
-    ({ keyword, exists }) => !exists && chosen.has(keyword),
-  )
+  const open = ideas.filter(({ exists }) => !exists)
+  const hidden = ideas.length - open.length
+  const picked = open.filter(({ keyword }) => chosen.has(keyword))
   const choose = (keyword: string, checked: boolean) => {
     const next = new Set(chosen)
     if (checked) next.add(keyword)
@@ -122,16 +122,18 @@ function IdeaList({
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm">
-        {formatCount(ideas.length, 'idea')}
+        {formatCount(open.length, 'idea')}
         {topic ? ` about "${topic}"` : ' based on your website'},{' '}
         {picked.length} selected.
+        {hidden > 0 &&
+          ` ${hidden} not shown, because this site has them already.`}
       </p>
-      <ul className="flex flex-col gap-3">
-        {ideas.map((idea) => (
+      <ul className="flex flex-col gap-3 empty:hidden">
+        {open.map((idea) => (
           <li key={idea.keyword}>
             <Idea
               idea={idea}
-              checked={!idea.exists && chosen.has(idea.keyword)}
+              checked={chosen.has(idea.keyword)}
               onChange={(checked) => choose(idea.keyword, checked)}
             />
           </li>
@@ -162,18 +164,13 @@ function Idea({
   const id = useId()
   return (
     <Field orientation="horizontal">
-      <Checkbox
-        id={id}
-        checked={checked}
-        disabled={idea.exists !== ''}
-        onCheckedChange={onChange}
-      />
+      <Checkbox id={id} checked={checked} onCheckedChange={onChange} />
       <FieldContent>
         <FieldLabel htmlFor={id} className="wrap-anywhere">
           {idea.keyword}
         </FieldLabel>
         <FieldDescription>
-          {idea.exists || `Score ${idea.score}. ${idea.reason} ${idea.angle}`}
+          {`Score ${idea.score}. ${idea.reason} ${idea.angle}`}
         </FieldDescription>
       </FieldContent>
     </Field>
