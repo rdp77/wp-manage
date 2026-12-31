@@ -4,7 +4,7 @@ import { findGithubPlugin } from './github-plugins.ts'
 import { readReport } from './reports.ts'
 import type { Site } from './schema.ts'
 import { readSetting, writeSetting } from './settings.ts'
-import { startUpdates, whenUpdated } from './update-job.ts'
+import { startUpdates } from './update-job.ts'
 
 const RETRY_AFTER = 24 * 60 * 60 * 1000
 
@@ -25,10 +25,11 @@ export async function updateFromGithub(site: Site) {
     const key = `auto_update_tried:${site.url}:${file}`
     const [tried, retryAt = Infinity] = readSetting(key)?.split(' ') ?? []
     if (tried === newVersion && Date.now() < Number(retryAt)) continue
-    const { items } = startUpdates([site], { only: `plugin:${file}` })
-    await whenUpdated()
+    const { job, finished } = startUpdates([site], { only: `plugin:${file}` })
+    await finished
+    const [item] = job.items
     // Waits a day, because every try could back up the whole site.
-    const canRetry = items[0].state === 'failed' && !items[0].brokeSite
+    const canRetry = item.state === 'failed' && !item.brokeSite
     writeSetting(
       key,
       canRetry ? `${newVersion} ${Date.now() + RETRY_AFTER}` : newVersion,

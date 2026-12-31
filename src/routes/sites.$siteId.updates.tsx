@@ -23,7 +23,13 @@ import { VulnerabilityCard } from '@/components/vulnerability-card'
 import { formatTime } from '@/format'
 import { useMenuUpdate } from '@/installed-plugins'
 import { countUpdates, updatablePlugins, updatableThemes } from '@/site-status'
-import { BACKUP, describeJob, describeUpdates, useUpdateJob } from '@/updates'
+import {
+  BACKUP,
+  describeJob,
+  describeUpdates,
+  findUpdate,
+  useUpdateJobs,
+} from '@/updates'
 import type { SiteStatus } from '../../shared/types'
 
 export const Route = createFileRoute('/sites/$siteId/updates')({
@@ -65,8 +71,9 @@ function UpdateList({ status }: { status: SiteStatus }) {
   const router = useRouter()
   const { busy, error, run } = useAction()
   const reload = useCallback(() => router.invalidate(), [router])
-  const { job, running, start } = useUpdateJob(reload)
-  const item = job?.items.find(({ siteId }) => siteId === site.id)
+  const { jobs, running, start } = useUpdateJobs(reload, site.id)
+  const item = findUpdate(jobs, site.id)
+  const finishedAt = jobs[0]?.finishedAt
   const disabled = busy !== null || running
 
   const updatable = updatablePlugins(status)
@@ -126,9 +133,9 @@ function UpdateList({ status }: { status: SiteStatus }) {
           </Alert>
         )}
       </div>
-      {job?.finishedAt && item?.error && (
+      {finishedAt && item?.error && (
         <ErrorNote>
-          Update {formatTime(job.finishedAt)}: {item.error}
+          Update {formatTime(finishedAt)}: {item.error}
         </ErrorNote>
       )}
       <ErrorNote>{error}</ErrorNote>

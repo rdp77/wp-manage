@@ -7,7 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { UpdatableItem } from '@/components/updatable-item'
 import { findPlugin } from '@/installed-plugins'
-import { describeJob, useUpdateJob } from '@/updates'
+import { describeJob, findUpdate, useUpdateJobs } from '@/updates'
 import type { GithubView, SiteStatus, SiteView } from '../../shared/types'
 
 /** The version of a plugin from GitHub, and its updates, on its own page. */
@@ -41,7 +41,7 @@ export function PluginVersion({
     api<SiteStatus | null>('GET', `${path}/status`).then(setData, () => {})
     onUpdated()
   }, [path, setData, onUpdated])
-  const { job, running, start } = useUpdateJob(finish)
+  const { jobs, running, start } = useUpdateJobs(finish, site.id)
 
   if (!status.result)
     return (
@@ -55,7 +55,7 @@ export function PluginVersion({
   // The page itself says what is missing.
   if (!plugin) return null
 
-  const item = job?.items.find(({ siteId }) => siteId === site.id)
+  const item = findUpdate(jobs, site.id)
   const change = (route: string, body: object) =>
     run(route, () =>
       api('POST', `${path}/${route}`, { plugin: plugin.file, ...body }).finally(

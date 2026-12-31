@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import { LoadError, Loading, NotFound } from './components/page'
 import { routeTree } from './routeTree.gen'
+import { startTheme } from './theme'
 
 const router = createRouter({
   routeTree,
@@ -19,11 +20,7 @@ declare module '@tanstack/react-router' {
   }
 }
 
-const darkMode = matchMedia('(prefers-color-scheme: dark)')
-const applyTheme = () =>
-  document.documentElement.classList.toggle('dark', darkMode.matches)
-darkMode.addEventListener('change', applyTheme)
-applyTheme()
+startTheme()
 
 const rootElement = document.getElementById('root')
 if (!rootElement) throw new Error('Missing #root element')

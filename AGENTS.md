@@ -55,7 +55,7 @@ These rules apply to every change. When two rules conflict, choose the simpler c
 | Risky action                                   | `ConfirmButton` in `page.tsx`                            |
 | Numbers, dates and plurals                     | `src/format.ts`                                          |
 | Loading data after the page opens              | `useApi` in `src/api.ts`                                 |
-| Updating everything on one or more sites       | `useUpdateJob` in `src/updates.ts`                       |
+| Updating everything on one or more sites       | `useUpdateJobs` in `src/updates.ts`                      |
 | Following a backup or restore                  | `useBackupJob` in `src/backup-job.ts`                    |
 | Following a prompt run                         | `useChatRun` in `src/chat-run.ts`                        |
 | Plugin or theme with its updates               | `UpdatableItem` in `updatable-item.tsx`                  |
@@ -86,7 +86,7 @@ These rules apply to every change. When two rules conflict, choose the simpler c
 - `server/content-plugins.ts`: Turnau and Shortsmith. `database-cleaner.ts`: Advanced Database Cleaner, always after a backup when data is lost. `plugin-routes.ts`: the API routes of all three.
 - `server/site-routes.ts`: API routes of one site. A route that changes a site needs a line in `ACTIONS` in `activity.ts`.
 - `server/reports.ts`: latest stored results. `monitor.ts`: checks while the app runs. `secrets.ts`: encryption.
-- `server/checked-change.ts`: a change with a check afterwards, and how it is undone. `updates.ts`: the changes that use it. `update-job.ts`: updates of one or more sites in the background. `health.ts`: whether pages open. `rollback.ts`: asks the connector to undo a change of a plugin or theme.
+- `server/checked-change.ts`: a change with a check afterwards, and how it is undone. `updates.ts`: the changes that use it. `update-job.ts`: updates of one or more sites in the background, several jobs at once for different sites. `health.ts`: whether pages open. `rollback.ts`: asks the connector to undo a change of a plugin or theme.
 - `includes/recovery.php` in the connector runs before all plugins, without login or admin functions. Test every change to it with a plugin that stops WordPress from loading.
 - `server/site-backup`: backups of sites. `create.ts` makes one, `restore.ts` puts one back, `archive.ts` is the file format, `store.ts` the places and the limit, `job.ts` the one that runs, `programs.ts` whether 7-Zip and zpaq are installed, `encryption.ts` the password, `before-update.ts` the backup before an update. `server/backup.ts` is only the database of this app.
 - `server/site-lock.ts`: only one update, backup or restore of a site at a time. During a restore, `app.ts` refuses every change of that site.
@@ -100,6 +100,7 @@ These rules apply to every change. When two rules conflict, choose the simpler c
 - `server/elementor.ts`: calls to Elementor MCP, and the Atomic Editor.
 - `server/preview.ts`: preview of an Elementor page. `src/elementor-page.ts`: which page a chat changed.
 - `server/chat.ts`: a prompt run. `app-tools.ts`: tools this app gives Claude.
+- `src/theme.ts`: light and dark mode.
 - `src/routes`: pages. `index.tsx` is the dashboard of all sites, `sites.$siteId.index.tsx` the dashboard of one site. `src/components`: shared parts.
 - `wordpress/wp-manage-connector`: the WordPress plugin, one file per feature in `includes`. Raise its version when its behaviour changes.
 

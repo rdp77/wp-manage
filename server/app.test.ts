@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { getTableName, is } from 'drizzle-orm'
+import { eq, getTableName, is } from 'drizzle-orm'
 import { SQLiteTable } from 'drizzle-orm/sqlite-core'
 import { unzipSync } from 'fflate'
 import type {
@@ -50,7 +50,7 @@ const { updateFromGithub } = await import('./auto-update.ts')
 const { connectorVersion } = await import('./connector-zip.ts')
 const { db } = await import('./db.ts')
 const { indexCheck } = await import('./index-status.ts')
-const { closeInterruptedJob, getUpdateJob, startUpdates } = await import(
+const { closeInterruptedJobs, getUpdateJobs, startUpdates } = await import(
   './update-job.ts'
 )
 const { TABLES } = await import('./backup.ts')
@@ -478,6 +478,11 @@ const call = (path: string, body?: unknown, headers = {}) =>
   })
 
 let siteId: number
+
+const findUpdateJob = () =>
+  getUpdateJobs().find(({ items }) =>
+    items.some((item) => item.siteId === siteId),
+  )
 before(async () => {
   process.env.ANTHROPIC_BASE_URL = await listen(model)
   wordpressUrl = await listen(wordpress)
@@ -779,7 +784,7 @@ test('Claude gets the tools of the site and nothing else', async () => {
 test('changes are recorded with who made them and what failed', async () => {
   newCore = '7.3'
   await call('/api/updates', { siteIds: [siteId], only: 'core' })
-  while (!getUpdateJob()?.finishedAt) await sleep(20)
+  while (!findUpdateJob()?.finishedAt) await sleep(20)
   newCore = null
   await call(`/api/sites/${siteId}/unlock-ip`, { ip: '10.0.0.1' })
   script = [{ tool: 'list-pages' }, { tool: 'delete-page' }, { text: 'Done.' }]
@@ -854,7 +859,7 @@ test('updates go on after a failure, and stop when the site breaks', async () =>
   const [site] = db.select().from(sites).all()
   const finish = async () => {
     updated = []
-    const job = startUpdates([site, { ...site, id: site.id }], {
+    const { job } = startUpdates([site, { ...site, id: site.id }], {
       retryAfter: 0,
     })
     assert.throws(() => startUpdates([site]), /still running/)
@@ -888,6 +893,29 @@ test('updates go on after a failure, and stop when the site breaks', async () =>
   installed = []
 })
 
+test('two sites are updated at the same time, but not one site twice', async () => {
+  const [site] = db.select().from(sites).all()
+  const { id: _, ...copy } = site
+  const other = db
+    .insert(sites)
+    .values({ ...copy, url: `${site.url}/other` })
+    .returning()
+    .get()
+  const { job: first } = startUpdates([site])
+  const { job: second, finished } = startUpdates([other])
+  assert.throws(() => startUpdates([site]), /still running/)
+  assert.throws(() => startUpdates([site, other]), /still running/)
+  assert.equal(first.finishedAt, null)
+  while (!first.finishedAt) await sleep(20)
+  await finished
+  assert.ok(second.finishedAt)
+
+  const { job: again, finished: repeated } = startUpdates([site])
+  assert.deepEqual(getUpdateJobs(), [second, again], 'one result for each site')
+  await repeated
+  db.delete(sites).where(eq(sites.id, other.id)).run()
+})
+
 test('themes are updated after plugins, and one update can be chosen', async () => {
   const update = { version: '1', newVersion: '2', canUpdate: true }
   installed = [{ file: 'a/a.php', name: 'A', ...update }]
@@ -898,7 +926,7 @@ test('themes are updated after plugins, and one update can be chosen', async () 
   const [site] = db.select().from(sites).all()
   const finish = async (only?: string) => {
     updated = []
-    const job = startUpdates([site], { only })
+    const { job } = startUpdates([site], { only })
     while (!job.finishedAt) await sleep(20)
     return [updated, job.items[0].error]
   }
@@ -914,7 +942,7 @@ test('the old WordPress comes back when the new one breaks the site', async () =
   const finish = async () => {
     newCore = '7.3'
     toolCalls.length = 0
-    const job = startUpdates([site], { only: 'core', retryAfter: 0 })
+    const { job } = startUpdates([site], { only: 'core', retryAfter: 0 })
     while (!job.finishedAt) await sleep(20)
     newCore = null
     return job.items[0].error
@@ -1056,7 +1084,7 @@ test('nothing is updated when the backup before it fails', async () => {
   newCore = '7.3'
   toolCalls.length = 0
   const [site] = db.select().from(sites).all()
-  const job = startUpdates([site])
+  const { job } = startUpdates([site])
   while (!job.finishedAt) await sleep(20)
   assert.match(String(job.items[0].error), /Nothing was updated/)
   assert.deepEqual(toolCalls, [])
@@ -1233,9 +1261,9 @@ test('an update that was cut off is reported at the next start', () => {
       { ...item, state: 'waiting', step: null },
     ],
   }
-  writeSetting('update_job', JSON.stringify(job))
-  closeInterruptedJob()
-  const closed = getUpdateJob()
+  writeSetting('update_job', JSON.stringify([job]))
+  closeInterruptedJobs()
+  const [closed] = getUpdateJobs()
   assert.ok(closed?.finishedAt)
   assert.match(String(closed.items[0].error), /closed during.*Updating A/)
   assert.equal(closed.items[1].state, 'skipped')
@@ -1286,8 +1314,8 @@ test('the app offers and installs updates of its own connector', async () => {
     siteIds: [siteId],
     only: `plugin:${connector}`,
   })
-  while (!getUpdateJob()?.finishedAt) await sleep(20)
-  assert.equal(getUpdateJob()?.items[0].error, null)
+  while (!findUpdateJob()?.finishedAt) await sleep(20)
+  assert.equal(findUpdateJob()?.items[0].error, null)
   installed = []
   const { version, package: zip } = sentConnector as Record<string, string>
   assert.equal(version, latest)

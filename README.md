@@ -35,6 +35,7 @@ Search Console, SEO and Security need connector 1.2.0 or newer, Turnau and Short
 ## Dashboards
 
 - The main dashboard ("All sites") covers all sites: waiting updates, Google clicks, and the SEO and security score of each site. It also shows the last backup of each site, and warns when a backup failed, an SSL certificate ends within 14 days, or an installed version has known security problems. When the app or this computer was off for more than an hour, it says so for a day. It also has the Claude model setting.
+- The sun or moon at the top right switches between light and dark mode. Until you use it, the app follows your system. Each browser remembers its own choice.
 - Each site has its own dashboard with its versions, Search Console and security data, and recent prompts. Click a site to open it. "Updates", "Prompt", "SEO", "Turnau", "Shortsmith", "Database", "Backup" and "Settings" are separate pages in the menu of the site.
 
 The main dashboard shows the stored results of the last check at once, and asks a site again only when they are older than 10 minutes. "Check again" asks all sites now.
@@ -68,7 +69,7 @@ This needs connector 1.7.0 for plugins. It restores files, not the database, so 
 
 Updates run in the server of this app, so you can close the page, but not the app. When the app was closed anyway, the page says at which step.
 
-Only one update, backup or restore runs on a site at a time. Other sites can go on meanwhile, but only one backup or restore runs at once.
+Only one update, backup or restore runs on a site at a time. Other sites can go on meanwhile, so you can start an update of a second site while the first one runs. Sites that you update together stay reserved until all of them are done. Only one backup or restore runs at once, so an update that needs a backup first waits for its turn.
 
 You can also ask for updates in Prompt, for example "update WordPress and all plugins".
 

@@ -1,4 +1,3 @@
-import { useCallback } from 'react'
 import type { SiteStatus, UpdateItem, UpdateJob } from '../shared/types'
 import { api, useApi, usePolling } from './api'
 import { formatCount } from './format'
@@ -20,33 +19,48 @@ export const describeUpdates = (status: SiteStatus) =>
     .join(', ')
 
 /** What a running update does now, as seen from one site. */
-export function describeJob(item?: UpdateItem) {
-  if (!item) return 'Updating another site'
-  return item.step ?? 'Preparing the update'
-}
+export const describeJob = (item?: UpdateItem) =>
+  item?.state === 'running'
+    ? (item.step ?? 'Preparing the update')
+    : 'Waiting for the other sites of this update'
 
 const PATH = '/updates'
 
-/** The updates that run in the server, also when this page was closed meanwhile. */
-export function useUpdateJob(onFinished: () => unknown) {
-  const { result, setData } = useApi<UpdateJob | null>(PATH)
-  const job = result && 'data' in result ? result.data : null
-  const running = job !== null && job.finishedAt === null
+const isRunning = (job: UpdateJob) => job.finishedAt === null
 
-  const update = useCallback(
-    (next: UpdateJob | null) => {
-      setData(next)
-      if (next?.finishedAt) onFinished()
-    },
-    [setData, onFinished],
-  )
-  usePolling(PATH, running, update)
+export const findUpdate = (jobs: UpdateJob[], siteId: number) =>
+  jobs.flatMap(({ items }) => items).find((item) => item.siteId === siteId)
+
+export const isUpdating = (jobs: UpdateJob[], siteId: number) =>
+  findUpdate(jobs.filter(isRunning), siteId) !== undefined
+
+/**
+ * The updates that run in the server, also when this page was closed meanwhile.
+ * With `siteId` only the one of that site.
+ */
+export function useUpdateJobs(onFinished: () => unknown, siteId?: number) {
+  const { result, setData } = useApi<UpdateJob[]>(PATH)
+  const ofPage = (all: UpdateJob[]) =>
+    siteId === undefined ? all : all.filter((job) => findUpdate([job], siteId))
+  const jobs = result && 'data' in result ? ofPage(result.data) : []
+  const running = jobs.some(isRunning)
+
+  usePolling<UpdateJob[]>(PATH, running, (next) => {
+    const known = jobs.map(({ finishedAt }) => finishedAt)
+    setData(next)
+    if (
+      ofPage(next).some(
+        (job) => !isRunning(job) && !known.includes(job.finishedAt),
+      )
+    )
+      onFinished()
+  })
 
   return {
-    job,
+    jobs,
     running,
     /** `only` is one update, such as "core" or "theme:a". */
     start: async (siteIds: number[], only?: string) =>
-      setData(await api<UpdateJob>('POST', PATH, { siteIds, only })),
+      setData(await api<UpdateJob[]>('POST', PATH, { siteIds, only })),
   }
 }

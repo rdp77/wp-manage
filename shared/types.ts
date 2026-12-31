@@ -71,7 +71,7 @@ export type UpdateItem = {
   brokeSite?: boolean
 }
 
-/** The update of one or more sites that runs, or ran last. */
+/** An update of one or more sites that runs, or ran last. */
 export type UpdateJob = { items: UpdateItem[]; finishedAt: string | null }
 
 export type SearchMetrics = {

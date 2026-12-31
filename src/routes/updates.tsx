@@ -11,7 +11,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { formatCount } from '@/format'
 import { useSiteSummaries } from '@/overview'
 import { countUpdates } from '@/site-status'
-import { BACKUP, useUpdateJob } from '@/updates'
+import { BACKUP, findUpdate, isUpdating, useUpdateJobs } from '@/updates'
 import type { Overview, SiteView } from '../../shared/types'
 
 export const Route = createFileRoute('/updates')({
@@ -36,7 +36,7 @@ function AllUpdates() {
   )
   const [excluded, setExcluded] = useState<number[]>([])
   const { busy, error, run } = useAction()
-  const { job, running, start } = useUpdateJob(refresh)
+  const { jobs, running, start } = useUpdateJobs(refresh)
 
   const selected = sites.flatMap((site) => {
     const status = summaries[site.id]?.status
@@ -44,7 +44,8 @@ function AllUpdates() {
       'data' in status &&
       status.data &&
       countUpdates(status.data) > 0 &&
-      !excluded.includes(site.id)
+      !excluded.includes(site.id) &&
+      !isUpdating(jobs, site.id)
       ? { site, status: status.data }
       : []
   })
@@ -67,9 +68,7 @@ function AllUpdates() {
             {refreshing ? 'Checking…' : 'Check again'}
           </Button>
           <ConfirmButton
-            disabled={
-              running || busy !== null || refreshing || selected.length === 0
-            }
+            disabled={busy !== null || refreshing || selected.length === 0}
             title={`Update ${formatCount(selected.length, 'site')}?`}
             description={BACKUP}
             confirmLabel={`Update ${formatCount(selected.length, 'site')}`}
@@ -105,9 +104,9 @@ function AllUpdates() {
               key={site.id}
               site={site}
               status={summaries[site.id]?.status}
-              update={job?.items.find(({ siteId }) => siteId === site.id)}
+              update={findUpdate(jobs, site.id)}
               checked={selected.some((item) => item.site.id === site.id)}
-              disabled={running}
+              disabled={isUpdating(jobs, site.id)}
               onCheckedChange={(checked) =>
                 setExcluded((ids) =>
                   checked

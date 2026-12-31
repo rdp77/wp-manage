@@ -14,7 +14,7 @@ import { backUpWhenDue } from './site-backup/schedule.ts'
 import { endInterruptedSessions } from './site-backup/session.ts'
 import { isSiteChanging } from './site-lock.ts'
 import { speedCheck } from './speed-check.ts'
-import { closeInterruptedJob } from './update-job.ts'
+import { closeInterruptedJobs } from './update-job.ts'
 import { pushHeartbeat } from './uptime-kuma.ts'
 import { checkVulnerabilitiesWhenDue } from './vulnerabilities.ts'
 
@@ -88,7 +88,7 @@ const endInterrupted = () =>
 
 /** Checks all sites again and again while the app runs. */
 export function startMonitor() {
-  closeInterruptedJob()
+  closeInterruptedJobs()
   beat()
   setInterval(beat, MINUTE)
   pushHeartbeat()

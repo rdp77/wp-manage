@@ -6,8 +6,15 @@ import {
   useParams,
 } from '@tanstack/react-router'
 import { cn } from 'cn'
-import { ArchiveIcon, HouseIcon, SettingsIcon } from 'lucide-react'
-import { buttonVariants } from '@/components/ui/button'
+import {
+  ArchiveIcon,
+  HouseIcon,
+  MoonIcon,
+  SettingsIcon,
+  SunIcon,
+} from 'lucide-react'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { toggleTheme } from '@/theme'
 
 export const Route = createRootRoute({ component: Root })
 
@@ -65,7 +72,7 @@ function Root() {
           {siteId && (
             <nav
               aria-label="Site menu"
-              className="flex flex-wrap justify-end py-1 sm:gap-1"
+              className="ml-auto flex flex-wrap justify-end py-1"
             >
               {pages.map(({ to, label }) => (
                 <Link
@@ -100,6 +107,16 @@ function Root() {
               ))}
             </nav>
           )}
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Switch between light and dark mode"
+            title="Switch between light and dark mode"
+            onClick={toggleTheme}
+          >
+            <SunIcon className="hidden dark:block" />
+            <MoonIcon className="dark:hidden" />
+          </Button>
         </div>
       </header>
       <main className="min-h-0 flex-1">

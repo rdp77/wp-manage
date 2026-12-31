@@ -37,7 +37,7 @@ import {
   assertSitesFree,
 } from './site-lock.ts'
 import { siteRoutes } from './site-routes.ts'
-import { getUpdateJob, startUpdates } from './update-job.ts'
+import { getUpdateJobs, startUpdates } from './update-job.ts'
 import { kumaInput, saveKuma, viewKuma } from './uptime-kuma.ts'
 import { WordPressError } from './wordpress.ts'
 
@@ -182,7 +182,7 @@ app.put('/api/backup-settings', async (c) => {
   return c.json(viewBackupSettings())
 })
 
-app.get('/api/updates', (c) => c.json(getUpdateJob()))
+app.get('/api/updates', (c) => c.json(getUpdateJobs()))
 
 app.post('/api/updates', async (c) => {
   const { siteIds, only } = await body(
@@ -194,7 +194,8 @@ app.post('/api/updates', async (c) => {
   )
   const chosen = db.select().from(sites).where(inArray(sites.id, siteIds)).all()
   if (!chosen.length) throw new HttpError(404, 'Site not found.')
-  return c.json(startUpdates(chosen, { only }), 202)
+  startUpdates(chosen, { only })
+  return c.json(getUpdateJobs(), 202)
 })
 
 app.get('/api/recent-chats', (c) =>

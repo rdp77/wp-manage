@@ -8,7 +8,6 @@ import {
 } from './checked-change.ts'
 import * as connector from './connector.ts'
 import { findWorkingPages } from './health.ts'
-import { HttpError } from './http.ts'
 import { saveReport } from './reports.ts'
 import type { Site } from './schema.ts'
 import { readSetting, writeSetting } from './settings.ts'
@@ -26,24 +25,25 @@ type Options = {
 }
 
 const KEY = 'update_job'
-let job: UpdateJob | null = null
+/** The ones that run, and the last result of each site. A site is in one job at most. */
+let jobs: UpdateJob[] = []
 
-export const getUpdateJob = () => job
-
-let finished = Promise.resolve()
-
-/** Resolves when no update runs any more. */
-export const whenUpdated = () => finished
+export const getUpdateJobs = () => jobs
 
 /** Stored, so the page can tell what happened when the app was closed halfway. */
-const remember = () => writeSetting(KEY, JSON.stringify(job))
+const remember = () => writeSetting(KEY, JSON.stringify(jobs))
 
-/** Ends the job that ran when the app was closed. */
-export function closeInterruptedJob() {
+/** Ends the jobs that ran when the app was closed. */
+export function closeInterruptedJobs() {
   const stored = readSetting(KEY)
   if (!stored) return
-  job = JSON.parse(stored) as UpdateJob
-  if (job.finishedAt) return
+  // Older versions of this app stored one job instead of a list.
+  jobs = [JSON.parse(stored) as UpdateJob | UpdateJob[]].flat()
+  for (const job of jobs) if (!job.finishedAt) closeInterrupted(job)
+  remember()
+}
+
+function closeInterrupted(job: UpdateJob) {
   for (const item of job.items) {
     if (item.state === 'waiting') item.state = 'skipped'
     if (item.state !== 'running') continue
@@ -52,8 +52,21 @@ export function closeInterruptedJob() {
     recordActivity(item.siteId, { source: 'app', action: 'Update', error })
   }
   job.finishedAt = new Date().toISOString()
-  remember()
 }
+
+/** Leaves out the earlier results of these sites. */
+const withoutSites = (siteIds: number[]) =>
+  jobs
+    .map((job) =>
+      // A job that runs holds the lock of its sites, and must stay the same object.
+      job.finishedAt
+        ? {
+            ...job,
+            items: job.items.filter(({ siteId }) => !siteIds.includes(siteId)),
+          }
+        : job,
+    )
+    .filter(({ items }) => items.length > 0)
 
 type Listed = {
   key: string
@@ -202,17 +215,13 @@ async function runJob(sites: Site[], items: UpdateItem[], options: Options) {
   }
 }
 
-/** Updates the sites one after the other, without the browser. */
-export function startUpdates(sites: Site[], options: Options = {}): UpdateJob {
-  if (job && !job.finishedAt)
-    throw new HttpError(
-      409,
-      'An update is still running. Wait until it is done.',
-    )
-  const release = lockSites(
-    sites.map(({ id }) => id),
-    'An update of this site',
-  )
+/**
+ * Updates the sites one after the other, without the browser. Other sites can be
+ * updated meanwhile. `finished` resolves when the job ends.
+ */
+export function startUpdates(sites: Site[], options: Options = {}) {
+  const siteIds = sites.map(({ id }) => id)
+  const release = lockSites(siteIds, 'An update of this site')
   const items = sites.map(
     ({ id }): UpdateItem => ({
       siteId: id,
@@ -221,15 +230,15 @@ export function startUpdates(sites: Site[], options: Options = {}): UpdateJob {
       error: null,
     }),
   )
-  const started: UpdateJob = { items, finishedAt: null }
-  job = started
+  const job: UpdateJob = { items, finishedAt: null }
+  jobs = [...withoutSites(siteIds), job]
   remember()
-  finished = runJob(sites, items, options).finally(() => {
+  const finished = runJob(sites, items, options).finally(() => {
     for (const item of items)
       if (item.state === 'waiting') item.state = 'skipped'
-    started.finishedAt = new Date().toISOString()
+    job.finishedAt = new Date().toISOString()
     remember()
     release()
   })
-  return started
+  return { job, finished }
 }
