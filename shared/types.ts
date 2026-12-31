@@ -309,9 +309,11 @@ export type Article = {
 export type TurnauStatus =
   'idea' | 'queued' | 'processing' | 'done' | 'failed' | 'duplicate'
 
-type TurnauKeyword = {
+export type TurnauKeyword = {
   id: number
   keyword: string
+  angle?: string
+  recipe?: string
   status: TurnauStatus
   score: number
   message: string
@@ -377,6 +379,32 @@ export type TurnauReport = {
   /** The last search for keywords. Missing before connector 1.11.0. */
   ideas?: TurnauIdeas | null
   keywords: TurnauKeyword[]
+  /** The rest is missing before connector 1.12.0. */
+  recipes?: TurnauRecipe[]
+  /** Why the queue stopped, or empty. */
+  paused?: string
+} & Partial<Paged>
+
+export type TurnauRecipe = {
+  id: string
+  name: string
+  instructions: string
+  isDefault: boolean
+}
+
+/** Which part of a list this is. */
+export type Paged = { total: number; page: number; pages: number }
+
+export type PluginLog = Paged & {
+  entries: {
+    id: number
+    time: string
+    level: string
+    message: string
+    /** The keyword or video it is about, or empty. */
+    subject: string
+    details: string
+  }[]
 }
 
 export type ShortsmithStatus =
@@ -391,13 +419,32 @@ export type ShortsmithStatus =
   | 'duplicate'
   | 'skipped'
 
-type ShortsmithVideo = {
+export type ShortsmithVideo = {
   videoId: string
   title: string
   status: ShortsmithStatus
   message: string
   canWrite: boolean
   articles: (Article & { language: string })[]
+  /** The rest is missing before connector 1.12.0. */
+  transcriptWords?: number
+  hasPreview?: boolean
+  hasDrafts?: boolean
+  missingLanguages?: string[]
+  isOutdated?: boolean
+  canFixLanguage?: boolean
+}
+
+export type ShortsmithVideoDetails = {
+  transcript: string
+  canEdit: boolean
+  /** The articles of a test run. */
+  preview: {
+    language: string
+    title: string
+    description: string
+    text: string
+  }[]
 }
 
 export type ShortsmithReport = {
@@ -416,7 +463,11 @@ export type ShortsmithReport = {
   tokenBudget: number
   counts: Partial<Record<ShortsmithStatus, number>>
   videos: ShortsmithVideo[]
-}
+  /** The rest is missing before connector 1.12.0. */
+  jobs?: { id: number; label: string }[]
+  /** Articles written with an older prompt. */
+  outdated?: number
+} & Partial<Paged>
 
 /** A report of a plugin on the site, or what the site lacks for it. */
 export type PluginReport<T> =
@@ -576,3 +627,56 @@ export type ChatView = {
 /** Server-sent events of a chat run. `saved` holds a message that is new or changed. */
 export type RunEvent =
   { type: 'delta'; text: string } | { type: 'saved'; message: ChatMessage }
+
+/** What Advanced Database Cleaner found. */
+export type DatabaseReport = {
+  version: string
+  isPremium: boolean
+  cleanup: {
+    kind: string
+    count: number
+    size: number
+    /** What the plugin leaves, as set there. */
+    keepLast: { type: 'days' | 'items'; value: number } | null
+  }[]
+  tasks: DatabaseTask[]
+  frequencies: string[]
+}
+
+export type DatabaseTask = {
+  id: string
+  name: string
+  frequency: string
+  /** In seconds. */
+  start: number
+  active: boolean
+  kinds: string[]
+}
+
+/** Fields that a kind does not have are null. */
+export type DatabaseItem = {
+  /** How the plugin knows it. */
+  key: Record<string, unknown>
+  name: string
+  size: number | null
+  rows: number | null
+  overhead: number | null
+  posts: number | null
+  autoload: string | null
+  isExpired: boolean
+  nextRun: number | null
+  hasNoAction: boolean
+  /** Belongs to WordPress itself. */
+  isProtected: boolean
+}
+
+export type DatabaseItems = Paged & { items: DatabaseItem[] }
+
+/** The cleaning that runs, or ran last since the app started. */
+export type DatabaseJob = {
+  title: string
+  step: string
+  finishedAt: string | null
+  result: string | null
+  error: string | null
+}

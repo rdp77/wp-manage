@@ -26,17 +26,24 @@ export function ArticleItem({
   failed,
   message,
   articles,
+  select,
   action,
+  children,
 }: {
   title: string
   status: string
   failed: boolean
   message: string
   articles: (Article & { language?: string })[]
+  /** A checkbox in front. */
+  select?: ReactNode
   action: ReactNode
+  /** More about it, below. */
+  children?: ReactNode
 }) {
   return (
     <Item variant="outline" role="listitem">
+      {select}
       <ItemContent className="min-w-48">
         <ItemTitle className="flex-wrap">
           <span className="wrap-anywhere">{title}</span>
@@ -56,6 +63,7 @@ export function ArticleItem({
         ))}
       </ItemContent>
       {action && <ItemActions>{action}</ItemActions>}
+      {children}
     </Item>
   )
 }

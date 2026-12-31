@@ -3,7 +3,7 @@ import { api, useAction } from '@/api'
 import { TextField } from '@/components/form-fields'
 import { ErrorNote } from '@/components/page'
 import { PluginActivity } from '@/components/plugin-state'
-import { AddButtons, type TurnauChange } from '@/components/turnau-keywords'
+import { AddButtons } from '@/components/turnau-keywords'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -28,7 +28,7 @@ export function SuggestKeywords({
   last: TurnauIdeas | null
   /** Turnau cannot use its AI now. */
   blocked: boolean
-  onChange: TurnauChange
+  onChange: () => Promise<unknown>
 }) {
   const [topic, setTopic] = useState('')
   const [count, setCount] = useState('15')
@@ -39,7 +39,7 @@ export function SuggestKeywords({
     event.preventDefault()
     run('suggest', async () => {
       await api('POST', `${path}/ideas`, { topic, count: Number(count) })
-      onChange(await api('GET', path))
+      await onChange()
     })
   }
 
@@ -104,7 +104,7 @@ function IdeaList({
   path: string
   topic: string
   ideas: TurnauIdea[]
-  onChange: TurnauChange
+  onChange: () => Promise<unknown>
 }) {
   const [chosen, setChosen] = useState(
     () => new Set(ideas.filter(({ good }) => good).map((idea) => idea.keyword)),

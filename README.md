@@ -30,12 +30,12 @@ For daily use without dev mode, run `pnpm build && pnpm start` and open http://l
 
 [EMCP Tools](https://github.com/msrbuilds/elementor-mcp) also works, through the "Additional MCP" field.
 
-Search Console, SEO and Security need connector 1.2.0 or newer, Turnau and Shortsmith need 1.3.0, the index status and "Fix SEO" need 1.4.0, "Tidy up content" needs 1.5.0, the Elementor preview needs 1.6.0, and putting back an old plugin version needs 1.7.0, backups need 1.8.0, themes, and turning a plugin that breaks the site off again, need 1.9.0, the page speed, and putting WordPress itself back, need 1.10.0, and suggesting keywords, retrying all failed ones, the calendar of Turnau, and plugins from GitHub need 1.11.0. Update to 1.10.0 before you restore a backup: with older versions, a restore that is cut off at its very end can lose files. From 1.6.0 on, update the connector from the "Updates" page of the site, like any other plugin. To update an older one, download it again and upload it in wp-admin under Plugins > Add New > Upload Plugin, then choose "Replace current with uploaded".
+Search Console, SEO and Security need connector 1.2.0 or newer, Turnau and Shortsmith need 1.3.0, the index status and "Fix SEO" need 1.4.0, "Tidy up content" needs 1.5.0, the Elementor preview needs 1.6.0, and putting back an old plugin version needs 1.7.0, backups need 1.8.0, themes, and turning a plugin that breaks the site off again, need 1.9.0, the page speed, and putting WordPress itself back, need 1.10.0, and suggesting keywords, retrying all failed ones, the calendar of Turnau, plugins from GitHub need 1.11.0, and the "Database" page and everything else on the pages of Turnau and Shortsmith need 1.12.0. Update to 1.10.0 before you restore a backup: with older versions, a restore that is cut off at its very end can lose files. From 1.6.0 on, update the connector from the "Updates" page of the site, like any other plugin. To update an older one, download it again and upload it in wp-admin under Plugins > Add New > Upload Plugin, then choose "Replace current with uploaded".
 
 ## Dashboards
 
 - The main dashboard ("All sites") covers all sites: waiting updates, Google clicks, and the SEO and security score of each site. It also shows the last backup of each site, and warns when a backup failed, an SSL certificate ends within 14 days, or an installed version has known security problems. When the app or this computer was off for more than an hour, it says so for a day. It also has the Claude model setting.
-- Each site has its own dashboard with its versions, Search Console and security data, and recent prompts. Click a site to open it. "Updates", "Prompt", "SEO", "Turnau", "Shortsmith", "Backup" and "Settings" are separate pages in the menu of the site.
+- Each site has its own dashboard with its versions, Search Console and security data, and recent prompts. Click a site to open it. "Updates", "Prompt", "SEO", "Turnau", "Shortsmith", "Database", "Backup" and "Settings" are separate pages in the menu of the site.
 
 The main dashboard shows the stored results of the last check at once, and asks a site again only when they are older than 10 minutes. "Check again" asks all sites now.
 
@@ -171,15 +171,29 @@ All-In-One Security has no API, so the connector uses its internal classes. It w
 
 Each plugin has its own page in the menu of a site. The menu shows it only when the plugin is installed. When it is installed but not active, you can activate it on that page. It shows what the plugin is doing, its limits, and its newest keywords or videos with the articles.
 
-- Turnau: add keywords to the queue or as ideas, and start one article.
+- Turnau: search and filter the keywords, add them to the queue or as ideas with a recipe, change or delete several at once, and start one article, also when a similar one exists. Edit the recipes, read the log, and let a queue that stopped go on.
   - "Suggest" lets the AI of Turnau look for keywords, about a topic or based on the website. It runs in the background and uses AI tokens. Choose the ideas you like and add them.
   - "Retry all failed" puts every failed keyword back in the queue. Fix the cause first: it is shown at each keyword.
   - The calendar shows a month with the posts that went live or are scheduled, and the free publishing times when Turnau schedules its articles. It only shows them. Change a date in wp-admin.
-- Shortsmith: write the articles of one video or of the waiting videos, and look for new videos.
+- Shortsmith: search and filter the videos, write the articles of one video or of the waiting videos, look for new videos, cancel waiting jobs, and read the log. The menu "..." of a video has the rest: a test without an article, writing without AI, missing languages, writing again with the newest prompt, publishing, scheduling, moving to draft, the transcript, the Polylang language, and whether it is a Short.
 
-Prompt can do the same. Writing runs in the background on the site with WP-Cron and uses the AI key and token budget of the plugin. The settings of the plugin decide whether an article becomes a draft, gets scheduled, or goes live at once. Change those settings in wp-admin.
+Prompt can do most of this. Writing runs in the background on the site with WP-Cron and uses the AI key and token budget of the plugin. The settings of the plugin decide whether an article becomes a draft, gets scheduled, or goes live at once. Change those settings in wp-admin.
 
-The connector uses internal classes of both plugins. It was tested with Turnau 0.4.1 and 0.4.2, and Shortsmith 0.23.0. After renaming a class or method in those plugins, check the files `includes/turnau*.php` and `includes/shortsmith.php` in the connector.
+The connector uses internal classes of both plugins. It was tested with Turnau 0.4.1 and 0.4.2, and Shortsmith 0.23.0. After renaming a class or method in those plugins, check the files `includes/turnau*.php` and `includes/shortsmith*.php` in the connector.
+
+## Cleaning the database
+
+The "Database" page of a site uses the plugin [Advanced Database Cleaner](https://wordpress.org/plugins/advanced-database-cleaner/), version 4 or newer. The menu shows it when the plugin is installed.
+
+- "Cleanup" deletes what WordPress no longer needs, such as old versions of posts, spam and expired transients.
+- "Database content" lists tables, options, transients, meta data, post types and cron jobs, to optimize, repair, empty or delete single ones. Values are not shown, because they can hold passwords. Searching needs the premium version of the plugin.
+- "Automatic cleanup" is a schedule that the plugin runs on the site itself. It makes no backup.
+
+Before anything is deleted or emptied, this app makes a backup of the database, unless there is one of less than 15 minutes ago. When that fails, nothing is deleted. These backups are on the "Backup" page as "Only database", and count apart from the complete ones. Putting one back also takes back what visitors and authors added since.
+
+What belongs to WordPress itself, and the Application Passwords, cannot be emptied or deleted here, whatever the settings of the plugin say. Prompt can only read this page. The settings, the licence and the scan of the plugin stay in wp-admin.
+
+It was tested with the free version 4.2.0. The premium version has the same addresses, but was not tried. After an update of the plugin, check `includes/database-cleaner.php` in the connector.
 
 ## How Prompt works
 

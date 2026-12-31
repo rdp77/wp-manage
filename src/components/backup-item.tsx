@@ -50,6 +50,7 @@ export function BackupItem({
   onDelete: () => void
 }) {
   const time = formatTime(backup.createdAt)
+  const databaseOnly = backup.name.includes('Z_database.')
   const missing = missingPrograms.find((program) =>
     backup.name.includes(EXTENSIONS[program]),
   )
@@ -60,6 +61,7 @@ export function BackupItem({
           {time}
           {backup.local && <Badge variant="secondary">Computer</Badge>}
           {backup.s3 && <Badge variant="secondary">S3</Badge>}
+          {databaseOnly && <Badge variant="outline">Only database</Badge>}
           {backup.name.endsWith('.enc') && (
             <Badge variant="outline">Encrypted</Badge>
           )}
@@ -73,6 +75,7 @@ export function BackupItem({
       <ItemActions className="flex-wrap">
         <RestoreButton
           time={time}
+          databaseOnly={databaseOnly}
           disabled={disabled || missing !== undefined}
           onRestore={onRestore}
         />
@@ -100,14 +103,19 @@ const PARTS = [
 
 function RestoreButton({
   time,
+  databaseOnly,
   disabled,
   onRestore,
 }: {
   time: string
+  databaseOnly: boolean
   disabled: boolean
   onRestore: (parts: RestoreParts) => void
 }) {
-  const [parts, setParts] = useState({ files: true, database: true })
+  const [parts, setParts] = useState({
+    files: !databaseOnly,
+    database: true,
+  })
   return (
     <AlertDialog>
       <AlertDialogTrigger
@@ -132,6 +140,7 @@ function RestoreButton({
                 <Checkbox
                   id={`restore-${key}`}
                   checked={parts[key]}
+                  disabled={databaseOnly}
                   onCheckedChange={(checked) =>
                     setParts((all) => ({ ...all, [key]: checked }))
                   }

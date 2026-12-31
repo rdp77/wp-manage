@@ -46,6 +46,19 @@ export const listActivities = (site: Site, limit: number): Activity[] =>
 
 type Input = Record<string, unknown>
 
+const TURNAU_BULK: Record<string, string> = {
+  queue: 'Queue Turnau keywords',
+  unqueue: 'Take Turnau keywords out of the queue',
+  delete: 'Delete Turnau keywords',
+}
+
+const SHORTSMITH_JOBS: Record<string, string> = {
+  run: 'Write Shortsmith article',
+  fetch: 'Look for Shortsmith videos',
+  complete: 'Write missing Shortsmith languages',
+  refresh: 'Update old Shortsmith articles',
+}
+
 /** The requests that change a site, by the path after its id. */
 const ACTIONS: Record<string, (input: Input) => [string, string?]> = {
   // Without details: this request can hold the password.
@@ -97,12 +110,37 @@ const ACTIONS: Record<string, (input: Input) => [string, string?]> = {
     topic ? `Topic: ${topic}` : undefined,
   ],
   'turnau/retry': () => ['Retry all failed Turnau keywords'],
-  'shortsmith/jobs': ({ kind, videoId }) => [
-    kind === 'fetch'
-      ? 'Look for Shortsmith videos'
-      : 'Write Shortsmith article',
+  'turnau/bulk': ({ action, ids }) => [
+    TURNAU_BULK[String(action)],
+    `Keyword IDs ${ids}`,
+  ],
+  'turnau/recipe': ({ name }) => ['Save Turnau recipe', String(name)],
+  'turnau/delete-recipe': ({ id }) => ['Delete Turnau recipe', `ID ${id}`],
+  'turnau/resume': () => ['Resume the Turnau queue'],
+  'turnau/clear-log': () => ['Clear the Turnau log'],
+  'shortsmith/jobs': ({ kind, videoId, test }) => [
+    test ? 'Test a Shortsmith article' : SHORTSMITH_JOBS[String(kind)],
     videoId ? `Video ${videoId}` : undefined,
   ],
+  'shortsmith/video': ({ action, videoId }) => [
+    `Shortsmith: ${String(action).replaceAll('-', ' ')}`,
+    `Video ${videoId}`,
+  ],
+  'shortsmith/transcript': ({ videoId }) => [
+    'Save Shortsmith transcript',
+    `Video ${videoId}`,
+  ],
+  'shortsmith/cancel-job': ({ id }) => ['Cancel Shortsmith job', `ID ${id}`],
+  // Cleaning is recorded when it ends, by database-cleaner.ts.
+  'database-cleaner/task': ({ name }) => [
+    'Save database cleanup schedule',
+    String(name),
+  ],
+  'database-cleaner/delete-task': ({ id }) => [
+    'Delete database cleanup schedule',
+    `ID ${id}`,
+  ],
+  'database-cleaner/clear-log': () => ['Clear the database cleaner log'],
 }
 
 /** Records what the user changes on a site through this app. */

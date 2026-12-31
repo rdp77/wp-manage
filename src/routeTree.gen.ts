@@ -17,6 +17,7 @@ import { Route as SitesSiteIdIndexRouteImport } from './routes/sites.$siteId.ind
 import { Route as SitesSiteIdActivityRouteImport } from './routes/sites.$siteId.activity'
 import { Route as SitesSiteIdBackupRouteImport } from './routes/sites.$siteId.backup'
 import { Route as SitesSiteIdCleanupRouteImport } from './routes/sites.$siteId.cleanup'
+import { Route as SitesSiteIdDatabaseRouteImport } from './routes/sites.$siteId.database'
 import { Route as SitesSiteIdPromptRouteImport } from './routes/sites.$siteId.prompt'
 import { Route as SitesSiteIdSeoRouteImport } from './routes/sites.$siteId.seo'
 import { Route as SitesSiteIdSeoFixRouteImport } from './routes/sites.$siteId.seo-fix'
@@ -65,6 +66,11 @@ const SitesSiteIdCleanupRoute = SitesSiteIdCleanupRouteImport.update({
   path: '/cleanup',
   getParentRoute: () => SitesSiteIdRoute,
 } as any)
+const SitesSiteIdDatabaseRoute = SitesSiteIdDatabaseRouteImport.update({
+  id: '/database',
+  path: '/database',
+  getParentRoute: () => SitesSiteIdRoute,
+} as any)
 const SitesSiteIdPromptRoute = SitesSiteIdPromptRouteImport.update({
   id: '/prompt',
   path: '/prompt',
@@ -109,6 +115,7 @@ export interface FileRoutesByFullPath {
   '/sites/$siteId/activity': typeof SitesSiteIdActivityRoute
   '/sites/$siteId/backup': typeof SitesSiteIdBackupRoute
   '/sites/$siteId/cleanup': typeof SitesSiteIdCleanupRoute
+  '/sites/$siteId/database': typeof SitesSiteIdDatabaseRoute
   '/sites/$siteId/prompt': typeof SitesSiteIdPromptRoute
   '/sites/$siteId/seo': typeof SitesSiteIdSeoRoute
   '/sites/$siteId/seo-fix': typeof SitesSiteIdSeoFixRoute
@@ -125,6 +132,7 @@ export interface FileRoutesByTo {
   '/sites/$siteId/activity': typeof SitesSiteIdActivityRoute
   '/sites/$siteId/backup': typeof SitesSiteIdBackupRoute
   '/sites/$siteId/cleanup': typeof SitesSiteIdCleanupRoute
+  '/sites/$siteId/database': typeof SitesSiteIdDatabaseRoute
   '/sites/$siteId/prompt': typeof SitesSiteIdPromptRoute
   '/sites/$siteId/seo': typeof SitesSiteIdSeoRoute
   '/sites/$siteId/seo-fix': typeof SitesSiteIdSeoFixRoute
@@ -143,6 +151,7 @@ export interface FileRoutesById {
   '/sites/$siteId/activity': typeof SitesSiteIdActivityRoute
   '/sites/$siteId/backup': typeof SitesSiteIdBackupRoute
   '/sites/$siteId/cleanup': typeof SitesSiteIdCleanupRoute
+  '/sites/$siteId/database': typeof SitesSiteIdDatabaseRoute
   '/sites/$siteId/prompt': typeof SitesSiteIdPromptRoute
   '/sites/$siteId/seo': typeof SitesSiteIdSeoRoute
   '/sites/$siteId/seo-fix': typeof SitesSiteIdSeoFixRoute
@@ -162,6 +171,7 @@ export interface FileRouteTypes {
     | '/sites/$siteId/activity'
     | '/sites/$siteId/backup'
     | '/sites/$siteId/cleanup'
+    | '/sites/$siteId/database'
     | '/sites/$siteId/prompt'
     | '/sites/$siteId/seo'
     | '/sites/$siteId/seo-fix'
@@ -178,6 +188,7 @@ export interface FileRouteTypes {
     | '/sites/$siteId/activity'
     | '/sites/$siteId/backup'
     | '/sites/$siteId/cleanup'
+    | '/sites/$siteId/database'
     | '/sites/$siteId/prompt'
     | '/sites/$siteId/seo'
     | '/sites/$siteId/seo-fix'
@@ -195,6 +206,7 @@ export interface FileRouteTypes {
     | '/sites/$siteId/activity'
     | '/sites/$siteId/backup'
     | '/sites/$siteId/cleanup'
+    | '/sites/$siteId/database'
     | '/sites/$siteId/prompt'
     | '/sites/$siteId/seo'
     | '/sites/$siteId/seo-fix'
@@ -270,6 +282,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitesSiteIdCleanupRouteImport
       parentRoute: typeof SitesSiteIdRoute
     }
+    '/sites/$siteId/database': {
+      id: '/sites/$siteId/database'
+      path: '/database'
+      fullPath: '/sites/$siteId/database'
+      preLoaderRoute: typeof SitesSiteIdDatabaseRouteImport
+      parentRoute: typeof SitesSiteIdRoute
+    }
     '/sites/$siteId/prompt': {
       id: '/sites/$siteId/prompt'
       path: '/prompt'
@@ -326,6 +345,7 @@ interface SitesSiteIdRouteChildren {
   SitesSiteIdActivityRoute: typeof SitesSiteIdActivityRoute
   SitesSiteIdBackupRoute: typeof SitesSiteIdBackupRoute
   SitesSiteIdCleanupRoute: typeof SitesSiteIdCleanupRoute
+  SitesSiteIdDatabaseRoute: typeof SitesSiteIdDatabaseRoute
   SitesSiteIdPromptRoute: typeof SitesSiteIdPromptRoute
   SitesSiteIdSeoRoute: typeof SitesSiteIdSeoRoute
   SitesSiteIdSeoFixRoute: typeof SitesSiteIdSeoFixRoute
@@ -340,6 +360,7 @@ const SitesSiteIdRouteChildren: SitesSiteIdRouteChildren = {
   SitesSiteIdActivityRoute: SitesSiteIdActivityRoute,
   SitesSiteIdBackupRoute: SitesSiteIdBackupRoute,
   SitesSiteIdCleanupRoute: SitesSiteIdCleanupRoute,
+  SitesSiteIdDatabaseRoute: SitesSiteIdDatabaseRoute,
   SitesSiteIdPromptRoute: SitesSiteIdPromptRoute,
   SitesSiteIdSeoRoute: SitesSiteIdSeoRoute,
   SitesSiteIdSeoFixRoute: SitesSiteIdSeoFixRoute,

@@ -1,23 +1,25 @@
 import { useState } from 'react'
 import { api, useAction } from '@/api'
+import { SelectField } from '@/components/list-controls'
 import { ErrorNote } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { formatCount } from '@/format'
-import type { PluginReport, TurnauReport } from '../../shared/types'
-
-export type TurnauChange = (result: PluginReport<TurnauReport>) => void
+import type { TurnauRecipe } from '../../shared/types'
 
 export function AddKeywords({
   path,
-  onChange,
+  recipes,
+  onAdded,
 }: {
   path: string
-  onChange: TurnauChange
+  recipes: TurnauRecipe[]
+  onAdded: () => Promise<unknown>
 }) {
   const [keywords, setKeywords] = useState('')
+  const [recipe, setRecipe] = useState('')
   return (
     <div className="flex flex-col gap-3">
       <Field>
@@ -32,12 +34,24 @@ export function AddKeywords({
           One per line. Add what the article should cover after a |.
         </FieldDescription>
       </Field>
+      {recipes.length > 0 && (
+        <SelectField
+          label="Recipe"
+          value={recipe}
+          options={{
+            '': 'Default',
+            ...Object.fromEntries(recipes.map(({ id, name }) => [id, name])),
+          }}
+          onChange={setRecipe}
+        />
+      )}
       <AddButtons
         path={path}
         keywords={keywords}
-        onAdded={(result) => {
+        recipe={recipe}
+        onAdded={() => {
           setKeywords('')
-          onChange(result)
+          return onAdded()
         }}
       />
     </div>
@@ -48,12 +62,14 @@ export function AddKeywords({
 export function AddButtons({
   path,
   keywords,
+  recipe = '',
   onAdded,
 }: {
   path: string
   /** One per line. */
   keywords: string
-  onAdded: TurnauChange
+  recipe?: string
+  onAdded: () => Promise<unknown>
 }) {
   const [saved, setSaved] = useState('')
   const { busy, error, run } = useAction()
@@ -65,12 +81,12 @@ export function AddButtons({
       const { added, skipped } = await api<{ added: number; skipped: number }>(
         'POST',
         `${path}/keywords`,
-        { keywords, queue },
+        { keywords, queue, recipe },
       )
       setSaved(
         `${formatCount(added, 'keyword')} added.${skipped ? ` ${skipped} skipped, because they are too long or too similar to existing ones.` : ''}`,
       )
-      onAdded(await api('GET', path))
+      await onAdded()
     })
   }
 

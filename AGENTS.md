@@ -61,6 +61,9 @@ These rules apply to every change. When two rules conflict, choose the simpler c
 | Plugin or theme with its updates              | `UpdatableItem` in `updatable-item.tsx`                  |
 | What the background checks found wrong        | `SiteWarnings` in `site-warnings.tsx`                    |
 | Check of a whole site that takes minutes      | `SiteCheckCard` in `site-check-card.tsx`                 |
+| List of a plugin with filters and pages       | `usePluginList`, `useSelection` in `src/plugin-list.ts`  |
+| Search, filter, pages and choosing rows       | `list-controls.tsx`                                      |
+| Less common actions of one item               | `ActionMenu` in `action-menu.tsx`                        |
 | Text field or checkbox in a form with a hint  | `TextField`, `CheckField` in `form-fields.tsx`           |
 | Report of a plugin                            | `ReportCard` in `report-card.tsx`                        |
 | 7-Zip or zpaq is not installed                | `MissingPrograms` in `missing-programs.tsx`              |
@@ -79,7 +82,7 @@ These rules apply to every change. When two rules conflict, choose the simpler c
 ## Where things are
 
 - `server/app.ts`: API routes. `wordpress.ts`: calls to a site and their errors. `connector.ts`: what the app asks of a site.
-- `server/content-plugins.ts`: Turnau and Shortsmith.
+- `server/content-plugins.ts`: Turnau and Shortsmith. `database-cleaner.ts`: Advanced Database Cleaner, always after a backup when data is lost. `plugin-routes.ts`: the API routes of all three.
 - `server/site-routes.ts`: API routes of one site. A route that changes a site needs a line in `ACTIONS` in `activity.ts`.
 - `server/reports.ts`: latest stored results. `monitor.ts`: checks while the app runs. `secrets.ts`: encryption.
 - `server/checked-change.ts`: a change with a check afterwards, and how it is undone. `updates.ts`: the changes that use it. `update-job.ts`: updates of one or more sites in the background. `health.ts`: whether pages open. `rollback.ts`: asks the connector to undo a change of a plugin or theme.

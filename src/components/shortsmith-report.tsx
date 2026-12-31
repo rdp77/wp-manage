@@ -1,38 +1,24 @@
 import { api, useAction, usePolling } from '@/api'
-import { ArticleItem } from '@/components/article-item'
+import { ActionMenu, type MenuAction } from '@/components/action-menu'
 import { Details } from '@/components/details'
 import { ButtonLink } from '@/components/links'
 import { ConfirmButton, ErrorNote } from '@/components/page'
 import { PluginActivity, PluginProblem } from '@/components/plugin-state'
+import {
+  COST,
+  type ShortsmithJobInput,
+  VideoList,
+} from '@/components/shortsmith-list'
 import { Stat } from '@/components/stat'
 import { Button } from '@/components/ui/button'
 import { CardContent } from '@/components/ui/card'
-import { ItemGroup } from '@/components/ui/item'
-import { formatLimit, formatTime } from '@/format'
+import { formatCount, formatLimit, formatTime } from '@/format'
+import { usePluginList } from '@/plugin-list'
 import type {
   PluginReport,
   ShortsmithReport,
-  ShortsmithStatus,
   SiteView,
 } from '../../shared/types'
-
-const STATUS: Record<ShortsmithStatus, string> = {
-  pending: 'Waiting',
-  processing: 'Processing',
-  needs_transcript: 'Needs a transcript',
-  published: 'Published',
-  scheduled: 'Scheduled',
-  drafted: 'Draft',
-  dryrun: 'Test run',
-  failed: 'Failed',
-  duplicate: 'Duplicate',
-  skipped: 'Skipped',
-}
-
-const COST =
-  'This uses AI tokens in Shortsmith. The articles may go live at once, depending on the Shortsmith settings.'
-
-type Result = PluginReport<ShortsmithReport>
 
 export function ShortsmithReportView({
   site,
@@ -41,18 +27,24 @@ export function ShortsmithReportView({
 }: {
   site: SiteView
   report: ShortsmithReport
-  onChange: (result: Result) => void
+  onChange: (result: PluginReport<ShortsmithReport>) => void
 }) {
-  const { counts, waiting, videos, running } = report
+  const { counts, waiting, running, jobs, outdated = 0 } = report
   const path = `/sites/${site.id}/shortsmith`
+  const list = usePluginList(path, onChange)
   const { busy, error, run } = useAction()
   const working = running || waiting.length > 0
-  usePolling(path, working, onChange)
+  usePolling(list.listPath, working, onChange)
 
-  const start = (job: { kind: 'run' | 'fetch'; videoId?: string }) =>
+  const start = (job: ShortsmithJobInput) =>
     run(job.kind, async () => {
       await api('POST', `${path}/jobs`, job)
-      onChange(await api<Result>('GET', path))
+      await list.reload()
+    })
+  const cancel = (id: number) =>
+    run('cancel', async () => {
+      await api('POST', `${path}/cancel-job`, { id })
+      await list.reload()
     })
   const disabled = busy !== null || report.problem !== ''
 
@@ -80,6 +72,13 @@ export function ShortsmithReportView({
         <ButtonLink href={`${site.url}/wp-admin/admin.php?page=shortsmith`}>
           Open Shortsmith
         </ButtonLink>
+        {jobs && (
+          <ActionMenu
+            name="All videos"
+            disabled={disabled}
+            actions={allActions(outdated, start)}
+          />
+        )}
       </div>
       <ErrorNote>{error}</ErrorNote>
       <PluginProblem plugin="Shortsmith">{report.problem}</PluginProblem>
@@ -101,47 +100,78 @@ export function ShortsmithReportView({
           : 'It has never run.'}{' '}
         Tokens this month: {formatLimit(report.tokens, report.tokenBudget)}.
       </p>
-      {waiting.length > 1 && (
-        <Details title={`Show ${waiting.length} waiting jobs`}>
-          {waiting.map((job) => (
-            <li key={job}>{job}</li>
-          ))}
-        </Details>
-      )}
-      {videos.length === 0 && (
+      {jobs ? (
+        <WaitingJobs jobs={jobs} disabled={busy !== null} onCancel={cancel} />
+      ) : (
         <p className="text-muted-foreground text-sm">
-          No videos yet. Click "Find new videos" to get them from YouTube.
+          Update the WP Manage Connector on the "Updates" page to use everything
+          on this page: searching, transcripts, publishing, the log, and more.
         </p>
       )}
-      <ItemGroup>
-        {videos.map((video) => (
-          <ArticleItem
-            key={video.videoId}
-            title={video.title}
-            status={STATUS[video.status]}
-            failed={video.status === 'failed'}
-            message={video.message}
-            articles={video.articles}
-            action={
-              video.canWrite && (
-                <ConfirmButton
-                  variant="outline"
-                  size="sm"
-                  disabled={disabled}
-                  title={`Write an article from "${video.title}"?`}
-                  description={COST}
-                  confirmLabel="Write"
-                  onConfirm={() =>
-                    start({ kind: 'run', videoId: video.videoId })
-                  }
-                >
-                  Write<span className="sr-only"> {video.title}</span>
-                </ConfirmButton>
-              )
-            }
-          />
-        ))}
-      </ItemGroup>
+      <VideoList
+        path={path}
+        report={report}
+        list={list}
+        disabled={disabled}
+        onStart={start}
+      />
     </CardContent>
   )
+}
+
+function WaitingJobs({
+  jobs,
+  disabled,
+  onCancel,
+}: {
+  jobs: NonNullable<ShortsmithReport['jobs']>
+  disabled: boolean
+  onCancel: (id: number) => void
+}) {
+  if (!jobs.length) return null
+  return (
+    <Details title={`Show ${formatCount(jobs.length, 'waiting job')}`}>
+      {jobs.map(({ id, label }) => (
+        <li key={id} className="flex flex-wrap items-center gap-2">
+          <span className="wrap-anywhere">{label}</span>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={disabled}
+            onClick={() => onCancel(id)}
+          >
+            Cancel<span className="sr-only"> {label}</span>
+          </Button>
+        </li>
+      ))}
+    </Details>
+  )
+}
+
+/** For every video at once. */
+function allActions(
+  outdated: number,
+  onStart: (job: ShortsmithJobInput) => void,
+): MenuAction[] {
+  const actions = [
+    {
+      label: 'Test the waiting videos',
+      confirm:
+        'This uses AI tokens in Shortsmith. The results are only previews.',
+      run: () => onStart({ kind: 'run', test: true }),
+    },
+    {
+      label: 'Write missing languages',
+      confirm: `For every video with an article. ${COST}`,
+      run: () => onStart({ kind: 'complete' }),
+    },
+  ]
+  if (outdated > 0)
+    actions.push({
+      label: `Update ${formatCount(outdated, 'old article')}`,
+      confirm:
+        'They are written again with the newest prompt, which uses AI tokens. The text of live articles is replaced. Their address and status stay.',
+      run: () => onStart({ kind: 'refresh' }),
+    })
+  return actions
 }

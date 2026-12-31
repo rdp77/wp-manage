@@ -176,17 +176,20 @@ async function addFile(archive: Archive, name: string, file: string) {
   await entry.close()
 }
 
-/** Makes a complete backup of a site in `file`, and reads it back to be sure. */
+/** Makes a backup of a site in `file`, and reads it back to be sure. */
 export async function writeBackup(
   site: Site,
   file: string,
   level: BackupSettings['level'],
   progress: Progress,
+  databaseOnly = false,
 ) {
   progress.step('Preparing')
   const info = await getSiteInfo(site)
-  progress.step('Listing files')
-  const listed = await listFiles(site, progress.signal)
+  if (!databaseOnly) progress.step('Listing files')
+  const listed = databaseOnly
+    ? { files: [], skipped: [] }
+    : await listFiles(site, progress.signal)
   const sql = `${file}.sql`
   try {
     const foreignKeys = await dumpDatabase(site, info.tables, sql, progress)

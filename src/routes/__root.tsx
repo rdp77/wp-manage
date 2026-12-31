@@ -26,6 +26,11 @@ const PLUGIN_PAGES = [
     label: 'Shortsmith',
     mainFile: 'shortsmith.php',
   },
+  {
+    to: '/sites/$siteId/database',
+    label: 'Database',
+    mainFile: 'advanced-db-cleaner.php',
+  },
 ] as const
 
 /** Only an icon on a phone, where the menu has little room. */

@@ -14,6 +14,7 @@ import type {
   BackupStatus,
   ChatView,
   CheckResult,
+  DatabaseJob,
   GithubView,
   IndexReport,
   MergeOverview,
@@ -252,12 +253,20 @@ const routes: Record<string, (message: unknown, url: URL) => Answer> = {
     status: 409,
   }),
   '/wp-manage/v1/turnau': (_, { searchParams }) => ({
-    data: {
-      limit: searchParams.get('limit'),
-      status: searchParams.get('status'),
-    },
+    data: Object.fromEntries(
+      [...searchParams].filter(([name]) => name !== '_'),
+    ),
   }),
   '/wp-manage/v1/turnau/ideas': (message) => ({ data: message as object }),
+  '/wp-manage/v1/turnau/bulk': (message) => ({ data: message as object }),
+  '/wp-manage/v1/database-cleaner/purge': (message) => {
+    toolCalls.push(`purge ${(message as { kind: string }).kind}`)
+    return { data: { deleted: 3 } }
+  },
+  '/wp-manage/v1/database-cleaner/action': (message) => {
+    toolCalls.push(`action ${(message as { action: string }).action}`)
+    return { data: { done: 1, protected: 1 } }
+  },
   '/wp-manage/v1/turnau/retry': () => ({ data: { queued: 25 } }),
   '/wp-manage/v1/turnau/calendar': (_, { searchParams }) => ({
     data: { month: searchParams.get('month') },
@@ -583,7 +592,7 @@ test('Turnau and Shortsmith are read, and say why they cannot work', async () =>
   const url = `http://127.0.0.1:${(wordpress.address() as AddressInfo).port}`
   const site = { url, username: 'admin', appPassword: 'secret' }
   assert.deepEqual(await getTurnau(site, { status: 'idea' }), {
-    report: { limit: '20', status: 'idea' },
+    report: { status: 'idea', search: '', page: '1', limit: '20' },
   })
   assert.deepEqual(await getTurnau({ ...site, url: `${url}/plain` }), {
     missing: 'connector',
@@ -609,6 +618,54 @@ test('Turnau suggests keywords, retries failed ones and shows a month', async ()
   })
   assert.deepEqual(await month(''), { report: { month: '' } })
   assert.equal((await call(`${path}/calendar?month=2027-13`)).status, 400)
+})
+
+test('the database is only cleaned after a backup', async () => {
+  const path = `/api/sites/${siteId}/database-cleaner`
+  const work = async (action: string, body: object) => {
+    toolCalls.length = 0
+    assert.equal((await call(`${path}/${action}`, body)).status, 202)
+    const busy = await call(`${path}/${action}`, body)
+    assert.equal(busy.status, 409)
+    while (true) {
+      const job = (await (await call(`${path}/job`)).json()) as DatabaseJob
+      if (job.finishedAt) return job
+      await sleep(20)
+    }
+  }
+  // This fake site cannot be backed up.
+  const failed = await work('purge', { kinds: ['revisions'] })
+  assert.match(String(failed.error), /Nothing was deleted/)
+  assert.deepEqual(toolCalls, [])
+  const items = [{ name: 'a' }, { name: 'b' }, { name: 'c' }]
+  const refused = await work('action', {
+    kind: 'tables',
+    action: 'delete',
+    items,
+  })
+  assert.match(String(refused.error), /Nothing was deleted/)
+  assert.deepEqual(toolCalls, [])
+
+  const harmless = await work('purge', { kinds: ['tables_to_optimize'] })
+  assert.equal(harmless.result, '3 cleaned up.')
+  const optimized = await work('action', {
+    kind: 'tables',
+    action: 'optimize',
+    items,
+  })
+  assert.equal(
+    optimized.result,
+    '1 done. 1 left alone, because they belong to WordPress itself. 1 did not change.',
+  )
+  assert.equal((await call(`${path}/purge`, { kinds: ['../x'] })).status, 400)
+})
+
+test('several Turnau keywords change at once, within limits', async () => {
+  const path = `/api/sites/${siteId}/turnau/bulk`
+  const input = { action: 'delete', ids: [1, 2] }
+  assert.deepEqual(await (await call(path, input)).json(), input)
+  assert.equal((await call(path, { ...input, ids: [] })).status, 400)
+  assert.equal((await call(path, { ...input, action: 'x' })).status, 400)
 })
 
 test('saving SEO fields leaves the others alone', async () => {
@@ -682,14 +739,18 @@ test('Claude gets the tools of the site and nothing else', async () => {
       'mcp__site__elementor-manage-experiments',
       'mcp__site__list-pages',
       'mcp__site__wp-manage-check-updates',
+      'mcp__site__wp-manage-database-items',
+      'mcp__site__wp-manage-database-status',
       'mcp__site__wp-manage-index-status',
       'mcp__site__wp-manage-save-seo',
       'mcp__site__wp-manage-search-console',
       'mcp__site__wp-manage-security-status',
+      'mcp__site__wp-manage-shortsmith-change-video',
       'mcp__site__wp-manage-shortsmith-run',
       'mcp__site__wp-manage-shortsmith-status',
       'mcp__site__wp-manage-turnau-add-keywords',
       'mcp__site__wp-manage-turnau-calendar',
+      'mcp__site__wp-manage-turnau-change-keywords',
       'mcp__site__wp-manage-turnau-retry-failed',
       'mcp__site__wp-manage-turnau-status',
       'mcp__site__wp-manage-turnau-suggest',

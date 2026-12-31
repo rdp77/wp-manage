@@ -3,7 +3,6 @@ import { z } from 'zod'
 import { listActivities } from './activity.ts'
 import { isAnyChatRunning } from './chat.ts'
 import * as connector from './connector.ts'
-import * as contentPlugins from './content-plugins.ts'
 import { getAtomicEditor, setAtomicEditor } from './elementor.ts'
 import { body, findSite, HttpError } from './http.ts'
 import { getIndexHistory, indexCheck } from './index-status.ts'
@@ -15,6 +14,7 @@ import {
   restorePost,
   suggestMerges,
 } from './merge.ts'
+import { pluginRoutes } from './plugin-routes.ts'
 import { getPreview } from './preview.ts'
 import { readReport, saveReport } from './reports.ts'
 import { getSearchReport } from './search-console.ts'
@@ -66,62 +66,7 @@ siteRoutes.post('/unlock-ip', async (c) => {
   return c.json({})
 })
 
-siteRoutes.get('/turnau', async (c) =>
-  c.json(await contentPlugins.getTurnau(findSite(c))),
-)
-
-siteRoutes.post('/turnau/keywords', async (c) =>
-  c.json(
-    await contentPlugins.addTurnauKeywords(
-      findSite(c),
-      await body(c, contentPlugins.turnauKeywordsInput),
-    ),
-  ),
-)
-
-siteRoutes.post('/turnau/write', async (c) =>
-  c.json(
-    await contentPlugins.writeTurnau(
-      findSite(c),
-      await body(c, contentPlugins.turnauWriteInput),
-    ),
-  ),
-)
-
-siteRoutes.post('/turnau/ideas', async (c) =>
-  c.json(
-    await contentPlugins.suggestTurnauKeywords(
-      findSite(c),
-      await body(c, contentPlugins.turnauIdeasInput),
-    ),
-  ),
-)
-
-siteRoutes.post('/turnau/retry', async (c) =>
-  c.json(await contentPlugins.retryTurnau(findSite(c))),
-)
-
-siteRoutes.get('/turnau/calendar', async (c) =>
-  c.json(
-    await contentPlugins.getTurnauCalendar(
-      findSite(c),
-      contentPlugins.turnauCalendarQuery.parse(c.req.query()),
-    ),
-  ),
-)
-
-siteRoutes.get('/shortsmith', async (c) =>
-  c.json(await contentPlugins.getShortsmith(findSite(c))),
-)
-
-siteRoutes.post('/shortsmith/jobs', async (c) =>
-  c.json(
-    await contentPlugins.addShortsmithJob(
-      findSite(c),
-      await body(c, contentPlugins.shortsmithJobInput),
-    ),
-  ),
-)
+siteRoutes.route('/', pluginRoutes)
 
 siteRoutes.post('/upgrade-database', async (c) => {
   await connector.upgradeDatabase(findSite(c))

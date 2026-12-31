@@ -20,7 +20,7 @@ import { TEMPORARY } from './zpaq.ts'
  * database of this app is lost, or on another computer.
  */
 const NAME =
-  /^(\d{4}-\d\d-\d\d)_(\d\d)-(\d\d)-(\d\d)Z\.tar\.(?:zst|xz|zpaq)(?:\.enc)?$/
+  /^(\d{4}-\d\d-\d\d)_(\d\d)-(\d\d)-(\d\d)Z(?:_database)?\.tar\.(?:zst|xz|zpaq)(?:\.enc)?$/
 
 const root = process.env.WP_MANAGE_SITE_BACKUP_DIR ?? join(dataDir, 'sites')
 
@@ -41,8 +41,12 @@ const EXTENSIONS = { 3: 'zst', 12: 'zst', 19: 'zst', lzma: 'xz', zpaq: 'zpaq' }
 export const newBackupName = (
   level: BackupSettings['level'],
   encrypt: boolean,
+  databaseOnly = false,
 ) =>
-  `${new Date().toISOString().slice(0, 19).replace('T', '_').replaceAll(':', '-')}Z.tar.${EXTENSIONS[level]}${encrypt ? '.enc' : ''}`
+  `${new Date().toISOString().slice(0, 19).replace('T', '_').replaceAll(':', '-')}Z${databaseOnly ? '_database' : ''}.tar.${EXTENSIONS[level]}${encrypt ? '.enc' : ''}`
+
+/** Has no files, so it cannot put them back. */
+export const isDatabaseOnly = (name: string) => name.includes('Z_database.')
 
 export const isEncrypted = (name: string) => name.endsWith('.enc')
 
@@ -111,7 +115,8 @@ export async function listBackups(site: Site): Promise<SiteBackups> {
   // Without the list from S3 the last backup is unknown.
   if (!s3Error) {
     const error = readReport<BackupStatus>(site, 'backup')?.data.error ?? null
-    const last = sorted[0]?.createdAt ?? null
+    const last =
+      sorted.find(({ name }) => !isDatabaseOnly(name))?.createdAt ?? null
     saveReport<BackupStatus>(site, 'backup', { last, error })
   }
   return {
@@ -157,13 +162,18 @@ export async function fetchBackup(
   return { file: copy, temporary: true }
 }
 
-/** Deletes the oldest backups above the limit, in each place by itself. */
+/**
+ * Deletes the oldest backups above the limit, in each place by itself. Backups of
+ * only the database count apart, so they never push out a complete one.
+ */
 export async function removeOldBackups(site: Site, keep: number) {
-  const tooOld = (items: { name: string }[]) =>
-    items
-      .map(({ name }) => name)
-      .sort()
-      .slice(0, -keep)
+  const tooOld = (items: { name: string }[]) => {
+    const names = items.map(({ name }) => name).sort()
+    return [
+      ...names.filter(isDatabaseOnly).slice(0, -keep),
+      ...names.filter((name) => !isDatabaseOnly(name)).slice(0, -keep),
+    ]
+  }
   for (const name of tooOld(listLocal(site))) removeLocal(site, name)
   const s3 = openS3()
   for (const name of tooOld(await listS3(site)))

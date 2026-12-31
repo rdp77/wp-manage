@@ -24,6 +24,17 @@ function wpmc_register_turnau_routes() {
 					'enum'    => array( '', 'idea', 'queued', 'processing', 'done', 'failed', 'duplicate' ),
 					'default' => '',
 				),
+				'search' => array(
+					'type'              => 'string',
+					'maxLength'         => 200,
+					'default'           => '',
+					'sanitize_callback' => 'sanitize_text_field',
+				),
+				'page'   => array(
+					'type'    => 'integer',
+					'minimum' => 1,
+					'default' => 1,
+				),
 				'limit'  => array(
 					'type'    => 'integer',
 					'minimum' => 1,
@@ -52,6 +63,10 @@ function wpmc_register_turnau_routes() {
 					'type'    => 'boolean',
 					'default' => false,
 				),
+				'recipe'   => array(
+					'type'    => 'string',
+					'default' => '',
+				),
 			),
 		)
 	);
@@ -64,10 +79,15 @@ function wpmc_register_turnau_routes() {
 			'callback'            => 'wpmc_turnau_write',
 			'permission_callback' => 'wpmc_can_manage_options',
 			'args'                => array(
-				'id' => array(
+				'id'     => array(
 					'type'     => 'integer',
 					'minimum'  => 1,
 					'required' => true,
+				),
+				'forced' => array(
+					'type'        => 'boolean',
+					'default'     => false,
+					'description' => 'Write it although a similar article exists.',
 				),
 			),
 		)
@@ -106,8 +126,8 @@ function wpmc_turnau( WP_REST_Request $request ) {
 			$list    = Turnau\Keywords::page(
 				array(
 					'status' => $request['status'],
-					'search' => '',
-					'page'   => 1,
+					'search' => $request['search'],
+					'page'   => $request['page'],
 					'per'    => $request['limit'],
 				),
 				$counts
@@ -127,6 +147,11 @@ function wpmc_turnau( WP_REST_Request $request ) {
 				'tokenBudget'  => (int) Turnau\Settings::get( 'token_budget' ),
 				'counts'       => $counts,
 				'ideas'        => wpmc_turnau_ideas(),
+				'paused'       => Turnau\Queue::paused(),
+				'recipes'      => wpmc_turnau_recipes(),
+				'total'        => $list['total'],
+				'page'         => $list['page'],
+				'pages'        => $list['pages'],
 				'keywords'     => array_map( 'wpmc_turnau_keyword', $list['rows'] ),
 			);
 		}
@@ -142,6 +167,8 @@ function wpmc_turnau_keyword( array $row ) {
 	return array(
 		'id'       => (int) $row['id'],
 		'keyword'  => $row['keyword'],
+		'angle'    => (string) ( $row['angle'] ?? '' ),
+		'recipe'   => (string) ( $row['recipe'] ?? '' ),
 		'status'   => $row['status'],
 		'score'    => (int) $row['score'],
 		'message'  => (string) $row['message'],
@@ -154,7 +181,7 @@ function wpmc_turnau_keyword( array $row ) {
 function wpmc_turnau_add( WP_REST_Request $request ) {
 	return wpmc_with_turnau(
 		static function () use ( $request ) {
-			return Turnau\Keywords::add( $request['keywords'], '', $request['queue'] );
+			return Turnau\Keywords::add( $request['keywords'], sanitize_key( $request['recipe'] ), $request['queue'] );
 		}
 	);
 }
@@ -201,7 +228,7 @@ function wpmc_turnau_write( WP_REST_Request $request ) {
 				return new WP_Error( 'wpmc_turnau_busy', 'Turnau is busy with something else. Try again when it is done.', array( 'status' => 409 ) );
 			}
 			$row = Turnau\Keywords::get( $id );
-			if ( ! $row || ( 'queued' !== $row['status'] && ! Turnau\Keywords::queue( array( $id ) ) ) ) {
+			if ( ! $row || ( 'queued' !== $row['status'] && ! Turnau\Keywords::queue( array( $id ), $request['forced'] ) ) ) {
 				return new WP_Error( 'wpmc_turnau_not_writable', 'This keyword cannot be written now. It may be gone, or already have an article.', array( 'status' => 409 ) );
 			}
 			if ( ! wp_next_scheduled( WPMC_TURNAU_HOOK, array( $id ) ) ) {

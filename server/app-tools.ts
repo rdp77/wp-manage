@@ -1,6 +1,11 @@
 import { z } from 'zod'
 import * as connector from './connector.ts'
 import * as contentPlugins from './content-plugins.ts'
+import {
+  databaseItemsQuery,
+  getDatabase,
+  getDatabaseItems,
+} from './database-cleaner.ts'
 import { indexCheck } from './index-status.ts'
 import type { SiteTool } from './mcp.ts'
 import type { Site } from './schema.ts'
@@ -175,6 +180,12 @@ export const appTools = (site: Site): [string, SiteTool][] => [
     contentPlugins.turnauCalendarQuery,
     (query) => contentPlugins.getTurnauCalendar(site, query),
   ),
+  tool(
+    'wp-manage-turnau-change-keywords',
+    'Puts Turnau keywords in the writing queue, takes them out of it, or deletes them from the list.',
+    contentPlugins.turnauBulkInput,
+    (input) => contentPlugins.changeTurnauKeywords(site, input),
+  ),
   readTool(
     'wp-manage-shortsmith-status',
     'Reads Shortsmith, the plugin that writes articles from YouTube Shorts: what it does now, waiting jobs, the number of videos per status, and the newest videos with their articles. "problem" says why it cannot write. Videos with status "skipped" are no Shorts.',
@@ -186,5 +197,23 @@ export const appTools = (site: Site): [string, SiteTool][] => [
     'Adds a background job to Shortsmith. "run" costs AI tokens and its articles may go live at once. It takes minutes: this returns before it is done, so do not wait for it. "added" is false when the same job was waiting already.',
     contentPlugins.shortsmithJobInput,
     (input) => contentPlugins.addShortsmithJob(site, input),
+  ),
+  tool(
+    'wp-manage-shortsmith-change-video',
+    'Publishes, schedules or takes offline the articles of one Shortsmith video, corrects whether it is a Short, fetches its transcript, or fixes the Polylang language of its articles.',
+    contentPlugins.shortsmithVideoInput,
+    (input) => contentPlugins.changeShortsmithVideo(site, input),
+  ),
+  readTool(
+    'wp-manage-database-status',
+    'Reads Advanced Database Cleaner: how much of each kind can be cleaned up, and the cleanup schedules. You cannot clean from here: the user does that on the "Database" page.',
+    z.object({}),
+    () => getDatabase(site),
+  ),
+  readTool(
+    'wp-manage-database-items',
+    'Lists tables, options, meta data, cron jobs or other data in the database with their sizes, but not their values. isProtected is true for what belongs to WordPress itself. Searching needs the premium version of the plugin.',
+    databaseItemsQuery,
+    (query) => getDatabaseItems(site, query),
   ),
 ]

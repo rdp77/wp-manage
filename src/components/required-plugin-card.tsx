@@ -5,6 +5,11 @@ import { isMissing, ReportCard } from '@/components/report-card'
 import { ConnectorNotice } from '@/components/setup-notice'
 import type { PluginReport, SiteView, Stored } from '../../shared/types'
 
+type Render<T> = (
+  report: T,
+  onChange: (result: PluginReport<T>) => void,
+) => ReactNode
+
 /** The report of a plugin that its page cannot do without. */
 export function RequiredPluginCard<T>({
   site,
@@ -16,6 +21,7 @@ export function RequiredPluginCard<T>({
   installPath,
   title = plugin,
   description,
+  after,
   children,
 }: {
   site: SiteView
@@ -31,10 +37,9 @@ export function RequiredPluginCard<T>({
   installPath?: string
   title?: string
   description: string
-  children: (
-    report: T,
-    onChange: (result: PluginReport<T>) => void,
-  ) => ReactNode
+  /** More cards, below the report. */
+  after?: Render<T>
+  children: Render<T>
 }) {
   const { result, reload, setData } = useApi<PluginReport<T>>(
     `/sites/${site.id}/${path}`,
@@ -54,8 +59,14 @@ export function RequiredPluginCard<T>({
       />
     )
   return (
-    <ReportCard title={title} description={description} result={result}>
-      {(report) => children(report, setData)}
-    </ReportCard>
+    <>
+      <ReportCard title={title} description={description} result={result}>
+        {(report) => children(report, setData)}
+      </ReportCard>
+      {result &&
+        'data' in result &&
+        'report' in result.data &&
+        after?.(result.data.report, setData)}
+    </>
   )
 }

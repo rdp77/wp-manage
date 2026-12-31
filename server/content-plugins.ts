@@ -1,7 +1,9 @@
 import { z } from 'zod'
 import type {
+  PluginLog,
   PluginReport,
   ShortsmithReport,
+  ShortsmithVideoDetails,
   TurnauCalendar,
   TurnauReport,
 } from '../shared/types.ts'
@@ -10,12 +12,26 @@ import type { Credentials } from './wordpress.ts'
 
 // Turnau writes articles from keywords, Shortsmith from YouTube Shorts.
 
-const limit = z.number().int().min(1).max(100).default(20)
+const limit = z.coerce.number().int().min(1).max(100).default(20)
+const page = z.coerce.number().int().min(1).default(1)
+const search = z
+  .string()
+  .trim()
+  .max(200)
+  .default('')
+  .describe('Part of the keyword or title.')
+
+export const logQuery = z.object({
+  level: z.enum(['', 'info', 'warning', 'error']).default(''),
+  page,
+})
 
 export const turnauQuery = z.object({
   status: z
     .enum(['idea', 'queued', 'processing', 'done', 'failed', 'duplicate'])
     .optional(),
+  search,
+  page,
   limit,
 })
 
@@ -32,11 +48,34 @@ export const turnauKeywordsInput = z.object({
     .boolean()
     .default(false)
     .describe('Put them in the writing queue instead of saving them as ideas.'),
+  recipe: z
+    .string()
+    .default('')
+    .describe('The id of a recipe. Empty uses the default one.'),
 })
 
 export const turnauWriteInput = z.object({
   id: z.number().int().positive().describe('The id of the keyword.'),
+  forced: z
+    .boolean()
+    .default(false)
+    .describe('Write it although a similar article exists.'),
 })
+
+export const turnauBulkInput = z.object({
+  action: z
+    .enum(['queue', 'unqueue', 'delete'])
+    .describe('"delete" removes keywords from the list. Their articles stay.'),
+  ids: z.array(z.number().int().positive()).min(1).max(100),
+})
+
+export const turnauRecipeInput = z.object({
+  id: z.string().default(''),
+  name: z.string().trim().min(1, 'Enter a name.').max(200),
+  instructions: z.string().trim().min(1, 'Enter instructions.').max(20_000),
+})
+
+export const recipeIdInput = z.object({ id: z.string().min(1) })
 
 export const turnauIdeasInput = z.object({
   topic: z
@@ -71,23 +110,63 @@ export const shortsmithQuery = z.object({
       'skipped',
     ])
     .optional(),
+  search,
+  page,
   limit,
 })
 
 export const shortsmithJobInput = z.object({
   kind: z
-    .enum(['run', 'fetch'])
+    .enum(['run', 'fetch', 'complete', 'refresh'])
     .describe(
-      '"run" writes articles, "fetch" only looks for new videos on YouTube.',
+      '"run" writes articles, "fetch" only looks for new videos on YouTube, "complete" writes the languages that articles lack, "refresh" writes old AI articles again with the newest prompt.',
     ),
   videoId: z
     .string()
     .optional()
-    .describe('Only for "run": this video, instead of the next ones waiting.'),
+    .describe(
+      'Not for "fetch". Without it, "run" takes the next videos that wait, and the others take every video.',
+    ),
+  withoutAi: z
+    .boolean()
+    .optional()
+    .describe('Only for "run" with a video: use the transcript as the text.'),
+  test: z
+    .boolean()
+    .optional()
+    .describe('Only for "run": keep a preview, without making an article.'),
 })
 
-const toQuery = ({ status = '', limit }: { status?: string; limit: number }) =>
-  new URLSearchParams({ status, limit: String(limit) })
+export const shortsmithVideoInput = z.object({
+  videoId: z.string().min(1),
+  action: z
+    .enum([
+      'publish',
+      'schedule',
+      'draft',
+      'mark-short',
+      'mark-no-short',
+      'fetch-transcript',
+      'fix-language',
+    ])
+    .describe(
+      '"publish" and "schedule" are for draft articles. "draft" takes articles offline. "mark-no-short" also takes them offline and skips the video.',
+    ),
+})
+
+export const videoQuery = z.object({ videoId: z.string().min(1) })
+
+export const transcriptInput = z.object({
+  videoId: z.string().min(1),
+  transcript: z.string().trim().max(200_000),
+})
+
+export const jobIdInput = z.object({ id: z.number().int().positive() })
+
+const toQuery = (input: Record<string, string | number | undefined>) =>
+  new URLSearchParams(
+    Object.entries(input).map(([name, value]) => [name, String(value ?? '')]),
+  )
 
 export const getTurnau = (
   site: Credentials,
@@ -120,6 +199,31 @@ export const suggestTurnauKeywords = (
   site: Credentials,
   input: z.output<typeof turnauIdeasInput>,
 ) => callConnector<{ started: boolean }>(site, 'turnau/ideas', input)
+
+export const changeTurnauKeywords = (
+  site: Credentials,
+  input: z.output<typeof turnauBulkInput>,
+) => callConnector<{ changed: number }>(site, 'turnau/bulk', input)
+
+export const readLog = (
+  site: Credentials,
+  plugin: 'turnau' | 'shortsmith',
+  query: z.output<typeof logQuery>,
+) => callConnector<PluginLog>(site, `${plugin}/log?${toQuery(query)}`)
+
+export const changeShortsmithVideo = (
+  site: Credentials,
+  input: z.output<typeof shortsmithVideoInput>,
+) => callConnector<{ message: string }>(site, 'shortsmith/video', input)
+
+export const getShortsmithVideo = (
+  site: Credentials,
+  query: z.output<typeof videoQuery>,
+) =>
+  callConnector<ShortsmithVideoDetails>(
+    site,
+    `shortsmith/video?${toQuery(query)}`,
+  )
 
 export const retryTurnau = (site: Credentials) =>
   callConnector<{ queued: number }>(site, 'turnau/retry', {})

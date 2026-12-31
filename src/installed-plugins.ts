@@ -5,7 +5,11 @@ import type { SiteStatus } from '../shared/types'
 type Status = SiteStatus | null | undefined
 
 /** Plugins with a page of their own, by main file. Only sites that have them show it. */
-const CONTENT_PLUGINS = ['turnau.php', 'shortsmith.php']
+const CONTENT_PLUGINS = [
+  'turnau.php',
+  'shortsmith.php',
+  'advanced-db-cleaner.php',
+]
 
 /** Looks at the main file only: the folder can be another one, such as "turnau-main". */
 export const findPlugin = (status: Status, mainFile: string) =>

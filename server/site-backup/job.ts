@@ -16,6 +16,7 @@ import { readBackupSettings } from './settings.ts'
 import {
   assertBackupName,
   fetchBackup,
+  isDatabaseOnly,
   isEncrypted,
   levelOf,
   localFolder,
@@ -49,6 +50,7 @@ type Options = {
   source?: Activity['source']
   /** The caller holds the lock of the site. */
   isLocked?: boolean
+  databaseOnly?: boolean
 }
 
 /**
@@ -58,10 +60,11 @@ type Options = {
 function start(
   site: Site,
   kind: BackupJob['kind'],
-  { source = 'app', isLocked = false }: Options,
+  { source = 'app', isLocked = false, databaseOnly = false }: Options,
   run: (progress: Progress) => Promise<string>,
 ) {
-  const action = kind === 'backup' ? 'Site backup' : 'Site restore'
+  const backup = databaseOnly ? 'Database backup' : 'Site backup'
+  const action = kind === 'backup' ? backup : 'Site restore'
   if (isRunning())
     throw new HttpError(
       409,
@@ -95,7 +98,8 @@ function start(
       started.finishedAt = new Date().toISOString()
       release()
     }
-    if (kind === 'backup' && !signal.aborted) saveStatus(site, started)
+    if (kind === 'backup' && !databaseOnly && !signal.aborted)
+      saveStatus(site, started)
     recordActivity(site.id, {
       source,
       action,
@@ -124,12 +128,12 @@ export const startBackup = (site: Site, options: Options = {}) =>
   start(site, 'backup', options, async (progress) => {
     const { level, destination, keep, encrypt, password } = readBackupSettings()
     assertLevelWorks(level)
-    const name = newBackupName(level, encrypt)
+    const name = newBackupName(level, encrypt, options.databaseOnly)
     const file = join(localFolder(site), name)
     const plain = `${file}.plain`
     const part = `${file}.part`
     try {
-      await writeBackup(site, plain, level, progress)
+      await writeBackup(site, plain, level, progress, options.databaseOnly)
       if (encrypt) await encryptFile(plain, part, password, progress)
       renameSync(encrypt ? part : plain, file)
     } finally {
@@ -159,6 +163,9 @@ async function sendToS3(site: Site, name: string, progress: Progress) {
 
 export function startRestore(site: Site, name: string, parts: RestoreParts) {
   assertBackupName(name)
+  // Otherwise every file of the site would count as gone, and be deleted.
+  if (parts.files && isDatabaseOnly(name))
+    throw new HttpError(400, 'This backup holds only the database.')
   return start(site, 'restore', {}, async (progress) => {
     // Before a download from S3, which can take long.
     assertLevelWorks(levelOf(name))

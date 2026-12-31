@@ -1,5 +1,6 @@
 import { createFileRoute, getRouteApi } from '@tanstack/react-router'
 import { Page } from '@/components/page'
+import { PluginLogCard } from '@/components/plugin-log-card'
 import { RequiredPluginCard } from '@/components/required-plugin-card'
 import { ShortsmithReportView } from '@/components/shortsmith-report'
 import type { ShortsmithReport } from '../../shared/types'
@@ -22,6 +23,9 @@ function Shortsmith() {
         purpose="This page uses the Shortsmith plugin, which writes articles from YouTube Shorts."
         title="Articles"
         description="Written from YouTube Shorts."
+        after={({ jobs }) =>
+          jobs && <PluginLogCard path={`/sites/${site.id}/shortsmith`} />
+        }
       >
         {(report, onChange) => (
           <ShortsmithReportView
