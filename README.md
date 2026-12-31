@@ -30,7 +30,7 @@ For daily use without dev mode, run `pnpm build && pnpm start` and open http://l
 
 [EMCP Tools](https://github.com/msrbuilds/elementor-mcp) also works, through the "Additional MCP" field.
 
-Search Console, SEO and Security need connector 1.2.0 or newer, Turnau and Shortsmith need 1.3.0, the index status and "Fix SEO" need 1.4.0, "Tidy up content" needs 1.5.0, the Elementor preview needs 1.6.0, and putting back an old plugin version needs 1.7.0, backups need 1.8.0, themes, and turning a plugin that breaks the site off again, need 1.9.0, and the page speed, and putting WordPress itself back, need 1.10.0. Update to 1.10.0 before you restore a backup: with older versions, a restore that is cut off at its very end can lose files. From 1.6.0 on, update the connector from the "Updates" page of the site, like any other plugin. To update an older one, download it again and upload it in wp-admin under Plugins > Add New > Upload Plugin, then choose "Replace current with uploaded".
+Search Console, SEO and Security need connector 1.2.0 or newer, Turnau and Shortsmith need 1.3.0, the index status and "Fix SEO" need 1.4.0, "Tidy up content" needs 1.5.0, the Elementor preview needs 1.6.0, and putting back an old plugin version needs 1.7.0, backups need 1.8.0, themes, and turning a plugin that breaks the site off again, need 1.9.0, the page speed, and putting WordPress itself back, need 1.10.0, and suggesting keywords, retrying all failed ones, and the calendar of Turnau need 1.11.0. Update to 1.10.0 before you restore a backup: with older versions, a restore that is cut off at its very end can lose files. From 1.6.0 on, update the connector from the "Updates" page of the site, like any other plugin. To update an older one, download it again and upload it in wp-admin under Plugins > Add New > Upload Plugin, then choose "Replace current with uploaded".
 
 ## Dashboards
 
@@ -162,11 +162,14 @@ All-In-One Security has no API, so the connector uses its internal classes. It w
 Each plugin has its own page in the menu of a site. The menu shows it only when the plugin is installed. When it is installed but not active, you can activate it on that page. It shows what the plugin is doing, its limits, and its newest keywords or videos with the articles.
 
 - Turnau: add keywords to the queue or as ideas, and start one article.
+  - "Suggest" lets the AI of Turnau look for keywords, about a topic or based on the website. It runs in the background and uses AI tokens. Choose the ideas you like and add them.
+  - "Retry all failed" puts every failed keyword back in the queue. Fix the cause first: it is shown at each keyword.
+  - The calendar shows a month with the posts that went live or are scheduled, and the free publishing times when Turnau schedules its articles. It only shows them. Change a date in wp-admin.
 - Shortsmith: write the articles of one video or of the waiting videos, and look for new videos.
 
 Prompt can do the same. Writing runs in the background on the site with WP-Cron and uses the AI key and token budget of the plugin. The settings of the plugin decide whether an article becomes a draft, gets scheduled, or goes live at once. Change those settings in wp-admin.
 
-The connector uses internal classes of both plugins. It was tested with Turnau 0.4.1 and Shortsmith 0.23.0. After renaming a class or method in those plugins, check `includes/turnau.php` and `includes/shortsmith.php` in the connector.
+The connector uses internal classes of both plugins. It was tested with Turnau 0.4.1 and 0.4.2, and Shortsmith 0.23.0. After renaming a class or method in those plugins, check the files `includes/turnau*.php` and `includes/shortsmith.php` in the connector.
 
 ## How Prompt works
 

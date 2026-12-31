@@ -157,6 +157,24 @@ export const appTools = (site: Site): [string, SiteTool][] => [
     contentPlugins.turnauWriteInput,
     (input) => contentPlugins.writeTurnau(site, input),
   ),
+  tool(
+    'wp-manage-turnau-suggest',
+    'Lets the AI of Turnau suggest keywords in the background. It costs AI tokens and can take minutes. Nothing is added to the list: the result appears as "ideas" in wp-manage-turnau-status.',
+    contentPlugins.turnauIdeasInput,
+    (input) => contentPlugins.suggestTurnauKeywords(site, input),
+  ),
+  tool(
+    'wp-manage-turnau-retry-failed',
+    'Puts every failed Turnau keyword back in the queue. When "automatic" is on, they are written by themselves, which costs AI tokens for each one. Read why they failed first.',
+    z.object({}),
+    () => contentPlugins.retryTurnau(site),
+  ),
+  readTool(
+    'wp-manage-turnau-calendar',
+    'Reads which posts went live or are scheduled on each day of a month, and the publishing times that are still free for Turnau. Times are in the time zone of the site.',
+    contentPlugins.turnauCalendarQuery,
+    (query) => contentPlugins.getTurnauCalendar(site, query),
+  ),
   readTool(
     'wp-manage-shortsmith-status',
     'Reads Shortsmith, the plugin that writes articles from YouTube Shorts: what it does now, waiting jobs, the number of videos per status, and the newest videos with their articles. "problem" says why it cannot write. Videos with status "skipped" are no Shorts.',

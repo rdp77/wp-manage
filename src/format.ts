@@ -21,6 +21,22 @@ export const formatDay = (date: string) =>
     timeZone: 'UTC',
   })
 
+/** A day in a calendar, such as "Mon 4". */
+export const formatWeekday = (date: string) =>
+  new Date(date).toLocaleDateString('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  })
+
+/** A month such as "2027-01". */
+export const formatMonth = (month: string) =>
+  new Date(`${month}-01`).toLocaleDateString('en-GB', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+
 export const formatTime = (date: string) =>
   new Date(date).toLocaleString('en-GB', {
     dateStyle: 'medium',

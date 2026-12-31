@@ -1,23 +1,15 @@
-import { type FormEvent, useState } from 'react'
 import { api, useAction, usePolling } from '@/api'
 import { ArticleItem } from '@/components/article-item'
 import { ButtonLink } from '@/components/links'
 import { ConfirmButton, ErrorNote } from '@/components/page'
 import { PluginActivity, PluginProblem } from '@/components/plugin-state'
 import { Stat } from '@/components/stat'
-import { Button } from '@/components/ui/button'
+import { SuggestKeywords } from '@/components/turnau-ideas'
+import { AddKeywords, type TurnauChange } from '@/components/turnau-keywords'
 import { CardContent, CardFooter } from '@/components/ui/card'
-import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { ItemGroup } from '@/components/ui/item'
-import { Spinner } from '@/components/ui/spinner'
-import { Textarea } from '@/components/ui/textarea'
 import { formatCount, formatLimit } from '@/format'
-import type {
-  PluginReport,
-  SiteView,
-  TurnauReport,
-  TurnauStatus,
-} from '../../shared/types'
+import type { SiteView, TurnauReport, TurnauStatus } from '../../shared/types'
 
 const STATUS: Record<TurnauStatus, string> = {
   idea: 'Idea',
@@ -34,8 +26,6 @@ const RESULT: Record<TurnauReport['mode'], string> = {
   publish: 'Articles go live at once.',
 }
 
-type Result = PluginReport<TurnauReport>
-
 export function TurnauReportView({
   site,
   report,
@@ -43,19 +33,25 @@ export function TurnauReportView({
 }: {
   site: SiteView
   report: TurnauReport
-  onChange: (result: Result) => void
+  onChange: TurnauChange
 }) {
-  const { current, counts, keywords } = report
+  const { current, counts, keywords, ideas } = report
   const path = `/sites/${site.id}/turnau`
   const { busy, error, run } = useAction()
   const starting = keywords.find((keyword) => keyword.starting)
   const working = Boolean(current ?? starting)
-  usePolling(path, working, onChange)
+  usePolling(path, working || Boolean(ideas?.running), onChange)
 
   const write = (id: number) =>
     run('write', async () => {
       await api('POST', `${path}/write`, { id })
-      onChange(await api<Result>('GET', path))
+      onChange(await api('GET', path))
+    })
+
+  const retry = () =>
+    run('retry', async () => {
+      await api('POST', `${path}/retry`, {})
+      onChange(await api('GET', path))
     })
 
   const activity = current
@@ -84,7 +80,37 @@ export function TurnauReportView({
           {formatLimit(report.tokens, report.tokenBudget)}.
         </p>
         <AddKeywords path={path} onChange={onChange} />
+        {ideas === undefined ? (
+          <p className="text-muted-foreground text-sm">
+            Update the WP Manage Connector to 1.11.0 on the "Updates" page to
+            suggest keywords, retry all failed ones, and see the calendar.
+          </p>
+        ) : (
+          <SuggestKeywords
+            path={path}
+            last={ideas}
+            blocked={report.problem !== ''}
+            onChange={onChange}
+          />
+        )}
         <ErrorNote>{error}</ErrorNote>
+        {ideas !== undefined && counts.failed > 0 && (
+          <ConfirmButton
+            variant="outline"
+            className="self-start"
+            disabled={busy !== null}
+            title={`Put ${formatCount(counts.failed, 'failed keyword')} back in the queue?`}
+            description={
+              report.automatic
+                ? `Turnau then writes them by itself, within its daily limit. This uses AI tokens. ${RESULT[report.mode]}`
+                : 'Automatic writing is off, so nothing is written until you start each one or turn it on in Turnau.'
+            }
+            confirmLabel="Retry all"
+            onConfirm={retry}
+          >
+            Retry all failed ({counts.failed})
+          </ConfirmButton>
+        )}
         {keywords.length === 0 && (
           <p className="text-muted-foreground text-sm">No keywords yet.</p>
         )}
@@ -122,73 +148,5 @@ export function TurnauReportView({
         </ButtonLink>
       </CardFooter>
     </>
-  )
-}
-
-function AddKeywords({
-  path,
-  onChange,
-}: {
-  path: string
-  onChange: (result: Result) => void
-}) {
-  const [keywords, setKeywords] = useState('')
-  const [saved, setSaved] = useState('')
-  const { busy, error, run } = useAction()
-
-  const add = (queue: boolean) => {
-    setSaved('')
-    run(queue ? 'queue' : 'idea', async () => {
-      const { added, skipped } = await api<{ added: number; skipped: number }>(
-        'POST',
-        `${path}/keywords`,
-        { keywords, queue },
-      )
-      setKeywords('')
-      setSaved(
-        `${formatCount(added, 'keyword')} added.${skipped ? ` ${skipped} skipped, because they are too long or too similar to existing ones.` : ''}`,
-      )
-      onChange(await api<Result>('GET', path))
-    })
-  }
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    add(true)
-  }
-  const disabled = busy !== null || !keywords.trim()
-
-  return (
-    <form onSubmit={submit} className="flex flex-col gap-3">
-      <Field>
-        <FieldLabel htmlFor="turnau-keywords">Add keywords</FieldLabel>
-        <Textarea
-          id="turnau-keywords"
-          value={keywords}
-          onChange={(event) => setKeywords(event.target.value)}
-          placeholder="online store website | cover the cost and how long it takes"
-        />
-        <FieldDescription>
-          One per line. Add what the article should cover after a |.
-        </FieldDescription>
-      </Field>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" disabled={disabled}>
-          {busy === 'queue' && <Spinner data-icon="inline-start" />}
-          Add to queue
-        </Button>
-        <Button
-          variant="outline"
-          disabled={disabled}
-          onClick={() => add(false)}
-        >
-          {busy === 'idea' && <Spinner data-icon="inline-start" />}
-          Save as ideas
-        </Button>
-      </div>
-      <p role="status" className="text-sm empty:hidden">
-        {saved}
-      </p>
-      <ErrorNote>{error}</ErrorNote>
-    </form>
   )
 }

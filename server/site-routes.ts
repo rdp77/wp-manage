@@ -88,6 +88,28 @@ siteRoutes.post('/turnau/write', async (c) =>
   ),
 )
 
+siteRoutes.post('/turnau/ideas', async (c) =>
+  c.json(
+    await contentPlugins.suggestTurnauKeywords(
+      findSite(c),
+      await body(c, contentPlugins.turnauIdeasInput),
+    ),
+  ),
+)
+
+siteRoutes.post('/turnau/retry', async (c) =>
+  c.json(await contentPlugins.retryTurnau(findSite(c))),
+)
+
+siteRoutes.get('/turnau/calendar', async (c) =>
+  c.json(
+    await contentPlugins.getTurnauCalendar(
+      findSite(c),
+      contentPlugins.turnauCalendarQuery.parse(c.req.query()),
+    ),
+  ),
+)
+
 siteRoutes.get('/shortsmith', async (c) =>
   c.json(await contentPlugins.getShortsmith(findSite(c))),
 )

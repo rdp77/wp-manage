@@ -91,6 +91,11 @@ const ACTIONS: Record<string, (input: Input) => [string, string?]> = {
     String(keywords),
   ],
   'turnau/write': ({ id }) => ['Write Turnau article', `Keyword ID ${id}`],
+  'turnau/ideas': ({ topic }) => [
+    'Suggest Turnau keywords',
+    topic ? `Topic: ${topic}` : undefined,
+  ],
+  'turnau/retry': () => ['Retry all failed Turnau keywords'],
   'shortsmith/jobs': ({ kind, videoId }) => [
     kind === 'fetch'
       ? 'Look for Shortsmith videos'

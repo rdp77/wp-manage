@@ -72,6 +72,16 @@ function wpmc_register_turnau_routes() {
 			),
 		)
 	);
+
+	register_rest_route(
+		WPMC_NAMESPACE,
+		'/turnau/retry',
+		array(
+			'methods'             => 'POST',
+			'callback'            => 'wpmc_turnau_retry',
+			'permission_callback' => 'wpmc_can_manage_options',
+		)
+	);
 }
 
 /** Runs $work with Turnau, and turns everything that goes wrong into a WP_Error. */
@@ -116,6 +126,7 @@ function wpmc_turnau( WP_REST_Request $request ) {
 				'tokens'       => $usage['in'] + $usage['out'],
 				'tokenBudget'  => (int) Turnau\Settings::get( 'token_budget' ),
 				'counts'       => $counts,
+				'ideas'        => wpmc_turnau_ideas(),
 				'keywords'     => array_map( 'wpmc_turnau_keyword', $list['rows'] ),
 			);
 		}
@@ -146,6 +157,35 @@ function wpmc_turnau_add( WP_REST_Request $request ) {
 			return Turnau\Keywords::add( $request['keywords'], '', $request['queue'] );
 		}
 	);
+}
+
+/** Puts every failed keyword back in the queue. */
+function wpmc_turnau_retry() {
+	return wpmc_with_turnau(
+		static function () {
+			if ( method_exists( 'Turnau\Keywords', 'retry_failed' ) ) {
+				return array( 'queued' => Turnau\Keywords::retry_failed() );
+			}
+			return array( 'queued' => wpmc_turnau_queue_failed() );
+		}
+	);
+}
+
+/** For Turnau before 0.4.2. "Write anyway" stays on for the keywords that had it. */
+function wpmc_turnau_queue_failed() {
+	$counts = Turnau\Keywords::counts();
+	$failed = Turnau\Keywords::page(
+		array(
+			'status' => 'failed',
+			'search' => '',
+			'page'   => 1,
+			'per'    => max( 1, $counts['failed'] ),
+		),
+		$counts
+	);
+	$forced = array_filter( array_column( $failed['rows'], 'forced', 'id' ) );
+	$ids    = array_map( 'intval', array_column( $failed['rows'], 'id' ) );
+	return Turnau\Keywords::queue( array_diff( $ids, array_keys( $forced ) ) ) + Turnau\Keywords::queue( array_keys( $forced ), true );
 }
 
 /** Starts one article in the background, because writing it can take minutes. */

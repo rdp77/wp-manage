@@ -2,7 +2,7 @@
 /**
  * Plugin Name: WP Manage Connector
  * Description: Lets a WP Manage dashboard check and run WordPress, plugin and theme updates, read Search Console (Site Kit), Rank Math and All-In-One Security data, control Turnau and Shortsmith, and exposes basic content tools over MCP.
- * Version: 1.10.0
+ * Version: 1.11.0
  * Requires at least: 6.9
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
@@ -49,6 +49,8 @@ require __DIR__ . '/includes/merge.php';
 require __DIR__ . '/includes/tag-archives.php';
 require __DIR__ . '/includes/security.php';
 require __DIR__ . '/includes/turnau.php';
+require __DIR__ . '/includes/turnau-ideas.php';
+require __DIR__ . '/includes/turnau-calendar.php';
 require __DIR__ . '/includes/shortsmith.php';
 require __DIR__ . '/includes/content.php';
 require __DIR__ . '/includes/elementor-preview.php';

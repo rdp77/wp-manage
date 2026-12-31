@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type {
   PluginReport,
   ShortsmithReport,
+  TurnauCalendar,
   TurnauReport,
 } from '../shared/types.ts'
 import { callConnector, reportOrMissing } from './connector.ts'
@@ -35,6 +36,24 @@ export const turnauKeywordsInput = z.object({
 
 export const turnauWriteInput = z.object({
   id: z.number().int().positive().describe('The id of the keyword.'),
+})
+
+export const turnauIdeasInput = z.object({
+  topic: z
+    .string()
+    .trim()
+    .max(200)
+    .default('')
+    .describe('Leave empty for ideas based on the website.'),
+  count: z.number().int().min(5).max(50).default(15),
+})
+
+export const turnauCalendarQuery = z.object({
+  month: z
+    .string()
+    .regex(/^20\d\d-(0[1-9]|1[0-2])$/, 'Use a month such as 2027-01.')
+    .optional()
+    .describe('Such as 2027-01. The default is this month.'),
 })
 
 export const shortsmithQuery = z.object({
@@ -96,6 +115,23 @@ export const writeTurnau = (
   site: Credentials,
   input: z.output<typeof turnauWriteInput>,
 ) => callConnector<{ started: number }>(site, 'turnau/write', input)
+
+export const suggestTurnauKeywords = (
+  site: Credentials,
+  input: z.output<typeof turnauIdeasInput>,
+) => callConnector<{ started: boolean }>(site, 'turnau/ideas', input)
+
+export const retryTurnau = (site: Credentials) =>
+  callConnector<{ queued: number }>(site, 'turnau/retry', {})
+
+export const getTurnauCalendar = (
+  site: Credentials,
+  { month = '' }: z.output<typeof turnauCalendarQuery>,
+): Promise<PluginReport<TurnauCalendar>> =>
+  reportOrMissing(
+    callConnector<TurnauCalendar>(site, `turnau/calendar?month=${month}`),
+    { wpmc_no_turnau: 'plugin' },
+  )
 
 export const getShortsmith = (
   site: Credentials,

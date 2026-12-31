@@ -307,6 +307,46 @@ type TurnauKeyword = {
   article: Article | null
 }
 
+export type TurnauIdea = {
+  keyword: string
+  angle: string
+  /** The opinion of the AI from 0 to 100, not a search volume. */
+  score: number
+  reason: string
+  good: boolean
+  /** Why it would be a duplicate, or empty. */
+  exists: string
+}
+
+export type TurnauIdeas = {
+  topic: string
+  /** When it began or ended, in seconds. */
+  time: number
+  running: boolean
+  error: string
+  ideas: TurnauIdea[]
+}
+
+export type TurnauDay = {
+  date: string
+  articles: {
+    id: number
+    time: string
+    title: string
+    live: boolean
+    editUrl: string
+  }[]
+  /** Publishing times without an article. */
+  free: string[]
+}
+
+export type TurnauCalendar = {
+  month: string
+  today: string
+  timeZone: string
+  days: TurnauDay[]
+}
+
 export type TurnauReport = {
   version: string
   /** Why nothing can be written now, or empty. */
@@ -320,6 +360,8 @@ export type TurnauReport = {
   /** 0 means no limit. */
   tokenBudget: number
   counts: Record<TurnauStatus, number>
+  /** The last search for keywords. Missing before connector 1.11.0. */
+  ideas?: TurnauIdeas | null
   keywords: TurnauKeyword[]
 }
 

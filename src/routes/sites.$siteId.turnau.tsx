@@ -1,6 +1,7 @@
 import { createFileRoute, getRouteApi } from '@tanstack/react-router'
 import { Page } from '@/components/page'
 import { RequiredPluginCard } from '@/components/required-plugin-card'
+import { TurnauCalendarCard } from '@/components/turnau-calendar'
 import { TurnauReportView } from '@/components/turnau-report'
 import type { TurnauReport } from '../../shared/types'
 
@@ -13,6 +14,7 @@ function Turnau() {
   const site = siteRoute.useLoaderData()
   return (
     <Page title="Turnau" description={site.name}>
+      <TurnauCalendarCard key={`calendar-${site.id}`} site={site} />
       <RequiredPluginCard<TurnauReport>
         key={site.id}
         site={site}

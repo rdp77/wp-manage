@@ -226,6 +226,11 @@ const routes: Record<string, (message: unknown, url: URL) => Answer> = {
       status: searchParams.get('status'),
     },
   }),
+  '/wp-manage/v1/turnau/ideas': (message) => ({ data: message as object }),
+  '/wp-manage/v1/turnau/retry': () => ({ data: { queued: 25 } }),
+  '/wp-manage/v1/turnau/calendar': (_, { searchParams }) => ({
+    data: { month: searchParams.get('month') },
+  }),
   '/wp-manage/v1/shortsmith': () => ({
     data: { code: 'wpmc_no_shortsmith', message: 'no' },
     status: 409,
@@ -556,6 +561,25 @@ test('Turnau and Shortsmith are read, and say why they cannot work', async () =>
   await assert.rejects(addShortsmithJob(site, { kind: 'run' }), /No channel/)
 })
 
+test('Turnau suggests keywords, retries failed ones and shows a month', async () => {
+  const path = `/api/sites/${siteId}/turnau`
+  const ideas = await call(`${path}/ideas`, { topic: ' coffee ' })
+  assert.deepEqual(await ideas.json(), { topic: 'coffee', count: 15 })
+  assert.equal((await call(`${path}/ideas`, { count: 500 })).status, 400)
+
+  assert.deepEqual(await (await call(`${path}/retry`, {})).json(), {
+    queued: 25,
+  })
+
+  const month = async (query: string) =>
+    (await call(`${path}/calendar${query}`)).json()
+  assert.deepEqual(await month('?month=2027-01'), {
+    report: { month: '2027-01' },
+  })
+  assert.deepEqual(await month(''), { report: { month: '' } })
+  assert.equal((await call(`${path}/calendar?month=2027-13`)).status, 400)
+})
+
 test('saving SEO fields leaves the others alone', async () => {
   const url = `http://127.0.0.1:${(wordpress.address() as AddressInfo).port}`
   const site = { url, username: 'admin', appPassword: 'secret' }
@@ -634,7 +658,10 @@ test('Claude gets the tools of the site and nothing else', async () => {
       'mcp__site__wp-manage-shortsmith-run',
       'mcp__site__wp-manage-shortsmith-status',
       'mcp__site__wp-manage-turnau-add-keywords',
+      'mcp__site__wp-manage-turnau-calendar',
+      'mcp__site__wp-manage-turnau-retry-failed',
       'mcp__site__wp-manage-turnau-status',
+      'mcp__site__wp-manage-turnau-suggest',
       'mcp__site__wp-manage-turnau-write',
       'mcp__site__wp-manage-unlock-ip',
       'mcp__site__wp-manage-update-plugin',
