@@ -10,7 +10,7 @@ import type { PagePreview as Preview } from '../../shared/types'
 
 const DEVICES = [
   { name: 'Desktop', width: 1280, icon: MonitorIcon },
-  { name: 'HP', width: 390, icon: SmartphoneIcon },
+  { name: 'Phone', width: 390, icon: SmartphoneIcon },
 ]
 
 /** Shows an Elementor page beside the chat, and asks Claude to publish or undo it. */

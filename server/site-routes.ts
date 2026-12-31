@@ -29,9 +29,9 @@ import {
 } from './seo-suggestions.ts'
 import { startBackup, startRestore } from './site-backup/job.ts'
 import { listBackups, removeBackup } from './site-backup/store.ts'
-import { assertSitesFree } from './site-lock.ts'
+import { assertSiteFree } from './site-lock.ts'
 
-import { restorePlugin, updateCore, updatePlugin } from './updates.ts'
+import { restoreExtension, setPluginActive } from './updates.ts'
 
 /** What the app reads from a site and changes on it, below /api/sites/:siteId. */
 export const siteRoutes = new Hono()
@@ -103,10 +103,6 @@ siteRoutes.post('/shortsmith/jobs', async (c) =>
   ),
 )
 
-siteRoutes.post('/update-core', async (c) =>
-  c.json(await updateCore(findSite(c))),
-)
-
 siteRoutes.post('/upgrade-database', async (c) => {
   await connector.upgradeDatabase(findSite(c))
   return c.json({})
@@ -114,21 +110,27 @@ siteRoutes.post('/upgrade-database', async (c) => {
 
 const pluginInput = z.object({ plugin: z.string().min(1) })
 
-siteRoutes.post('/update-plugin', async (c) => {
-  const { plugin } = await body(c, pluginInput)
-  await updatePlugin(findSite(c), plugin)
+siteRoutes.post('/restore-plugin', async (c) => {
+  await restoreExtension(findSite(c), await body(c, pluginInput))
   return c.json({})
 })
 
-siteRoutes.post('/restore-plugin', async (c) => {
-  const { plugin } = await body(c, pluginInput)
-  await restorePlugin(findSite(c), plugin)
+const themeInput = z.object({ theme: z.string().min(1) })
+
+siteRoutes.post('/restore-theme', async (c) => {
+  await restoreExtension(findSite(c), await body(c, themeInput))
+  return c.json({})
+})
+
+siteRoutes.post('/theme-auto-update', async (c) => {
+  const input = await body(c, themeInput.extend({ enabled: z.boolean() }))
+  await connector.setThemeAutoUpdate(findSite(c), input.theme, input.enabled)
   return c.json({})
 })
 
 siteRoutes.post('/plugin-active', async (c) => {
   const input = await body(c, pluginInput.extend({ active: z.boolean() }))
-  await connector.setPluginActive(findSite(c), input.plugin, input.active)
+  await setPluginActive(findSite(c), input.plugin, input.active)
   return c.json({})
 })
 
@@ -207,8 +209,9 @@ siteRoutes.post('/restore-backup', async (c) => {
 
 siteRoutes.post('/delete-backup', async (c) => {
   const { name } = await body(c, z.object({ name: z.string() }))
-  assertSitesFree()
-  await removeBackup(findSite(c), name)
+  const site = findSite(c)
+  assertSiteFree(site.id)
+  await removeBackup(site, name)
   return c.json({})
 })
 

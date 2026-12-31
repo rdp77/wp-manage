@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { cn } from 'cn'
 import type { Loaded } from '@/api'
+import { SiteWarnings } from '@/components/site-warnings'
 import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
 import {
@@ -23,7 +24,7 @@ export function SiteItem({
   site: SiteView
   summary: SiteSummary
 }) {
-  const { status, 'search-console': search, seo, security, uptime } = summary
+  const { status, 'search-console': search, seo, security, backup } = summary
   const params = { siteId: String(site.id) }
   const button = cn(buttonVariants({ variant: 'outline', size: 'sm' }))
   const forSite = <span className="sr-only"> {site.name}</span>
@@ -39,7 +40,9 @@ export function SiteItem({
       security,
       ({ score, maxScore }) => `${score}/${maxScore}`,
     ),
-  ].filter((text) => text !== null)
+    backup &&
+      `Last backup: ${backup.data.last ? formatTime(backup.data.last) : 'none yet'}`,
+  ].filter((text) => typeof text === 'string')
 
   return (
     <Item
@@ -67,11 +70,7 @@ export function SiteItem({
             ))}
           </ul>
         )}
-        {uptime?.data.error && (
-          <p className="text-destructive text-sm">
-            Down since {formatTime(uptime.data.since)}: {uptime.data.error}.
-          </p>
-        )}
+        <SiteWarnings summary={summary} />
         {status && 'error' in status && (
           <p className="text-destructive text-sm">{status.error}</p>
         )}

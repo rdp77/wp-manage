@@ -4,11 +4,15 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
+import { gzipSync } from 'node:zlib'
 
 const dir = mkdtempSync(join(tmpdir(), 'wp-manage-test-'))
 process.env.DATABASE_PATH = ':memory:'
@@ -18,6 +22,8 @@ process.env.WP_MANAGE_SITE_BACKUP_DIR = join(dir, 'sites')
 const { createArchive, verifyArchive } = await import(
   './site-backup/archive.ts'
 )
+const { decryptFile, encryptFile } = await import('./site-backup/encryption.ts')
+const { writeBackup } = await import('./site-backup/create.ts')
 const { missingPrograms } = await import('./site-backup/programs.ts')
 const { backUpWhenDue } = await import('./site-backup/schedule.ts')
 const { getBackupJob, startBackup, startRestore } = await import(
@@ -46,12 +52,22 @@ const site = db
   .get()
 
 const { signal } = new AbortController()
+const progress = {
+  signal,
+  step: () => {},
+  add: () => {},
+  note: () => {},
+  lock: () => {},
+}
 const settings = {
   level: 3 as const,
   destination: 'local' as const,
   schedule: 'off' as const,
   keep: 2,
   s3: null,
+  beforeUpdate: false,
+  encrypt: false,
+  password: '',
 }
 
 for (const level of [3, 'lzma', 'zpaq'] as const)
@@ -182,4 +198,86 @@ test('a missing program is reported, and stops a backup or restore at once', asy
   rmSync(join(dir, '7z'))
   await startBackup(site).finished
   assert.match(getBackupJob()?.error ?? '', /needs 7-Zip/)
+})
+
+test('an encrypted backup opens only whole and with its password', async () => {
+  const [plain, file, back] = ['plain', 'enc', 'back'].map((n) => join(dir, n))
+  const block = 1024 * 1024
+  for (const size of [0, 5, block, 2 * block, 2 * block + 1]) {
+    writeFileSync(plain, Buffer.alloc(size, 'secret text'))
+    await encryptFile(plain, file, 'correct horse', progress)
+    assert.ok(!readFileSync(file).includes('secret'))
+    await decryptFile(file, back, 'correct horse', progress)
+    assert.ok(readFileSync(back).equals(readFileSync(plain)))
+  }
+  const refused = async (password: string) =>
+    assert.rejects(decryptFile(file, back, password, progress), /decrypted/)
+  await refused('wrong horse')
+  const whole = readFileSync(file)
+  // Without the last block: the one before it does not say that it is the last.
+  writeFileSync(file, whole.subarray(0, 24 + 2 * (block + 16)))
+  await refused('correct horse')
+  const changed = Buffer.from(whole)
+  changed[100] ^= 1
+  writeFileSync(file, changed)
+  await refused('correct horse')
+})
+
+test('encryption needs a password, which stays in the server', async () => {
+  await assert.rejects(
+    saveBackupSettings({ ...settings, encrypt: true }),
+    /Enter a password/,
+  )
+  const password = 'correct horse'
+  await saveBackupSettings({ ...settings, encrypt: true, password })
+  await saveBackupSettings({ ...settings, encrypt: true })
+  assert.equal(readBackupSettings().password, password)
+  assert.doesNotMatch(JSON.stringify(viewBackupSettings()), /horse/)
+  await saveBackupSettings(settings)
+})
+
+test('a backup survives a full disk, and names files that became shorter', async (t) => {
+  const frame = (header: object, text = '') => {
+    const json = Buffer.from(JSON.stringify(header))
+    const length = Buffer.alloc(4)
+    length.writeUInt32BE(json.length)
+    return gzipSync(Buffer.concat([length, json, Buffer.from(text)]))
+  }
+  let asked = 0
+  const answers: Record<string, () => object | Buffer> = {
+    info: () => ({
+      url: site.url,
+      wordpress: '7',
+      prefix: 'wp_',
+      tables: ['a'],
+    }),
+    list: () => ({ files: [['x.log', 10, 1]], folders: [], skipped: [] }),
+    table: () => frame({ next: null, foreign: '' }, 'CREATE x;\n'),
+    files: () =>
+      asked++
+        ? frame({ path: 'x.log', size: 0, length: 0, gone: true })
+        : frame({ path: 'x.log', size: 10, length: 4, gone: false }, 'good'),
+  }
+  const server = createServer((request, response) => {
+    const name = /backup\/(\w+)/.exec(request.url ?? '')?.[1] ?? ''
+    const answer = answers[name]()
+    if (Buffer.isBuffer(answer))
+      response.setHeader('X-WPMC-Bytes', 'gzip').end(answer)
+    else response.end(JSON.stringify(answer))
+  })
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+  t.after(() => server.close())
+  const { port } = server.address() as AddressInfo
+  const fake = { ...site, url: `http://127.0.0.1:${port}` }
+
+  const file = join(dir, 'short')
+  await writeBackup(fake, file, 3, progress)
+  const manifest = await verifyArchive(file, signal, () => {})
+  assert.deepEqual(manifest.skipped, ['x.log'])
+
+  if (process.platform !== 'linux') return
+  symlinkSync('/dev/full', join(dir, 'full.sql'))
+  await assert.rejects(writeBackup(fake, join(dir, 'full'), 3, progress), {
+    code: 'ENOSPC',
+  })
 })

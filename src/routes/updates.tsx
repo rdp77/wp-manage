@@ -55,7 +55,7 @@ function AllUpdates() {
   return (
     <Page
       title="Update several sites"
-      description="Plugins are updated first, then WordPress. The sites are done one by one, and it stops when a site is broken afterwards."
+      description="Plugins are updated first, then themes, then WordPress. The sites are done one by one, and it stops when a site is broken afterwards."
       actions={
         <div className="flex flex-wrap gap-2">
           <Button

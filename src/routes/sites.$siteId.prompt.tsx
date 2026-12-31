@@ -56,9 +56,14 @@ function Prompt() {
   // Only on small screens: large ones show both.
   const [showPreview, setShowPreview] = useState(false)
   const { busy, error, run } = useAction()
-  const { liveText, error: runError, stop } = useChatRun(site.id, chat)
+  const {
+    messages,
+    liveText,
+    error: runError,
+    stop,
+  } = useChatRun(site.id, chat)
   const running = chat?.running ?? false
-  const page = chat && findElementorPage(chat)
+  const page = findElementorPage(messages)
 
   const open = (chatId?: number) =>
     navigate({
@@ -112,7 +117,7 @@ function Prompt() {
           {chat ? (
             <ChatMessages
               key={chat.id}
-              messages={chat.messages}
+              messages={messages}
               liveText={liveText}
             />
           ) : (

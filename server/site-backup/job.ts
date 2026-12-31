@@ -1,11 +1,14 @@
 import { renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Activity, BackupJob } from '../../shared/types.ts'
+import type { Activity, BackupJob, BackupStatus } from '../../shared/types.ts'
 import { recordActivity } from '../activity.ts'
+import { HttpError } from '../http.ts'
+import { readReport, saveReport } from '../reports.ts'
 import type { Site } from '../schema.ts'
 import { lockSites } from '../site-lock.ts'
 import { WordPressError } from '../wordpress.ts'
 import { writeBackup } from './create.ts'
+import { decryptFile, encryptFile } from './encryption.ts'
 import { assertLevelWorks } from './programs.ts'
 import { type Progress, progressOf } from './progress.ts'
 import { type RestoreParts, restoreSite } from './restore.ts'
@@ -13,6 +16,7 @@ import { readBackupSettings } from './settings.ts'
 import {
   assertBackupName,
   fetchBackup,
+  isEncrypted,
   levelOf,
   localFolder,
   newBackupName,
@@ -24,8 +28,15 @@ import {
 
 let job: BackupJob | null = null
 let abort = new AbortController()
+let current: Promise<void> = Promise.resolve()
 
 export const getBackupJob = () => job
+
+const isRunning = () => job !== null && job.finishedAt === null
+
+export async function waitForBackupJob() {
+  while (isRunning()) await current
+}
 
 export const isRestoring = (siteId: number) =>
   job?.kind === 'restore' && job.siteId === siteId && job.finishedAt === null
@@ -34,15 +45,29 @@ export function cancelBackupJob() {
   if (job?.canCancel) abort.abort()
 }
 
-/** Runs in the background. `getBackupJob` tells how it goes, `finished` when it ends. */
+type Options = {
+  source?: Activity['source']
+  /** The caller holds the lock of the site. */
+  isLocked?: boolean
+}
+
+/**
+ * Runs in the background. `getBackupJob` tells how it goes, `finished` when it ends.
+ * One at a time, also for different sites, because compression needs much memory.
+ */
 function start(
   site: Site,
   kind: BackupJob['kind'],
-  source: Activity['source'],
+  { source = 'app', isLocked = false }: Options,
   run: (progress: Progress) => Promise<string>,
 ) {
   const action = kind === 'backup' ? 'Site backup' : 'Site restore'
-  const release = lockSites(action)
+  if (isRunning())
+    throw new HttpError(
+      409,
+      'Another backup or restore is still running. Wait until it is done.',
+    )
+  const release = isLocked ? () => {} : lockSites([site.id], action)
   abort = new AbortController()
   const { signal } = abort
   const started: BackupJob = {
@@ -70,6 +95,7 @@ function start(
       started.finishedAt = new Date().toISOString()
       release()
     }
+    if (kind === 'backup' && !signal.aborted) saveStatus(site, started)
     recordActivity(site.id, {
       source,
       action,
@@ -77,7 +103,15 @@ function start(
       error: started.error ?? undefined,
     })
   }
-  return { job: started, finished: work() }
+  current = work()
+  return { job: started, finished: current }
+}
+
+/** For the dashboard. A failure keeps the time of the last good backup. */
+function saveStatus(site: Site, { error, finishedAt }: BackupJob) {
+  const before = readReport<BackupStatus>(site, 'backup')?.data
+  const last = error ? (before?.last ?? null) : finishedAt
+  saveReport<BackupStatus>(site, 'backup', { last, error })
 }
 
 function describe(error: unknown) {
@@ -86,17 +120,21 @@ function describe(error: unknown) {
   return code === 'ENOSPC' ? 'The disk of this computer is full.' : message
 }
 
-export const startBackup = (site: Site, source: Activity['source'] = 'app') =>
-  start(site, 'backup', source, async (progress) => {
-    const { level, destination, keep } = readBackupSettings()
+export const startBackup = (site: Site, options: Options = {}) =>
+  start(site, 'backup', options, async (progress) => {
+    const { level, destination, keep, encrypt, password } = readBackupSettings()
     assertLevelWorks(level)
-    const name = newBackupName(level)
+    const name = newBackupName(level, encrypt)
     const file = join(localFolder(site), name)
+    const plain = `${file}.plain`
+    const part = `${file}.part`
     try {
-      await writeBackup(site, `${file}.part`, level, progress)
-      renameSync(`${file}.part`, file)
+      await writeBackup(site, plain, level, progress)
+      if (encrypt) await encryptFile(plain, part, password, progress)
+      renameSync(encrypt ? part : plain, file)
     } finally {
-      rmSync(`${file}.part`, { force: true })
+      rmSync(plain, { force: true })
+      rmSync(part, { force: true })
     }
     // When this fails, the local file stays.
     if (destination !== 'local') await sendToS3(site, name, progress)
@@ -121,13 +159,17 @@ async function sendToS3(site: Site, name: string, progress: Progress) {
 
 export function startRestore(site: Site, name: string, parts: RestoreParts) {
   assertBackupName(name)
-  return start(site, 'restore', 'app', async (progress) => {
+  return start(site, 'restore', {}, async (progress) => {
     // Before a download from S3, which can take long.
     assertLevelWorks(levelOf(name))
     const { file, temporary } = await fetchBackup(site, name, progress)
+    const plain = `${file}.plain`
     try {
-      await restoreSite(site, file, parts, progress)
+      if (isEncrypted(name))
+        await decryptFile(file, plain, readBackupSettings().password, progress)
+      await restoreSite(site, isEncrypted(name) ? plain : file, parts, progress)
     } finally {
+      rmSync(plain, { force: true })
       if (temporary) rmSync(file, { force: true })
     }
     return name

@@ -58,6 +58,8 @@ These rules apply to every change. When two rules conflict, choose the simpler c
 | Updating everything on one or more sites      | `useUpdateJob` in `src/updates.ts`                       |
 | Following a backup or restore                 | `useBackupJob` in `src/backup-job.ts`                    |
 | Following a prompt run                        | `useChatRun` in `src/chat-run.ts`                        |
+| Plugin or theme with its updates              | `UpdatableItem` in `updatable-item.tsx`                  |
+| What the background checks found wrong        | `SiteWarnings` in `site-warnings.tsx`                    |
 | Report of a plugin                            | `ReportCard` in `report-card.tsx`                        |
 | 7-Zip or zpaq is not installed                | `MissingPrograms` in `missing-programs.tsx`              |
 | Plugin that is inactive or not installed      | `MissingPlugin` in `missing-plugin.tsx`                  |
@@ -78,11 +80,11 @@ These rules apply to every change. When two rules conflict, choose the simpler c
 - `server/content-plugins.ts`: Turnau and Shortsmith.
 - `server/site-routes.ts`: API routes of one site. A route that changes a site needs a line in `ACTIONS` in `activity.ts`.
 - `server/reports.ts`: latest stored results. `monitor.ts`: checks while the app runs. `secrets.ts`: encryption.
-- `server/updates.ts`: updates with a check afterwards, for one or more sites. `health.ts`: whether pages open. `rollback.ts`: puts an old plugin version back.
+- `server/checked-change.ts`: a change with a check afterwards, and how it is undone. `updates.ts`: the changes that use it. `update-job.ts`: updates of one or more sites in the background. `health.ts`: whether pages open. `rollback.ts`: asks the connector to undo a change of a plugin or theme.
 - `includes/recovery.php` in the connector runs before all plugins, without login or admin functions. Test every change to it with a plugin that stops WordPress from loading.
-- `server/site-backup`: backups of sites. `create.ts` makes one, `restore.ts` puts one back, `archive.ts` is the file format, `store.ts` the places and the limit, `job.ts` the one that runs, `programs.ts` whether 7-Zip and zpaq are installed. `server/backup.ts` is only the database of this app.
-- `server/site-lock.ts`: only one update, backup or restore at a time.
-- `restore/agent.php` in the connector restores without WordPress. Every action must survive being repeated or cut off. Test changes by stopping the app during the swap, and compare files and tables with the state before.
+- `server/site-backup`: backups of sites. `create.ts` makes one, `restore.ts` puts one back, `archive.ts` is the file format, `store.ts` the places and the limit, `job.ts` the one that runs, `programs.ts` whether 7-Zip and zpaq are installed, `encryption.ts` the password, `before-update.ts` the backup before an update. `server/backup.ts` is only the database of this app.
+- `server/site-lock.ts`: only one update, backup or restore of a site at a time.
+- `restore/agent.php` in the connector restores without WordPress. Every action must survive being repeated or cut off, and after `commit` has begun nothing may be undone. `server/restore-agent.test.ts` tests it with a real database. Test changes by stopping the app during the swap, and compare files and tables with the state before.
 - `server/merge.ts`: proposals to merge similar posts.
 - `server/backup.ts`: backup and restore of the database. List a new table in `TABLES`.
 - `server/elementor.ts`: calls to Elementor MCP, and the Atomic Editor.

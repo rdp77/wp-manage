@@ -91,7 +91,7 @@ function wpmc_start_restore( WP_REST_Request $request ) {
 	);
 }
 
-/** Removes what a restore that never got to the site itself has left. */
+/** Removes what a restore has left that is finished, or never got to the site itself. */
 function wpmc_remove_old_restores() {
 	global $wpdb;
 	foreach ( (array) glob( WP_CONTENT_DIR . '/wpmc-restore-*', GLOB_ONLYDIR ) as $folder ) {
@@ -105,8 +105,10 @@ function wpmc_remove_old_restores() {
 		wpmc_delete_tree( $folder );
 	}
 	// phpcs:ignore WordPress.DB
-	foreach ( $wpdb->get_col( "SHOW TABLES LIKE 'wpmc\\_new\\_%'" ) as $table ) {
-		$wpdb->query( 'DROP TABLE ' . wpmc_quote_name( $table ) ); // phpcs:ignore WordPress.DB
+	foreach ( $wpdb->get_col( "SHOW TABLES LIKE 'wpmc\\_%'" ) as $table ) {
+		if ( preg_match( '/^wpmc_(new|old)_\d+$/', $table ) ) {
+			$wpdb->query( 'DROP TABLE ' . wpmc_quote_name( $table ) ); // phpcs:ignore WordPress.DB
+		}
 	}
 	return true;
 }

@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import type { Overview, Stored } from '../shared/types.ts'
 import { db } from './db.ts'
 import { reports, type Site } from './schema.ts'
@@ -27,12 +27,24 @@ export function readReport<T>(site: Site, kind: Kind): Stored<T> | undefined {
 export const forgetReports = (site: Site) =>
   db.delete(reports).where(eq(reports.siteId, site.id)).run()
 
+/** The others are large, and pages ask for them themselves. */
+const OVERVIEW_KINDS: Kind[] = [
+  'status',
+  'search-console',
+  'seo',
+  'security',
+  'uptime',
+  'backup',
+  'certificate',
+]
+
 /** The latest results of every site, for the main dashboard. */
 export function getOverview(): Overview {
   const overview: Record<number, Record<string, Stored<unknown>>> = {}
   for (const { siteId, kind, data, checkedAt } of db
     .select()
     .from(reports)
+    .where(inArray(reports.kind, OVERVIEW_KINDS))
     .all()) {
     overview[siteId] ??= {}
     overview[siteId][kind] = { data, checkedAt: checkedAt.toISOString() }

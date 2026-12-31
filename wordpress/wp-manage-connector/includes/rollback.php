@@ -1,6 +1,6 @@
 <?php
 /**
- * Keeps the version of a plugin that an update replaces, and puts it back on request.
+ * Keeps the version of a plugin or theme that an update replaces, and puts it back on request.
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -11,46 +11,78 @@ const WPMC_KEEP_PREVIOUS = 30 * DAY_IN_SECONDS;
 add_action( 'rest_api_init', 'wpmc_register_rollback_routes' );
 
 function wpmc_register_rollback_routes() {
+	$name  = array(
+		'type'    => 'string',
+		'default' => '',
+	);
 	$route = array(
 		'methods'             => 'POST',
-		'permission_callback' => static function () {
-			return current_user_can( 'update_plugins' );
+		'permission_callback' => static function ( WP_REST_Request $request ) {
+			return current_user_can( $request['theme'] ? 'update_themes' : 'update_plugins' );
 		},
 		'args'                => array(
-			'plugin' => array(
-				'type'     => 'string',
-				'required' => true,
-			),
+			'plugin' => $name,
+			'theme'  => $name,
 		),
 	);
 	register_rest_route( WPMC_NAMESPACE, '/prepare-rollback', array( 'callback' => 'wpmc_prepare_rollback' ) + $route );
 	register_rest_route( WPMC_NAMESPACE, '/restore-plugin', array( 'callback' => 'wpmc_restore_plugin' ) + $route );
+	register_rest_route(
+		WPMC_NAMESPACE,
+		'/prepare-activation',
+		array(
+			'methods'             => 'POST',
+			'callback'            => 'wpmc_prepare_activation',
+			'permission_callback' => static function () {
+				return current_user_can( 'activate_plugins' );
+			},
+			'args'                => array( 'plugin' => array( 'required' => true ) + $name ),
+		)
+	);
 }
 
-/** Copies a plugin before its update. Returns a key that restores it without a login. */
+/** The plugin or theme a request is about, and its version. */
+function wpmc_requested_item( WP_REST_Request $request ) {
+	if ( $request['theme'] ) {
+		$theme = wpmc_find_theme( $request['theme'] );
+		return is_wp_error( $theme ) ? $theme : array( WPMC_THEME_PREFIX . $request['theme'], $theme->get( 'Version' ) );
+	}
+	$plugin = wpmc_find_plugin( $request['plugin'] );
+	return is_wp_error( $plugin ) ? $plugin : array( $request['plugin'], $plugin['Version'] );
+}
+
+/** Returns a key that turns the plugin off without a login. */
+function wpmc_prepare_activation( WP_REST_Request $request ) {
+	wpmc_load_admin_files();
+	$item = wpmc_requested_item( $request );
+	return is_wp_error( $item ) ? $item : array( 'key' => wpmc_start_recovery( $item[0], true ) );
+}
+
+/** Copies a plugin or theme before its update. Returns a key that restores it without a login. */
 function wpmc_prepare_rollback( WP_REST_Request $request ) {
 	wpmc_load_admin_files();
 
-	$file   = $request['plugin'];
-	$plugin = wpmc_find_plugin( $file );
-	if ( is_wp_error( $plugin ) ) {
-		return $plugin;
+	$item = wpmc_requested_item( $request );
+	if ( is_wp_error( $item ) ) {
+		return $item;
 	}
-	$ready = wpmc_check_filesystem();
+	list( $file, $version ) = $item;
+	$ready                  = wpmc_check_filesystem();
 	if ( is_wp_error( $ready ) ) {
 		return $ready;
 	}
 
 	$versions = wpmc_remove_old_copies( wpmc_previous_versions() );
-	$path     = wpmc_previous_folder() . '/' . wpmc_plugin_path( $file );
-	$copied   = wpmc_copy_plugin( $file, WP_CONTENT_DIR . '/' . $path );
+	$theme    = wpmc_theme_slug( $file );
+	$path     = wpmc_previous_folder() . '/' . ( null === $theme ? wpmc_plugin_path( $file ) : 'wpmc-themes/' . $theme );
+	$copied   = wpmc_copy_item( $file, WP_CONTENT_DIR . '/' . $path );
 	if ( is_wp_error( $copied ) ) {
 		unset( $versions[ $file ] );
 		update_site_option( WPMC_PREVIOUS_OPTION, $versions );
 		return $copied;
 	}
 	$versions[ $file ] = array(
-		'version' => $plugin['Version'],
+		'version' => $version,
 		'path'    => $path,
 		'saved'   => time(),
 	);
@@ -58,9 +90,9 @@ function wpmc_prepare_rollback( WP_REST_Request $request ) {
 	return array( 'key' => wpmc_start_recovery( $file ) );
 }
 
-function wpmc_copy_plugin( $file, $target ) {
+function wpmc_copy_item( $file, $target ) {
 	global $wp_filesystem;
-	$source = WP_PLUGIN_DIR . '/' . wpmc_plugin_path( $file );
+	$source = wpmc_item_folder( $file );
 	wpmc_delete_tree( $target );
 	if ( is_file( $source ) ) {
 		$copied = $wp_filesystem->copy( $source, $target );
@@ -101,8 +133,8 @@ function wpmc_remove_old_copies( $versions ) {
 }
 
 /** Null when the site does not let this plugin add a must-use plugin. */
-function wpmc_start_recovery( $file ) {
-	$code = "<?php\n// Temporary file of WP Manage Connector. It removes itself within an hour after an update.\n"
+function wpmc_start_recovery( $file, $deactivate = false ) {
+	$code = "<?php\n// Temporary file of WP Manage Connector. It removes itself within an hour.\n"
 		. "\$wpmc_recovery = WP_PLUGIN_DIR . '/wp-manage-connector/includes/recovery.php';\n"
 		. "if ( is_file( \$wpmc_recovery ) ) {\n\trequire_once \$wpmc_recovery;\n\twpmc_handle_recovery();\n} else {\n\t@unlink( __FILE__ );\n}\n";
 	wp_mkdir_p( WPMU_PLUGIN_DIR );
@@ -114,9 +146,10 @@ function wpmc_start_recovery( $file ) {
 	update_site_option(
 		WPMC_RECOVERY_OPTION,
 		array(
-			'hash'    => hash( 'sha256', $key ),
-			'plugin'  => $file,
-			'expires' => time() + 30 * MINUTE_IN_SECONDS,
+			'hash'       => hash( 'sha256', $key ),
+			'plugin'     => $file,
+			'deactivate' => $deactivate,
+			'expires'    => time() + 30 * MINUTE_IN_SECONDS,
 		)
 	);
 	return $key;
@@ -128,7 +161,11 @@ function wpmc_restore_plugin( WP_REST_Request $request ) {
 	if ( is_wp_error( $ready ) ) {
 		return $ready;
 	}
-	$version = wpmc_restore_previous( $request['plugin'] );
+	$item = wpmc_requested_item( $request );
+	if ( is_wp_error( $item ) ) {
+		return $item;
+	}
+	$version = wpmc_restore_previous( $item[0] );
 	return is_wp_error( $version ) ? $version : array( 'version' => $version );
 }
 

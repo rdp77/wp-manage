@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type {
+  BackupStatus,
+  Certificate,
   Overview,
   PluginReport,
   SearchResult,
@@ -21,6 +23,8 @@ export type SiteSummary = {
   seo?: Loaded<PluginReport<SeoReport>>
   security?: Loaded<PluginReport<SecurityReport>>
   uptime?: { data: Uptime }
+  certificate?: { data: Certificate }
+  backup?: { data: BackupStatus }
 }
 type Summaries = Record<number, SiteSummary>
 

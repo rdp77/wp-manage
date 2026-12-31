@@ -2,11 +2,13 @@ import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import type {
   BackupSettings,
+  BackupStatus,
   SiteBackup,
   SiteBackups,
 } from '../../shared/types.ts'
 import { dataDir } from '../db.ts'
 import { HttpError } from '../http.ts'
+import { readReport, saveReport } from '../reports.ts'
 import type { Site } from '../schema.ts'
 import type { Progress } from './progress.ts'
 import { createS3 } from './s3.ts'
@@ -17,7 +19,8 @@ import { TEMPORARY } from './zpaq.ts'
  * The files themselves are the list of backups. So they are still found after the
  * database of this app is lost, or on another computer.
  */
-const NAME = /^(\d{4}-\d\d-\d\d)_(\d\d)-(\d\d)-(\d\d)Z\.tar\.(?:zst|xz|zpaq)$/
+const NAME =
+  /^(\d{4}-\d\d-\d\d)_(\d\d)-(\d\d)-(\d\d)Z\.tar\.(?:zst|xz|zpaq)(?:\.enc)?$/
 
 const root = process.env.WP_MANAGE_SITE_BACKUP_DIR ?? join(dataDir, 'sites')
 
@@ -35,13 +38,18 @@ export function localFolder(site: Site) {
 
 const EXTENSIONS = { 3: 'zst', 12: 'zst', 19: 'zst', lzma: 'xz', zpaq: 'zpaq' }
 
-export const newBackupName = (level: BackupSettings['level']) =>
-  `${new Date().toISOString().slice(0, 19).replace('T', '_').replaceAll(':', '-')}Z.tar.${EXTENSIONS[level]}`
+export const newBackupName = (
+  level: BackupSettings['level'],
+  encrypt: boolean,
+) =>
+  `${new Date().toISOString().slice(0, 19).replace('T', '_').replaceAll(':', '-')}Z.tar.${EXTENSIONS[level]}${encrypt ? '.enc' : ''}`
+
+export const isEncrypted = (name: string) => name.endsWith('.enc')
 
 /** The program a backup needs, or a level of zstd. */
 export function levelOf(name: string): BackupSettings['level'] {
-  if (name.endsWith('.xz')) return 'lzma'
-  return name.endsWith('.zpaq') ? 'zpaq' : 3
+  if (name.includes('.tar.xz')) return 'lzma'
+  return name.includes('.tar.zpaq') ? 'zpaq' : 3
 }
 
 /** Null for files that are not finished backups. */
@@ -97,8 +105,17 @@ export async function listBackups(site: Site): Promise<SiteBackups> {
       local: true,
       s3: backups.has(name),
     })
+  const sorted = [...backups.values()].sort((a, b) =>
+    b.name.localeCompare(a.name),
+  )
+  // Without the list from S3 the last backup is unknown.
+  if (!s3Error) {
+    const error = readReport<BackupStatus>(site, 'backup')?.data.error ?? null
+    const last = sorted[0]?.createdAt ?? null
+    saveReport<BackupStatus>(site, 'backup', { last, error })
+  }
   return {
-    backups: [...backups.values()].sort((a, b) => b.name.localeCompare(a.name)),
+    backups: sorted,
     folder: localFolder(site),
     s3Error,
   }
@@ -157,6 +174,6 @@ export async function removeOldBackups(site: Site, keep: number) {
 export function removeUnfinished(site: Site) {
   const folder = localFolder(site)
   for (const name of readdirSync(folder))
-    if (/\.(part|sql|download)$/.test(name) || name.startsWith(TEMPORARY))
+    if (/\.(part|plain|sql|download)$/.test(name) || name.startsWith(TEMPORARY))
       rmSync(join(folder, name), { recursive: true })
 }

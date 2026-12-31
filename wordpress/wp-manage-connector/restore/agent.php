@@ -5,6 +5,7 @@
  *
  * Until `swap` the site does not change: files wait in this folder and tables in wpmc_new_*.
  * `swap` moves the old ones aside, `rollback` puts them back, and `commit` deletes them.
+ * After `commit` has begun there is no way back, because the old files are going.
  * Every action can be repeated, because a request can be lost after its work is done.
  */
 
@@ -276,7 +277,7 @@ function wpmc_do_swap( $state ) {
 	wpmc_answer( array( 'cursor' => null ) );
 }
 
-/** Undoes everything, wherever the restore stopped. */
+/** Undoes everything, wherever the restore stopped. Does nothing once `commit` has begun. */
 function wpmc_do_rollback( $state ) {
 	if ( 'swap' === $state['phase'] ) {
 		wpmc_close_site( $state );
@@ -320,17 +321,22 @@ function wpmc_do_rollback( $state ) {
 function wpmc_do_commit( $state ) {
 	$link    = wpmc_connect( $state );
 	$foreign = $state['folder'] . '/foreign.sql';
-	$swapped = in_array( 'wpmc_old_0', wpmc_tables( $link ), true );
+	if ( 'commit' !== $state['phase'] ) {
+		$state['phase']   = 'commit';
+		$state['swapped'] = in_array( 'wpmc_old_0', wpmc_tables( $link ), true );
+		wpmc_write_state( $state );
+	}
 	foreach ( wpmc_tables( $link ) as $name ) {
 		if ( preg_match( '/^wpmc_(new|old)_\d+$/', $name ) ) {
 			wpmc_query( $link, 'DROP TABLE ' . wpmc_name( $name ) );
 		}
 	}
-	if ( $swapped && is_file( $foreign ) ) {
+	if ( $state['swapped'] && is_file( $foreign ) ) {
 		foreach ( file( $foreign ) as $statement ) {
 			// The site also works without these, so a failure is not worth a rollback.
 			mysqli_query( $link, rtrim( $statement, ";\n" ) );
 		}
+		unlink( $foreign );
 	}
 	wpmc_delete( $state['folder'] . '/new', microtime( true ) + WPMC_SECONDS );
 	wpmc_delete( $state['folder'] . '/old', microtime( true ) + WPMC_SECONDS );

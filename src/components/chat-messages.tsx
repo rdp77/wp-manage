@@ -1,4 +1,5 @@
 import { WrenchIcon } from 'lucide-react'
+import { memo } from 'react'
 import { Bubble, BubbleContent } from '@/components/ui/bubble'
 import { CodeBlock, CodeBlockContent } from '@/components/ui/code-block'
 import { Message, MessageContent } from '@/components/ui/message'
@@ -73,7 +74,12 @@ export function ChatMessages({
   )
 }
 
-function UserMessage({ parts }: { parts: ChatPart[] }) {
+// Remembered: the page renders again for every word Claude writes.
+const UserMessage = memo(function UserMessage({
+  parts,
+}: {
+  parts: ChatPart[]
+}) {
   return (
     <Message align="end">
       <MessageContent>
@@ -86,9 +92,9 @@ function UserMessage({ parts }: { parts: ChatPart[] }) {
       </MessageContent>
     </Message>
   )
-}
+})
 
-function AssistantMessage({
+const AssistantMessage = memo(function AssistantMessage({
   parts,
   running,
 }: {
@@ -114,7 +120,7 @@ function AssistantMessage({
       </MessageContent>
     </Message>
   )
-}
+})
 
 const json = (value: unknown) => JSON.stringify(value, null, 2)
 

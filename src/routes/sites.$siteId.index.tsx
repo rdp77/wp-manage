@@ -9,6 +9,7 @@ import { SearchConsoleCard } from '@/components/search-console-card'
 import { SecurityCard } from '@/components/security-card'
 import { ConnectorNotice } from '@/components/setup-notice'
 import { SiteOverview } from '@/components/site-overview'
+import { SiteWarnings } from '@/components/site-warnings'
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
   Card,
@@ -49,6 +50,7 @@ function SiteDashboard() {
       title={site.name}
       description={<TextLink href={site.url}>{site.url}</TextLink>}
     >
+      <SiteWarnings summary={stored} />
       <SiteData key={site.id} site={site} stored={stored} />
       <Card>
         <CardHeader>

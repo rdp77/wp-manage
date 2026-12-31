@@ -105,17 +105,21 @@ function replaceData(file: string) {
 }
 
 const KEEP = 5
+/** Earlier versions of this app used the Indonesian name. */
+const SAVED = /^(?:before|sebelum)-restore-(.+)\.db$/
 
 function saveCurrent() {
   const folder = process.env.WP_MANAGE_BACKUP_DIR ?? join(dataDir, 'backups')
   mkdirSync(folder, { recursive: true, mode: 0o700 })
   const time = new Date().toISOString().replace(/\W/g, '-')
-  const file = join(folder, `sebelum-restore-${time}.db`)
+  const file = join(folder, `before-restore-${time}.db`)
   copyDatabase(file)
-  // The names hold the time, so they sort from old to new.
   const saved = readdirSync(folder)
-    .filter((name) => /^sebelum-restore-.+\.db$/.test(name))
-    .sort()
+    .filter((name) => SAVED.test(name))
+    // The names hold the time, so they sort from old to new.
+    .sort((a, b) =>
+      a.replace(SAVED, '$1').localeCompare(b.replace(SAVED, '$1')),
+    )
   for (const name of saved.slice(0, -KEEP)) rmSync(join(folder, name))
   return file
 }

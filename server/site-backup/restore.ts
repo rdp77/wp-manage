@@ -1,11 +1,15 @@
+import { eq } from 'drizzle-orm'
 import { z } from 'zod'
+import { recordActivity } from '../activity.ts'
 import { callConnector, getStatus } from '../connector.ts'
+import { db } from '../db.ts'
 import { findBrokenPage } from '../health.ts'
-import type { Site } from '../schema.ts'
+import { type Site, sites } from '../schema.ts'
 import { decrypt, encrypt } from '../secrets.ts'
-import { readSetting, writeSetting } from '../settings.ts'
+import { listSettings, writeSetting } from '../settings.ts'
 import { WordPressError } from '../wordpress.ts'
 import {
+  AGENT_GONE,
   type Agent,
   type AgentAccess,
   createAgent,
@@ -74,10 +78,12 @@ async function planFiles(
 ) {
   const { files } = await listFiles(site, signal)
   const present = new Map(files.map(({ path, size }) => [path, size]))
+  const skipped = new Set(manifest.skipped)
   const wanted = Object.entries(manifest.entries)
     .filter(([name]) => name.startsWith(FILES))
     .map(([name, entry]) => ({ path: name.slice(FILES.length), ...entry }))
-    .filter(({ path }) => !KEEP.test(path))
+    // Files that changed while they were read are in the archive, but not complete.
+    .filter(({ path }) => !KEEP.test(path) && !skipped.has(path))
   const hashes = await hashFiles(
     agent,
     wanted
@@ -86,10 +92,7 @@ async function planFiles(
     false,
     signal,
   )
-  const known = new Set([
-    ...wanted.map(({ path }) => path),
-    ...manifest.skipped,
-  ])
+  const known = new Set([...wanted.map(({ path }) => path), ...skipped])
   return {
     put: wanted
       .filter(({ path, sha256 }) => hashes.get(path) !== sha256)
@@ -144,11 +147,20 @@ async function upload(
     )
 }
 
+/** Followed by the id of the site. */
 const SESSION = 'restore_session'
-const sessionSchema = z.object({ url: z.string(), key: z.string() })
+const sessionSchema = z.object({
+  url: z.string(),
+  key: z.string(),
+  /** The restore worked, and only its leftovers remain. Undoing it would now lose files. */
+  isDone: z.boolean().default(false),
+})
+type Session = z.input<typeof sessionSchema>
 
-const rememberSession = (access: AgentAccess | null) =>
-  writeSetting(SESSION, access && encrypt(JSON.stringify(access)))
+const sessionKey = (siteId: number) => `${SESSION}:${siteId}`
+
+const storeSession = (key: string, session: Session | null) =>
+  writeSetting(key, session && encrypt(JSON.stringify(session)))
 
 /** Lets the restored WordPress empty its caches. Returns whether the login still works. */
 const wake = (agent: Agent) =>
@@ -160,21 +172,47 @@ const wake = (agent: Agent) =>
     },
   )
 
-async function undo(agent: Agent) {
-  await agent.finish('rollback')
-  await wake(agent)
-  await agent.finish('commit')
-  rememberSession(null)
+/** Deletes what the restore left on the site. */
+async function clean(agent: Agent, key: string) {
+  await agent.finish('commit').catch((error) => {
+    // An earlier try deleted the script, but its answer was lost.
+    if (error.code !== AGENT_GONE) throw error
+  })
+  storeSession(key, null)
 }
 
-/** Undoes a restore that this app could not finish, because it was closed. */
-export async function undoInterruptedRestore() {
-  const stored = readSetting(SESSION)
-  if (!stored) return
-  const access = sessionSchema.safeParse(JSON.parse(decrypt(stored) || 'null'))
-  if (!access.success) return rememberSession(null)
-  console.warn('Undoing the restore that was interrupted.')
-  await undo(createAgent(access.data))
+async function undo(agent: Agent, key: string) {
+  await agent.finish('rollback')
+  await wake(agent)
+  await clean(agent, key)
+}
+
+/** Undoes the restores that this app could not finish, because it was closed. */
+export async function undoInterruptedRestores() {
+  // Together, so a site that does not answer holds up no other.
+  await Promise.all(
+    listSettings(SESSION).map(({ key, value }) => endSession(key, value)),
+  )
+}
+
+async function endSession(key: string, value: string) {
+  const session = sessionSchema.safeParse(JSON.parse(decrypt(value) || 'null'))
+  if (!session.success) return storeSession(key, null)
+  const { isDone, ...access } = session.data
+  const agent = createAgent(access)
+  const action = isDone
+    ? 'Clean up after a restore'
+    : 'Undo an interrupted restore'
+  let error: string | undefined
+  try {
+    await (isDone ? clean(agent, key) : undo(agent, key))
+  } catch (cause) {
+    error = cause instanceof Error ? cause.message : String(cause)
+    console.error(`${action} of ${access.url} failed:`, cause)
+  }
+  const siteId = Number(key.split(':')[1])
+  if (db.select().from(sites).where(eq(sites.id, siteId)).get())
+    recordActivity(siteId, { source: 'monitor', action, error })
 }
 
 async function startAgent(site: Site, prefix: string, needed: number) {
@@ -186,14 +224,14 @@ async function startAgent(site: Site, prefix: string, needed: number) {
       `The WordPress address (${started.url}) differs from the site address in this app.`,
     )
   const agent = createAgent(started)
-  rememberSession(started)
+  storeSession(sessionKey(site.id), started)
   if (started.freeSpace && started.freeSpace < needed) {
-    await undo(agent)
+    await undo(agent, sessionKey(site.id))
     throw new WordPressError(
       'The hosting has too little disk space to restore this backup.',
     )
   }
-  return { agent, maxUpload: started.maxUpload }
+  return { agent, access: started, maxUpload: started.maxUpload }
 }
 
 /** Puts the site back as it was in the backup, or leaves it as it is now. */
@@ -213,11 +251,12 @@ export async function restoreSite(
 
   step('Comparing with the site')
   const databaseSize = parts.database ? manifest.entries[DATABASE].size : 0
-  const { agent, maxUpload } = await startAgent(
+  const { agent, access, maxUpload } = await startAgent(
     site,
     manifest.prefix,
     databaseSize * 2,
   )
+  let login: boolean
   try {
     const files = parts.files
       ? await planFiles(site, manifest, agent, signal)
@@ -232,25 +271,34 @@ export async function restoreSite(
     step('Swapping the site content')
     await agent.finish('swap')
     step('Checking the site')
-    const login = await wake(agent)
+    login = await wake(agent)
     const broken = await findBrokenPage([site.url], retryAfter)
     if (broken)
       throw new WordPressError(
         `The site is broken after the restore (${broken.problem}).`,
       )
-    await agent.finish('commit')
-    rememberSession(null)
-    await checkLogin(site, login, progress)
   } catch (error) {
-    await giveUp(agent, error)
+    return giveUp(agent, sessionKey(site.id), error)
   }
+  // From here on the old files disappear, so there is no way back.
+  storeSession(sessionKey(site.id), { ...access, isDone: true })
+  await clean(agent, sessionKey(site.id)).catch((error) =>
+    progress.note(
+      `The site is restored, but temporary files are left on it. WP Manage tries to delete them again when it starts. ${error.message}`,
+    ),
+  )
+  await checkLogin(site, login, progress)
 }
 
 /** Undoes everything, and says so in the error. */
-async function giveUp(agent: Agent, cause: unknown): Promise<never> {
+async function giveUp(
+  agent: Agent,
+  key: string,
+  cause: unknown,
+): Promise<never> {
   const reason = cause instanceof Error ? cause.message : String(cause)
   try {
-    await undo(agent)
+    await undo(agent, key)
   } catch (error) {
     console.error(error)
     throw new WordPressError(

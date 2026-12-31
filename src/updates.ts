@@ -2,20 +2,22 @@ import { useCallback } from 'react'
 import type { SiteStatus, UpdateJob } from '../shared/types'
 import { api, useApi, usePolling } from './api'
 import { formatCount } from './format'
-import { updatablePlugins } from './site-status'
+import { updatablePlugins, updatableThemes } from './site-status'
 
 export const BACKUP =
-  'Make sure you have a backup of the site. This app only puts plugin files back by itself. For the rest, make one on the Backup page first.'
+  'This app only puts the files of plugins and themes back by itself. For the rest you need a backup: make one on the Backup page first, or turn on "Back up before every update" there.'
 
 /** What an update of everything on a site would change, in words. */
 export const describeUpdates = (status: SiteStatus) =>
   [
     updatablePlugins(status).length > 0 &&
       `${formatCount(updatablePlugins(status).length, 'plugin')}`,
+    updatableThemes(status).length > 0 &&
+      `${formatCount(updatableThemes(status).length, 'theme')}`,
     status.core.newVersion && `WordPress ${status.core.newVersion}`,
   ]
     .filter(Boolean)
-    .join(' and ')
+    .join(', ')
 
 const PATH = '/updates'
 
@@ -37,7 +39,8 @@ export function useUpdateJob(onFinished: () => unknown) {
   return {
     job,
     running,
-    start: async (siteIds: number[]) =>
-      setData(await api<UpdateJob>('POST', PATH, { siteIds })),
+    /** `only` is one update, such as "core" or "theme:a". */
+    start: async (siteIds: number[], only?: string) =>
+      setData(await api<UpdateJob>('POST', PATH, { siteIds, only })),
   }
 }

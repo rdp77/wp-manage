@@ -43,6 +43,17 @@ export const backupSettingsInput = z.object({
     .min(1, 'Keep at least 1 backup.')
     .max(365, 'Keep at most 365 backups.'),
   s3: s3Schema.nullable(),
+  // Settings of older versions do not have these.
+  beforeUpdate: z.boolean().default(false),
+  encrypt: z.boolean().default(false),
+  /** Stays when encryption is turned off, to restore the backups that have it. */
+  password: z
+    .string()
+    .refine(
+      (password) => !password || password.length >= 12,
+      'Use at least 12 characters for the backup password.',
+    )
+    .default(''),
 })
 type Stored = z.output<typeof backupSettingsInput>
 
@@ -53,9 +64,12 @@ const DEFAULTS: Stored = {
   schedule: 'off',
   keep: 5,
   s3: null,
+  beforeUpdate: false,
+  encrypt: false,
+  password: '',
 }
 
-/** With the secret of S3, so only for the server. */
+/** With the password and the secret of S3, so only for the server. */
 export function readBackupSettings(): Stored {
   const stored = readSetting(KEY)
   const text = stored && decrypt(stored)
@@ -63,8 +77,12 @@ export function readBackupSettings(): Stored {
 }
 
 export function viewBackupSettings(): BackupSettingsView {
-  const { s3, ...stored } = readBackupSettings()
-  const settings = { ...stored, missingPrograms: missingPrograms() }
+  const { s3, password, ...stored } = readBackupSettings()
+  const settings = {
+    ...stored,
+    hasPassword: password !== '',
+    missingPrograms: missingPrograms(),
+  }
   if (!s3) return { ...settings, s3 }
   const { secretAccessKey: _, ...visible } = s3
   return { ...settings, s3: visible }
@@ -82,9 +100,12 @@ function completeS3(s3: S3Access): S3Access {
 export async function saveBackupSettings(input: Stored) {
   assertLevelWorks(input.level)
   const s3 = input.s3 && completeS3(input.s3)
+  const password = input.password || readBackupSettings().password
+  if (input.encrypt && !password)
+    throw new HttpError(400, 'Enter a password for the encryption.')
   if (input.destination !== 'local') {
     if (!s3) throw new HttpError(400, 'Enter the S3 details first.')
     await createS3(s3).check()
   }
-  writeSetting(KEY, encrypt(JSON.stringify({ ...input, s3 })))
+  writeSetting(KEY, encrypt(JSON.stringify({ ...input, s3, password })))
 }

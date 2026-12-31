@@ -115,10 +115,12 @@ function wpmc_load_admin_files() {
 function wpmc_status( WP_REST_Request $request ) {
 	wpmc_load_admin_files();
 
-	if ( $request['refresh'] || ! get_site_transient( 'update_core' ) || ! get_site_transient( 'update_plugins' ) ) {
+	if ( $request['refresh'] || ! get_site_transient( 'update_core' ) || ! get_site_transient( 'update_plugins' ) || ! get_site_transient( 'update_themes' ) ) {
 		wp_version_check( array(), true );
 		wp_clean_plugins_cache( true );
 		wp_update_plugins();
+		wp_clean_themes_cache( true );
+		wp_update_themes();
 	}
 
 	$offer       = wpmc_core_offer();
@@ -150,6 +152,7 @@ function wpmc_status( WP_REST_Request $request ) {
 		),
 		'php'     => PHP_VERSION,
 		'plugins' => $plugins,
+		'themes'  => wpmc_themes(),
 	);
 }
 
@@ -243,25 +246,29 @@ function wpmc_run_plugin_update( $file ) {
 	$skin     = new WP_Ajax_Upgrader_Skin();
 	$upgrader = new Plugin_Upgrader( $skin );
 	// bulk_upgrade() keeps an active plugin active; upgrade() would deactivate it.
-	$results = $upgrader->bulk_upgrade( array( $file ) );
-
-	$error = null;
-	if ( is_wp_error( $skin->result ) ) {
-		$error = $skin->result;
-	} elseif ( $skin->get_errors()->has_errors() ) {
-		$error = $skin->get_errors();
-	} elseif ( ! is_array( $results ) || empty( $results[ $file ] ) ) {
-		$error = new WP_Error( 'wpmc_update_failed', 'The update could not be installed.' );
-	} elseif ( is_wp_error( $results[ $file ] ) ) {
-		$error = $results[ $file ];
-	}
+	$error = wpmc_upgrade_error( $skin, $upgrader->bulk_upgrade( array( $file ) ), $file );
 	if ( $error ) {
-		return new WP_Error( $error->get_error_code(), wp_strip_all_tags( $error->get_error_message() ), array( 'status' => 500 ) );
+		return $error;
 	}
 
 	wp_clean_plugins_cache( false );
 	$plugin = wpmc_find_plugin( $file );
 	return is_wp_error( $plugin ) ? $plugin : array( 'version' => $plugin['Version'] );
+}
+
+/** What went wrong with one item of a bulk upgrade, or null. */
+function wpmc_upgrade_error( $skin, $results, $item ) {
+	$error = null;
+	if ( is_wp_error( $skin->result ) ) {
+		$error = $skin->result;
+	} elseif ( $skin->get_errors()->has_errors() ) {
+		$error = $skin->get_errors();
+	} elseif ( ! is_array( $results ) || empty( $results[ $item ] ) ) {
+		$error = new WP_Error( 'wpmc_update_failed', 'The update could not be installed.' );
+	} elseif ( is_wp_error( $results[ $item ] ) ) {
+		$error = $results[ $item ];
+	}
+	return $error ? new WP_Error( $error->get_error_code(), wp_strip_all_tags( $error->get_error_message() ), array( 'status' => 500 ) ) : null;
 }
 
 function wpmc_set_plugin_active( WP_REST_Request $request ) {
@@ -305,10 +312,14 @@ function wpmc_set_plugin_auto_update( WP_REST_Request $request ) {
 		return new WP_Error( 'wpmc_auto_updates_off', 'Automatic plugin updates are disabled on this site.', array( 'status' => 409 ) );
 	}
 
-	$enabled = array_diff( (array) get_site_option( 'auto_update_plugins', array() ), array( $file ) );
-	if ( $request['enabled'] ) {
-		$enabled[] = $file;
-	}
-	update_site_option( 'auto_update_plugins', array_values( $enabled ) );
+	wpmc_save_auto_update( 'auto_update_plugins', $file, $request['enabled'] );
 	return array( 'autoUpdate' => (bool) $request['enabled'] );
+}
+
+function wpmc_save_auto_update( $option, $item, $enabled ) {
+	$items = array_diff( (array) get_site_option( $option, array() ), array( $item ) );
+	if ( $enabled ) {
+		$items[] = $item;
+	}
+	update_site_option( $option, array_values( $items ) );
 }

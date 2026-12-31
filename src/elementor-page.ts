@@ -1,4 +1,4 @@
-import type { ChatPart, ChatView } from '../shared/types'
+import type { ChatMessage, ChatPart } from '../shared/types'
 
 type ToolPart = Extract<ChatPart, { type: 'tool' }>
 
@@ -29,9 +29,9 @@ function readPostId({ name, input, result }: ToolPart) {
   }
 }
 
-export function findElementorPage({
-  messages,
-}: ChatView): ElementorPage | null {
+export function findElementorPage(
+  messages: ChatMessage[],
+): ElementorPage | null {
   const last = messages
     .flatMap((message) => message.parts)
     .findLast(

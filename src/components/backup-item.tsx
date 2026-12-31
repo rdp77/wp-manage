@@ -34,7 +34,7 @@ import type { BackupProgram, SiteBackup } from '../../shared/types'
 
 export type RestoreParts = { files: boolean; database: boolean }
 
-const EXTENSIONS = { lzma: '.xz', zpaq: '.zpaq' }
+const EXTENSIONS = { lzma: '.tar.xz', zpaq: '.tar.zpaq' }
 
 export function BackupItem({
   backup,
@@ -51,7 +51,7 @@ export function BackupItem({
 }) {
   const time = formatTime(backup.createdAt)
   const missing = missingPrograms.find((program) =>
-    backup.name.endsWith(EXTENSIONS[program]),
+    backup.name.includes(EXTENSIONS[program]),
   )
   return (
     <Item variant="outline" role="listitem">
@@ -60,6 +60,9 @@ export function BackupItem({
           {time}
           {backup.local && <Badge variant="secondary">Computer</Badge>}
           {backup.s3 && <Badge variant="secondary">S3</Badge>}
+          {backup.name.endsWith('.enc') && (
+            <Badge variant="outline">Encrypted</Badge>
+          )}
         </ItemTitle>
         <ItemDescription>
           {formatBytes(backup.size)}

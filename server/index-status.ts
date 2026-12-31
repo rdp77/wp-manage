@@ -31,6 +31,11 @@ const fetchPages = (site: Site, offset: number) =>
     },
   )
 
+/** The pages of a check that stopped halfway. The next one goes on from there. */
+const unfinished = new Map<number, IndexedPage[]>()
+/** When a check failed last, so the quota of Google is not spent on trying again. */
+const failedAt = new Map<number, number>()
+
 /** The checks since the app started, by site id. */
 const checks = new Map<number, IndexCheck>()
 
@@ -54,11 +59,13 @@ export async function checkAllPages(site: Site) {
     const result = await collectPages(site, check)
     if ('missing' in result) {
       check.missing = result.missing
+      failedAt.set(site.id, Date.now())
       return
     }
     recordHistory(site, result.report)
     saveReport(site, 'index', result.report)
   } catch (error) {
+    failedAt.set(site.id, Date.now())
     check.error = error instanceof Error ? error.message : String(error)
     throw error
   } finally {
@@ -70,17 +77,20 @@ async function collectPages(
   site: Site,
   check: IndexCheck,
 ): Promise<IndexResult> {
-  let pages: IndexedPage[] = []
+  let pages = unfinished.get(site.id) ?? []
   while (true) {
     const result = await fetchPages(site, pages.length)
     if ('missing' in result) return result
     const before = pages.length
     pages = withoutRepeats([...pages, ...result.report.pages])
+    unfinished.set(site.id, pages)
     check.checked = pages.length
     check.total = result.report.total
     // No progress: pages disappeared from the site during the check.
-    if (pages.length >= check.total || pages.length === before)
+    if (pages.length >= check.total || pages.length === before) {
+      unfinished.delete(site.id)
       return { report: { total: pages.length, pages } }
+    }
   }
 }
 
@@ -114,8 +124,9 @@ export const getIndexHistory = (site: Site): IndexPoint[] =>
 
 const DAY = 24 * 60 * 60 * 1000
 
-/** Once a week. */
+/** Once a week, or a day after a failure. */
 export function isIndexCheckDue(site: Site) {
+  if (Date.now() - (failedAt.get(site.id) ?? 0) < DAY) return false
   const last = getIndexHistory(site).at(-1)
   return !last || Date.now() - Date.parse(last.day) >= 7 * DAY
 }

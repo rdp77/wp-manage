@@ -50,13 +50,16 @@ type Input = Record<string, unknown>
 const ACTIONS: Record<string, (input: Input) => [string, string?]> = {
   // Without details: this request can hold the password.
   '': () => ['Change connection settings'],
-  'update-core': () => ['Update WordPress'],
   'upgrade-database': () => ['Upgrade database'],
-  'update-plugin': ({ plugin }) => ['Update plugin', String(plugin)],
   'delete-backup': ({ name }) => ['Delete backup', String(name)],
   'restore-plugin': ({ plugin }) => [
     'Restore old plugin version',
     String(plugin),
+  ],
+  'restore-theme': ({ theme }) => ['Restore old theme version', String(theme)],
+  'theme-auto-update': ({ theme, enabled }) => [
+    enabled ? 'Turn on automatic updates' : 'Turn off automatic updates',
+    `Theme ${theme}`,
   ],
   'plugin-active': ({ plugin, active }) => [
     active ? 'Activate plugin' : 'Deactivate plugin',

@@ -1,5 +1,5 @@
-import { once } from 'node:events'
 import { createReadStream, createWriteStream, rmSync, statSync } from 'node:fs'
+import { pipeline } from 'node:stream/promises'
 import type { BackupSettings } from '../../shared/types.ts'
 import { callConnector } from '../connector.ts'
 import type { Site } from '../schema.ts'
@@ -60,30 +60,33 @@ async function dumpDatabase(
   file: string,
   { signal, step, add }: Progress,
 ) {
-  const output = createWriteStream(file, { mode: 0o600 })
   let foreignKeys = ''
-  for (const [index, table] of tables.entries()) {
-    step(`Reading the database, table ${index + 1} of ${tables.length}`)
-    let after: string | null = null
-    do {
-      const body: Record<string, unknown> = { table, after }
-      const [{ header, bytes }] = await withRetries(
-        () =>
-          requestParts<{ next: string | null; foreign: string }>(
-            site,
-            'backup/table',
-            body,
-          ),
-        signal,
-      )
-      foreignKeys += header.foreign
-      add(bytes.length)
-      if (!output.write(bytes)) await once(output, 'drain')
-      after = header.next
-    } while (after !== null)
+  async function* readTables() {
+    for (const [index, table] of tables.entries()) {
+      step(`Reading the database, table ${index + 1} of ${tables.length}`)
+      let after: string | null = null
+      do {
+        const body: Record<string, unknown> = { table, after }
+        const [{ header, bytes }] = await withRetries(
+          () =>
+            requestParts<{ next: string | null; foreign: string }>(
+              site,
+              'backup/table',
+              body,
+            ),
+          signal,
+        )
+        foreignKeys += header.foreign
+        add(bytes.length)
+        yield bytes
+        after = header.next
+      } while (after !== null)
+    }
   }
-  output.end()
-  await once(output, 'close')
+  // Also passes on errors of the disk, such as one that is full.
+  await pipeline(readTables, createWriteStream(file, { mode: 0o600 }), {
+    signal,
+  })
   return foreignKeys
 }
 

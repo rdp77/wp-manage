@@ -5,6 +5,7 @@ import { api, useAction } from '@/api'
 import { ConfirmButton, ErrorNote, Page } from '@/components/page'
 import { PluginItem } from '@/components/plugin-item'
 import { ConnectorNotice } from '@/components/setup-notice'
+import { ThemeItem } from '@/components/theme-item'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
@@ -19,7 +20,7 @@ import { ItemGroup } from '@/components/ui/item'
 import { Spinner } from '@/components/ui/spinner'
 import { formatTime } from '@/format'
 import { useMenuUpdate } from '@/installed-plugins'
-import { countUpdates, updatablePlugins } from '@/site-status'
+import { countUpdates, updatablePlugins, updatableThemes } from '@/site-status'
 import { BACKUP, describeUpdates, useUpdateJob } from '@/updates'
 import type { SiteStatus, UpdateItem } from '../../shared/types'
 
@@ -51,11 +52,14 @@ function ConnectorMissing() {
 
 function describeJob(item?: UpdateItem) {
   if (!item) return 'Updating another site'
-  return item.step ? `Updating ${item.step}` : 'Preparing the update'
+  return item.step ?? 'Preparing the update'
 }
 
+const updatesFirst = <T extends { newVersion: string | null }>(items: T[]) =>
+  items.toSorted((a, b) => Number(!a.newVersion) - Number(!b.newVersion))
+
 function UpdateList({ status }: { status: SiteStatus }) {
-  const { core, php, plugins } = status
+  const { core, php, plugins, themes } = status
   const site = siteRoute.useLoaderData()
   const router = useRouter()
   const { busy, error, run } = useAction()
@@ -65,9 +69,6 @@ function UpdateList({ status }: { status: SiteStatus }) {
   const disabled = busy !== null || running
 
   const updatable = updatablePlugins(status)
-  const sorted = plugins.toSorted(
-    (a, b) => Number(!a.newVersion) - Number(!b.newVersion),
-  )
 
   /** Reloads the status even after a failure: part of the work may be done. */
   const act = (label: string, action: () => Promise<unknown>) =>
@@ -75,6 +76,9 @@ function UpdateList({ status }: { status: SiteStatus }) {
 
   const post = (path: string, body = {}) =>
     api('POST', `/sites/${site.id}/${path}`, body)
+
+  const update = (only?: string) =>
+    run('Starting the update', () => start([site.id], only))
 
   const everything = describeUpdates(status)
 
@@ -102,9 +106,7 @@ function UpdateList({ status }: { status: SiteStatus }) {
               title={`Update ${everything}?`}
               description={BACKUP}
               confirmLabel="Update all"
-              onConfirm={() =>
-                run('Starting the update', () => start([site.id]))
-              }
+              onConfirm={() => update()}
             >
               Update all
             </ConfirmButton>
@@ -157,11 +159,7 @@ function UpdateList({ status }: { status: SiteStatus }) {
                 title={`Update WordPress to ${core.newVersion}?`}
                 description={`The present version is ${core.version}. ${BACKUP}`}
                 confirmLabel="Update WordPress"
-                onConfirm={() =>
-                  act(`Updating WordPress to ${core.newVersion}`, () =>
-                    post('update-core'),
-                  )
-                }
+                onConfirm={() => update('core')}
               >
                 Update to {core.newVersion}
               </ConfirmButton>
@@ -179,16 +177,12 @@ function UpdateList({ status }: { status: SiteStatus }) {
         </CardHeader>
         <CardContent>
           <ItemGroup>
-            {sorted.map((plugin) => (
+            {updatesFirst(plugins).map((plugin) => (
               <PluginItem
                 key={plugin.file}
                 plugin={plugin}
                 disabled={disabled}
-                onUpdate={() =>
-                  act(`Updating ${plugin.name}`, () =>
-                    post('update-plugin', { plugin: plugin.file }),
-                  )
-                }
+                onUpdate={() => update(`plugin:${plugin.file}`)}
                 onRestore={() =>
                   act(`Putting back ${plugin.name}`, () =>
                     post('restore-plugin', { plugin: plugin.file }),
@@ -212,6 +206,40 @@ function UpdateList({ status }: { status: SiteStatus }) {
           </ItemGroup>
         </CardContent>
       </Card>
+
+      {themes && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Themes</CardTitle>
+            <CardDescription>
+              {themes.length} installed, {updatableThemes(status).length} can be
+              updated.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ItemGroup>
+              {updatesFirst(themes).map((theme) => (
+                <ThemeItem
+                  key={theme.slug}
+                  theme={theme}
+                  disabled={disabled}
+                  onUpdate={() => update(`theme:${theme.slug}`)}
+                  onRestore={() =>
+                    act(`Putting back ${theme.name}`, () =>
+                      post('restore-theme', { theme: theme.slug }),
+                    )
+                  }
+                  onAutoUpdate={(enabled) =>
+                    act(`Saving ${theme.name}`, () =>
+                      post('theme-auto-update', { theme: theme.slug, enabled }),
+                    )
+                  }
+                />
+              ))}
+            </ItemGroup>
+          </CardContent>
+        </Card>
+      )}
     </Page>
   )
 }

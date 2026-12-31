@@ -11,7 +11,7 @@ import {
   ItemTitle,
 } from '@/components/ui/item'
 import { Spinner } from '@/components/ui/spinner'
-import { countUpdates, updatablePlugins } from '@/site-status'
+import { countUpdates, updatablePlugins, updatableThemes } from '@/site-status'
 import type { SiteStatus, SiteView, UpdateItem } from '../../shared/types'
 
 /** A site on the page that updates many sites. */
@@ -69,9 +69,10 @@ function describeStatus(status: Loaded<SiteStatus | null> | undefined) {
   if (!status) return 'Checking…'
   if ('error' in status) return `Check failed. ${status.error}`
   if (!status.data) return 'WP Manage Connector is not active on this site.'
-  const updates = updatablePlugins(status.data).map(
-    ({ name, newVersion }) => `${name} ${newVersion}`,
-  )
+  const updates = [
+    ...updatablePlugins(status.data),
+    ...updatableThemes(status.data),
+  ].map(({ name, newVersion }) => `${name} ${newVersion}`)
   const { newVersion } = status.data.core
   if (newVersion) updates.push(`WordPress ${newVersion}`)
   return updates.join(', ') || 'Up to date.'

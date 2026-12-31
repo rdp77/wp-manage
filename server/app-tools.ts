@@ -4,7 +4,7 @@ import * as contentPlugins from './content-plugins.ts'
 import { getIndexReport } from './index-status.ts'
 import type { SiteTool } from './mcp.ts'
 import type { Site } from './schema.ts'
-import { updateCore, updatePlugin } from './updates.ts'
+import { coreUpdate, extensionUpdate, updateNow } from './updates.ts'
 
 const date = z.iso.date()
 
@@ -46,7 +46,7 @@ const readTool = <T extends z.ZodObject>(
 export const appTools = (site: Site): [string, SiteTool][] => [
   readTool(
     'wp-manage-check-updates',
-    'Lists the WordPress version, the installed plugins, and the updates available for them. newVersion is null when there is no update. canUpdate is false when a plugin needs a licence first.',
+    'Lists the WordPress version, the installed plugins and themes, and the updates available for them. newVersion is null when there is no update. canUpdate is false when a plugin needs a licence first.',
     z.object({
       refresh: z
         .boolean()
@@ -62,20 +62,31 @@ export const appTools = (site: Site): [string, SiteTool][] => [
   ),
   tool(
     'wp-manage-update-wordpress',
-    'Updates WordPress itself to the newest version, including its database, and checks that the site still works. Makes no backup.',
+    'Updates WordPress itself to the newest version, including its database, and checks that the site still works.',
     z.object({}),
-    () => updateCore(site),
+    () => updateNow(site, coreUpdate(site)),
   ),
   tool(
     'wp-manage-update-plugin',
-    'Updates one plugin to its newest version, and checks that the site still works. If not, it puts the old version back. Makes no backup of the database.',
+    'Updates one plugin to its newest version, and checks that the site still works. If not, it puts the old version back.',
     z.object({
       plugin: z
         .string()
         .min(1)
         .describe('The "file" of the plugin, from wp-manage-check-updates.'),
     }),
-    ({ plugin }) => updatePlugin(site, plugin),
+    ({ plugin }) => updateNow(site, extensionUpdate(site, { plugin })),
+  ),
+  tool(
+    'wp-manage-update-theme',
+    'Updates one theme to its newest version, and checks that the site still works. If not, it puts the old version back. Changes the owner made in the files of the theme itself are lost.',
+    z.object({
+      theme: z
+        .string()
+        .min(1)
+        .describe('The "slug" of the theme, from wp-manage-check-updates.'),
+    }),
+    ({ theme }) => updateNow(site, extensionUpdate(site, { theme })),
   ),
   readTool(
     'wp-manage-search-console',

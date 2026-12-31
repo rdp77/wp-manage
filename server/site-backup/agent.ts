@@ -6,6 +6,9 @@ export type AgentAccess = { url: string; key: string }
 
 type Answer = { error?: string }
 
+/** The error code when the script is not on the site any more. */
+export const AGENT_GONE = 'agent-gone'
+
 /** Talks to the script on the site that restores without WordPress. */
 export function createAgent({ url, key }: AgentAccess) {
   async function callOnce<T>(
@@ -27,6 +30,11 @@ export function createAgent({ url, key }: AgentAccess) {
     const answer = (await response?.json().catch(() => null)) as
       | (T & Answer)
       | null
+    if (response?.status === 404)
+      throw new WordPressError(
+        'The restore script is not on the site any more.',
+        AGENT_GONE,
+      )
     if (answer?.error)
       throw new WordPressError(`The site refused: ${answer.error}`, 'agent')
     if (!response?.ok || !answer)

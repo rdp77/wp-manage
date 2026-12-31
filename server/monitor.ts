@@ -1,17 +1,20 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import type { Uptime } from '../shared/types.ts'
 import { recordActivity } from './activity.ts'
+import { checkCertificate } from './certificate.ts'
 import { db } from './db.ts'
 import { findOutage } from './health.ts'
 import { checkAllPages, isIndexCheckDue } from './index-status.ts'
 import { readReport, saveReport } from './reports.ts'
 import { type Site, sites } from './schema.ts'
-import { undoInterruptedRestore } from './site-backup/restore.ts'
+import { undoInterruptedRestores } from './site-backup/restore.ts'
 import { backUpWhenDue } from './site-backup/schedule.ts'
+import { closeInterruptedJob } from './update-job.ts'
 
 const MINUTE = 60_000
 const UPTIME_EVERY = 5 * MINUTE
 const INDEX_EVERY = 60 * MINUTE
+const CERTIFICATE_EVERY = 12 * 60 * MINUTE
 const BACKUP_EVERY = 15 * MINUTE
 const RETRY_AFTER = 20_000
 
@@ -51,23 +54,39 @@ async function checkIndex(site: Site) {
   if (isIndexCheckDue(site)) await checkAllPages(site)
 }
 
-async function repeat(check: (site: Site) => Promise<unknown>, every: number) {
+type Check = (site: Site) => Promise<unknown>
+
+/** One failing site must not stop the checks of the others. */
+const tryCheck = (check: Check, site: Site) =>
+  check(site).catch((error) =>
+    console.warn(`Could not check ${site.url}:`, error.message),
+  )
+
+const allSites = () => db.select().from(sites).all()
+
+async function repeat(check: Check, every: number) {
   while (true) {
-    // One failing site must not stop the checks of the others.
-    for (const site of db.select().from(sites).all())
-      await check(site).catch((error) =>
-        console.warn(`Could not check ${site.url}:`, error.message),
-      )
+    for (const site of allSites()) await tryCheck(check, site)
+    await sleep(every)
+  }
+}
+
+/** For short checks: a site that is slow or down holds up no other. */
+async function repeatTogether(check: Check, every: number) {
+  while (true) {
+    await Promise.all(allSites().map((site) => tryCheck(check, site)))
     await sleep(every)
   }
 }
 
 /** Checks all sites again and again while the app runs. */
 export function startMonitor() {
-  repeat((site) => checkUptime(site), UPTIME_EVERY)
+  closeInterruptedJob()
+  repeatTogether((site) => checkUptime(site), UPTIME_EVERY)
+  repeatTogether(checkCertificate, CERTIFICATE_EVERY)
   // Apart from the others: this takes minutes for a large site.
   repeat(checkIndex, INDEX_EVERY)
-  undoInterruptedRestore()
-    .catch((error) => console.error('Could not undo the restore:', error))
+  undoInterruptedRestores()
+    .catch((error) => console.error('Could not undo a restore:', error))
     .finally(() => repeat(backUpWhenDue, BACKUP_EVERY))
 }

@@ -10,8 +10,10 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Field,
+  FieldContent,
   FieldDescription,
   FieldGroup,
   FieldLabel,
@@ -38,6 +40,7 @@ export function BackupSettingsCard({
   onRetry: () => unknown
 }) {
   const [destination, setDestination] = useState(settings.destination)
+  const [encrypt, setEncrypt] = useState(settings.encrypt)
   const [saved, setSaved] = useState(false)
   const { busy, error, run } = useAction()
 
@@ -130,6 +133,30 @@ export function BackupSettingsCard({
               programs={settings.missingPrograms}
               onRetry={onRetry}
             />
+            <CheckField
+              name="beforeUpdate"
+              label="Back up before every update"
+              defaultChecked={settings.beforeUpdate}
+              hint="An update then takes longer, and does not start when the backup fails. A backup of less than an hour ago counts too."
+            />
+            <CheckField
+              name="encrypt"
+              label="Encrypt backups with a password"
+              checked={encrypt}
+              onCheckedChange={setEncrypt}
+              hint="For new backups. The present ones stay as they are."
+            />
+            {encrypt && (
+              <TextField
+                name="password"
+                label="Backup password"
+                type="password"
+                minLength={12}
+                autoComplete="new-password"
+                required={!settings.hasPassword}
+                hint={`${settings.hasPassword ? 'Leave empty to keep the present one. Backups made with it need it again after a change. ' : ''}Keep it somewhere safe outside this app too: without it nobody can restore these backups.`}
+              />
+            )}
             {destination !== 'local' && <S3Fields s3={settings.s3} />}
             <ErrorNote>{error}</ErrorNote>
             <div className="flex items-center gap-3">
@@ -156,6 +183,9 @@ function readForm(form: FormData, { s3 }: BackupSettings) {
     schedule: text('schedule'),
     destination: text('destination'),
     keep: Number(text('keep')),
+    beforeUpdate: form.has('beforeUpdate'),
+    encrypt: form.has('encrypt'),
+    password: text('password'),
     s3: form.has('bucket')
       ? {
           endpoint: text('endpoint').trim(),
@@ -251,6 +281,24 @@ function TextField({
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <Input id={id} name={name} autoComplete="off" {...props} />
       {hint && <FieldDescription>{hint}</FieldDescription>}
+    </Field>
+  )
+}
+
+function CheckField({
+  name,
+  label,
+  hint,
+  ...props
+}: ComponentProps<typeof Checkbox> & { label: string; hint: string }) {
+  const id = `backup-${name}`
+  return (
+    <Field orientation="horizontal">
+      <Checkbox id={id} name={name} {...props} />
+      <FieldContent>
+        <FieldLabel htmlFor={id}>{label}</FieldLabel>
+        <FieldDescription>{hint}</FieldDescription>
+      </FieldContent>
     </Field>
   )
 }

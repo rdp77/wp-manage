@@ -1,0 +1,46 @@
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_ROOT_PASSWORD: test
+          MARIADB_DATABASE: wp
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: mysqli
+      - run: npm install --global pnpm@12 @anthropic-ai/claude-code
+      - run: sudo apt-get update && sudo apt-get install --yes 7zip zpaq
+      - run: pnpm install --frozen-lockfile
+      - run: find wordpress -name '*.php' -print0 | xargs -0 -n1 php -l
+      - run: pnpm lint
+      - run: pnpm build
+      - run: pnpm knip
+      # The tests use a fake model, so they need no Claude account.
+      - run: pnpm test
+        env:
+          TEST_DB_HOST: 127.0.0.1
+          TEST_DB_PASSWORD: test

@@ -82,6 +82,15 @@ export const updatePlugin = (site: Credentials, plugin: string) =>
       })
     : callConnector(site, 'update-plugin', { plugin })
 
+export const updateTheme = (site: Credentials, theme: string) =>
+  callConnector(site, 'update-theme', { theme })
+
+export const setThemeAutoUpdate = (
+  site: Credentials,
+  theme: string,
+  enabled: boolean,
+) => callConnector(site, 'theme-auto-update', { theme, enabled })
+
 export const setPluginActive = (
   site: Credentials,
   plugin: string,

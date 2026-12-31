@@ -20,6 +20,18 @@ export type PluginStatus = {
   self: boolean
 }
 
+export type ThemeStatus = {
+  slug: string
+  name: string
+  version: string
+  /** In use, also as the parent of the theme in use. */
+  active: boolean
+  newVersion: string | null
+  canUpdate: boolean
+  autoUpdate: boolean
+  previousVersion: string | null
+}
+
 export type SiteStatus = {
   core: {
     version: string
@@ -28,6 +40,8 @@ export type SiteStatus = {
   }
   php: string
   plugins: PluginStatus[]
+  /** Missing in connectors before 1.9.0. */
+  themes?: ThemeStatus[]
 }
 
 /** `skipped`: an earlier site broke, so this one was left alone. */
@@ -36,7 +50,7 @@ type UpdateState = 'waiting' | 'running' | 'done' | 'failed' | 'skipped'
 export type UpdateItem = {
   siteId: number
   state: UpdateState
-  /** What is being updated now. */
+  /** What happens now. */
   step: string | null
   error: string | null
 }
@@ -285,6 +299,15 @@ export type Uptime = {
   since: string
 }
 
+export type Certificate = { expiresAt: string }
+
+export type BackupStatus = {
+  /** When the last good backup was made. */
+  last: string | null
+  /** Why the latest try failed. */
+  error: string | null
+}
+
 /** The latest stored results, by site id. */
 export type Overview = Record<
   number,
@@ -294,6 +317,8 @@ export type Overview = Record<
     seo?: Stored<PluginReport<SeoReport>>
     security?: Stored<PluginReport<SecurityReport>>
     uptime?: Stored<Uptime>
+    certificate?: Stored<Certificate>
+    backup?: Stored<BackupStatus>
   }
 >
 
@@ -316,6 +341,9 @@ export type BackupSettings = {
   schedule: 'off' | 'daily' | 'weekly'
   /** How many backups of a site stay in each place. */
   keep: number
+  /** Also make one before an update of the site. */
+  beforeUpdate: boolean
+  encrypt: boolean
   s3: {
     /** Empty for Amazon itself. */
     endpoint: string
@@ -326,8 +354,9 @@ export type BackupSettings = {
   } | null
 }
 
-/** With the programs that are not installed on this computer. */
 export type BackupSettingsView = BackupSettings & {
+  hasPassword: boolean
+  /** The programs that are not installed on this computer. */
   missingPrograms: BackupProgram[]
 }
 
@@ -396,14 +425,21 @@ export type ChatPart =
       result: { isError: boolean; text: string } | null
     }
 
+export type ChatMessage = {
+  id: number
+  role: 'user' | 'assistant'
+  parts: ChatPart[]
+}
+
 export type ChatView = {
   id: number
   title: string
-  messages: { id: number; role: 'user' | 'assistant'; parts: ChatPart[] }[]
+  messages: ChatMessage[]
   running: boolean
   /** Why the last run failed. */
   error: string | null
 }
 
-/** Server-sent events of a chat run. `saved` means: reload the chat. */
-export type RunEvent = { type: 'delta'; text: string } | { type: 'saved' }
+/** Server-sent events of a chat run. `saved` holds a message that is new or changed. */
+export type RunEvent =
+  { type: 'delta'; text: string } | { type: 'saved'; message: ChatMessage }

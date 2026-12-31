@@ -1,3 +1,5 @@
+import { getStatus } from '../connector.ts'
+import { readReport } from '../reports.ts'
 import type { Site } from '../schema.ts'
 import { startBackup } from './job.ts'
 import { readBackupSettings } from './settings.ts'
@@ -22,8 +24,12 @@ async function isBackupDue(site: Site, now = Date.now()) {
 }
 
 export async function backUpWhenDue(site: Site) {
+  // Finds the backups made before the dashboard showed them.
+  if (!readReport(site, 'backup')) await listBackups(site)
   if (!(await isBackupDue(site))) return
-  const { finished } = startBackup(site, 'monitor')
+  // Null: no connector, so a backup is impossible. Other failures end up in the history.
+  if ((await getStatus(site).catch(() => undefined)) === null) return
+  const { finished } = startBackup(site, { source: 'monitor' })
   lastTry.set(site.id, Date.now())
   await finished
 }

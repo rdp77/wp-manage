@@ -33,9 +33,9 @@ import {
   viewBackupSettings,
 } from './site-backup/settings.ts'
 import { siteInput } from './site-input.ts'
-import { assertSitesFree } from './site-lock.ts'
+import { assertSiteFree, assertSitesFree } from './site-lock.ts'
 import { siteRoutes } from './site-routes.ts'
-import { getUpdateJob, startUpdates } from './updates.ts'
+import { getUpdateJob, startUpdates } from './update-job.ts'
 import { WordPressError } from './wordpress.ts'
 
 const LOCAL_NAMES = new Set(['localhost', '127.0.0.1', '[::1]'])
@@ -165,13 +165,16 @@ app.put('/api/backup-settings', async (c) => {
 app.get('/api/updates', (c) => c.json(getUpdateJob()))
 
 app.post('/api/updates', async (c) => {
-  const { siteIds } = await body(
+  const { siteIds, only } = await body(
     c,
-    z.object({ siteIds: z.array(z.number().int()).min(1) }),
+    z.object({
+      siteIds: z.array(z.number().int()).min(1),
+      only: z.string().min(1).optional(),
+    }),
   )
   const chosen = db.select().from(sites).where(inArray(sites.id, siteIds)).all()
   if (!chosen.length) throw new HttpError(404, 'Site not found.')
-  return c.json(startUpdates(chosen), 202)
+  return c.json(startUpdates(chosen, { only }), 202)
 })
 
 app.get('/api/recent-chats', (c) =>
@@ -241,7 +244,7 @@ app.delete('/api/sites/:siteId', async (c) => {
   const site = findSite(c)
   const owned = db.select().from(chats).where(eq(chats.siteId, site.id)).all()
   assertChatsIdle(owned)
-  assertSitesFree()
+  assertSiteFree(site.id)
   await Promise.all(owned.map(forgetSession))
   db.delete(sites).where(eq(sites.id, site.id)).run()
   return c.json({})

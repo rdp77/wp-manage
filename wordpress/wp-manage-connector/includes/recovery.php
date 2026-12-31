@@ -1,9 +1,9 @@
 <?php
 /**
- * Puts the previous version of a plugin back.
+ * Puts the previous version of a plugin or theme back, or turns a new plugin off.
  *
- * A small must-use plugin loads this file before all normal plugins while an update is
- * recent, so it works even when the new version stops WordPress from loading. Use only
+ * A small must-use plugin loads this file before all normal plugins while a change is
+ * recent, so it works even when that change stops WordPress from loading. Use only
  * what exists that early: no login, no admin functions and no pluggable functions.
  */
 
@@ -12,11 +12,14 @@ defined( 'ABSPATH' ) || exit;
 const WPMC_PREVIOUS_OPTION = 'wpmc_previous_versions';
 const WPMC_RECOVERY_OPTION = 'wpmc_recovery';
 
+/** Marks a theme where otherwise the main file of a plugin stands. */
+const WPMC_THEME_PREFIX = 'theme:';
+
 function wpmc_recovery_loader() {
 	return WPMU_PLUGIN_DIR . '/wp-manage-recovery.php';
 }
 
-/** Answers the dashboard when it sends the key it got before the update. */
+/** Answers the dashboard when it sends the key it got before the change. */
 function wpmc_handle_recovery() {
 	$recovery = get_site_option( WPMC_RECOVERY_OPTION );
 	if ( ! is_array( $recovery ) || time() > $recovery['expires'] ) {
@@ -33,11 +36,22 @@ function wpmc_handle_recovery() {
 	}
 	// The key works once.
 	delete_site_option( WPMC_RECOVERY_OPTION );
-	$result = wpmc_restore_previous( $recovery['plugin'] );
+	if ( ! empty( $recovery['deactivate'] ) ) {
+		$result = wpmc_force_deactivate( $recovery['plugin'] );
+	} else {
+		$result = wpmc_restore_previous( $recovery['plugin'] );
+		$result = is_wp_error( $result ) ? $result : array( 'version' => $result );
+	}
 	header( 'Content-Type: application/json' );
 	header( 'Cache-Control: no-store' );
-	echo wp_json_encode( is_wp_error( $result ) ? array( 'error' => $result->get_error_message() ) : array( 'version' => $result ) );
+	echo wp_json_encode( is_wp_error( $result ) ? array( 'error' => $result->get_error_message() ) : $result );
 	exit;
+}
+
+/** Without the hooks of the plugin, because it may not load. */
+function wpmc_force_deactivate( $file ) {
+	update_option( 'active_plugins', array_values( array_diff( (array) get_option( 'active_plugins', array() ), array( $file ) ) ) );
+	return array( 'deactivated' => true );
 }
 
 function wpmc_previous_versions() {
@@ -49,10 +63,10 @@ function wpmc_restore_previous( $file ) {
 	$versions = wpmc_previous_versions();
 	$copy     = isset( $versions[ $file ] ) ? WP_CONTENT_DIR . '/' . $versions[ $file ]['path'] : '';
 	if ( ! $copy || ! file_exists( $copy ) ) {
-		return new WP_Error( 'wpmc_no_previous', 'There is no previous version of this plugin.', array( 'status' => 409 ) );
+		return new WP_Error( 'wpmc_no_previous', 'There is no previous version to put back.', array( 'status' => 409 ) );
 	}
 
-	$target = WP_PLUGIN_DIR . '/' . wpmc_plugin_path( $file );
+	$target = wpmc_item_folder( $file );
 	$aside  = $copy . '-replaced';
 	wpmc_delete_tree( $aside );
 	// phpcs:disable WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.rename_rename -- WP_Filesystem does not exist this early.
@@ -70,9 +84,11 @@ function wpmc_restore_previous( $file ) {
 	unset( $versions[ $file ] );
 	update_site_option( WPMC_PREVIOUS_OPTION, $versions );
 	// Otherwise WordPress installs the same version again tonight.
-	$automatic = (array) get_site_option( 'auto_update_plugins', array() );
-	update_site_option( 'auto_update_plugins', array_values( array_diff( $automatic, array( $file ) ) ) );
-	delete_site_transient( 'update_plugins' );
+	$theme     = wpmc_theme_slug( $file );
+	$option    = null === $theme ? 'auto_update_plugins' : 'auto_update_themes';
+	$automatic = (array) get_site_option( $option, array() );
+	update_site_option( $option, array_values( array_diff( $automatic, array( null === $theme ? $file : $theme ) ) ) );
+	delete_site_transient( null === $theme ? 'update_plugins' : 'update_themes' );
 	wp_cache_delete( 'plugins', 'plugins' );
 	if ( function_exists( 'opcache_reset' ) ) {
 		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- some hosts forbid it.
@@ -81,9 +97,20 @@ function wpmc_restore_previous( $file ) {
 	return $version;
 }
 
+/** Null for a plugin. */
+function wpmc_theme_slug( $item ) {
+	return 0 === strpos( $item, WPMC_THEME_PREFIX ) ? substr( $item, strlen( WPMC_THEME_PREFIX ) ) : null;
+}
+
 /** The folder of a plugin, or its file when it has no folder. */
 function wpmc_plugin_path( $file ) {
 	return '.' === dirname( $file ) ? $file : dirname( $file );
+}
+
+/** Where a plugin or theme is. WordPress does not know its theme folders this early. */
+function wpmc_item_folder( $item ) {
+	$theme = wpmc_theme_slug( $item );
+	return null === $theme ? WP_PLUGIN_DIR . '/' . wpmc_plugin_path( $item ) : WP_CONTENT_DIR . '/themes/' . $theme;
 }
 
 function wpmc_delete_tree( $path ) {

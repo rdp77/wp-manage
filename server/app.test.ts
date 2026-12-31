@@ -11,13 +11,16 @@ import { SQLiteTable } from 'drizzle-orm/sqlite-core'
 import { unzipSync } from 'fflate'
 import type {
   Activity,
+  BackupStatus,
   ChatView,
   IndexStatus,
   MergeOverview,
   Overview,
   PagePreview,
   RestoreResult,
+  RunEvent,
   SiteStatus,
+  UpdateJob,
 } from '../shared/types.ts'
 
 // Runs the real Claude Code, with an empty configuration and a fake model.
@@ -30,6 +33,7 @@ process.env.ANTHROPIC_API_KEY = 'test'
 process.env.DATABASE_PATH = ':memory:'
 process.env.WP_MANAGE_BACKUP_DIR = join(configDir, 'backups')
 process.env.WP_MANAGE_KEY_FILE = join(configDir, 'key')
+process.env.WP_MANAGE_SITE_BACKUP_DIR = join(configDir, 'sites')
 
 const { app } = await import('./app.ts')
 const { getSearchReport } = await import('./search-console.ts')
@@ -40,8 +44,15 @@ const { addShortsmithJob, getShortsmith, getTurnau } = await import(
 const { connectorVersion } = await import('./connector-zip.ts')
 const { db } = await import('./db.ts')
 const { checkAllPages, isIndexCheckDue } = await import('./index-status.ts')
-const { startUpdates } = await import('./updates.ts')
+const { closeInterruptedJob, getUpdateJob, startUpdates } = await import(
+  './update-job.ts'
+)
 const { TABLES } = await import('./backup.ts')
+const { saveBackupSettings } = await import('./site-backup/settings.ts')
+const { saveReport } = await import('./reports.ts')
+const { writeSetting } = await import('./settings.ts')
+const { setPluginActive } = await import('./updates.ts')
+const { lockSites } = await import('./site-lock.ts')
 const schema = await import('./schema.ts')
 const { indexHistory, sites } = schema
 const { siteInput } = await import('./site-input.ts')
@@ -62,6 +73,10 @@ const toolCalls: string[] = []
 let searchError: string | null = null
 let savedSeo: unknown
 let installed: unknown[] = []
+let newCore: string | null = null
+let themes: unknown[] = []
+let activations: boolean[] = []
+let indexFails = false
 let sentConnector: unknown
 let wordpressUrl = ''
 let previewUrl = ''
@@ -83,7 +98,12 @@ const day = (date: string, clicks: number, position: number) => ({
 /** The REST routes of the fake site, by path. */
 const routes: Record<string, (message: unknown, url: URL) => Answer> = {
   '/wp-manage/v1/status': () => ({
-    data: { core: { version: '7.2' }, php: '8.3', plugins: installed },
+    data: {
+      core: { version: '7.2', newVersion: newCore },
+      php: '8.3',
+      plugins: installed,
+      themes,
+    },
   }),
   '/wp-manage/v1/update-plugin': (message) => {
     const { plugin } = message as { plugin: string }
@@ -93,10 +113,22 @@ const routes: Record<string, (message: unknown, url: URL) => Answer> = {
       ? { data: { message: 'Not possible' }, status: 500 }
       : { data: {} }
   },
+  '/wp-manage/v1/update-theme': (message) => {
+    updated.push((message as { theme: string }).theme)
+    return { data: {} }
+  },
+  '/wp-manage/v1/plugin-active': (message) => {
+    const { active } = message as { active: boolean }
+    activations.push(active)
+    homeStatus = active ? 500 : 200
+    return { data: { active } }
+  },
   '/wp-manage/v1/prepare-rollback': () =>
     canRestore
       ? { data: { key: 'recovery-key' } }
       : { data: { code: 'rest_no_route', message: 'No' }, status: 404 },
+  '/wp-manage/v1/prepare-activation': () =>
+    routes['/wp-manage/v1/prepare-rollback'](null, new URL('http://a.test')),
   '/wp-manage/v1/update-connector': (message) => {
     sentConnector = message
     return { data: { version: '1' } }
@@ -137,6 +169,8 @@ const routes: Record<string, (message: unknown, url: URL) => Answer> = {
   },
   '/wp-manage/v1/index-status': (_, { searchParams }) => {
     const offset = Number(searchParams.get('offset'))
+    if (indexFails && offset === 5)
+      return { data: { message: 'Quota exceeded' }, status: 500 }
     const pages = [0, 1, 2, 3, 4, 5, 6]
       .slice(offset, offset + Number(searchParams.get('limit')))
       .map((n) => ({ url: `https://a.test/${n}`, indexed: n === 0 }))
@@ -401,11 +435,21 @@ async function startChat() {
 test('tool calls run without asking, and are saved with the reply', async () => {
   script = [{ tool: 'list-pages' }, { tool: 'delete-page' }, { text: 'Done.' }]
   const chat = await startChat()
-  assert.match(await chat.run('delete a page'), /Done\./)
+  const events = (await chat.run('delete a page'))
+    .split('\n')
+    .filter((line) => line.startsWith('data: '))
+    .map((line) => JSON.parse(line.slice(6)) as RunEvent)
   assert.deepEqual(toolCalls, ['list-pages', 'delete-page'])
 
   const { running, messages } = await chat.view()
   assert.equal(running, false)
+  // The page does not load the chat again, so the events must hold all of it.
+  const told = new Map(
+    events.flatMap((event) =>
+      event.type === 'saved' ? [[event.message.id, event.message]] : [],
+    ),
+  )
+  assert.deepEqual([...told.values()], messages)
   assert.deepEqual(
     messages.flatMap(({ parts }) =>
       parts.map((part) =>
@@ -513,7 +557,7 @@ test('a site without the connector connects, but has no updates', async () => {
   const { id } = (await created.json()) as { id: number }
   const status = await call(`/api/sites/${id}/status`)
   assert.equal(await status.json(), null)
-  const update = await call(`/api/sites/${id}/update-core`, {})
+  const update = await call(`/api/sites/${id}/tag-archives`, { indexed: true })
   assert.match(await update.text(), /needs the WP Manage Connector plugin/)
 })
 
@@ -562,13 +606,17 @@ test('Claude gets the tools of the site and nothing else', async () => {
       'mcp__site__wp-manage-turnau-write',
       'mcp__site__wp-manage-unlock-ip',
       'mcp__site__wp-manage-update-plugin',
+      'mcp__site__wp-manage-update-theme',
       'mcp__site__wp-manage-update-wordpress',
     ],
   )
 })
 
 test('changes are recorded with who made them and what failed', async () => {
-  await call(`/api/sites/${siteId}/update-core`, {})
+  newCore = '7.3'
+  await call('/api/updates', { siteIds: [siteId], only: 'core' })
+  while (!getUpdateJob()?.finishedAt) await sleep(20)
+  newCore = null
   await call(`/api/sites/${siteId}/unlock-ip`, { ip: '10.0.0.1' })
   script = [{ tool: 'list-pages' }, { tool: 'delete-page' }, { text: 'Done.' }]
   await (await startChat()).run('delete a page')
@@ -589,6 +637,11 @@ test('the latest results are kept for the main dashboard', async () => {
   await call(`/api/sites/${siteId}/status`)
   const overview = (await (await call('/api/overview')).json()) as Overview
   assert.equal(overview[siteId].status?.data?.core.version, '7.2')
+  const [site] = db.select().from(sites).all()
+  saveReport(site, 'merge-groups', [])
+  const again = (await (await call('/api/overview')).json()) as object
+  assert.doesNotMatch(JSON.stringify(again), /merge-groups/)
+  db.delete(schema.reports).run()
 })
 
 test('the index check runs by itself and replaces the result at the end', async () => {
@@ -635,8 +688,10 @@ test('updates go on after a failure, and stop when the site breaks', async () =>
   const [site] = db.select().from(sites).all()
   const finish = async () => {
     updated = []
-    const job = startUpdates([site, { ...site, id: site.id }], 0)
-    assert.throws(() => startUpdates([site], 0), /still running/)
+    const job = startUpdates([site, { ...site, id: site.id }], {
+      retryAfter: 0,
+    })
+    assert.throws(() => startUpdates([site]), /still running/)
     while (!job.finishedAt) await sleep(20)
     return job.items.map(({ state, error }) => [state, error])
   }
@@ -665,6 +720,104 @@ test('updates go on after a failure, and stop when the site breaks', async () =>
   assert.deepEqual(updated, [])
   homeStatus = 200
   installed = []
+})
+
+test('themes are updated after plugins, and one update can be chosen', async () => {
+  const update = { version: '1', newVersion: '2', canUpdate: true }
+  installed = [{ file: 'a/a.php', name: 'A', ...update }]
+  themes = [
+    { slug: 'one', name: 'One', ...update },
+    { slug: 'two', name: 'Two', ...update },
+  ]
+  const [site] = db.select().from(sites).all()
+  const finish = async (only?: string) => {
+    updated = []
+    const job = startUpdates([site], { only })
+    while (!job.finishedAt) await sleep(20)
+    return [updated, job.items[0].error]
+  }
+  assert.deepEqual(await finish(), [['a/a.php', 'one', 'two'], null])
+  assert.deepEqual(await finish('theme:two'), [['two'], null])
+  assert.match(String((await finish('theme:gone'))[1]), /not available/)
+  installed = []
+  themes = []
+})
+
+test('nothing is updated when the backup before it fails', async () => {
+  const settings = {
+    level: 3 as const,
+    destination: 'local' as const,
+    schedule: 'off' as const,
+    keep: 2,
+    s3: null,
+    beforeUpdate: true,
+    encrypt: false,
+    password: '',
+  }
+  await saveBackupSettings(settings)
+  newCore = '7.3'
+  toolCalls.length = 0
+  const [site] = db.select().from(sites).all()
+  const job = startUpdates([site])
+  while (!job.finishedAt) await sleep(20)
+  assert.match(String(job.items[0].error), /Nothing was updated/)
+  assert.deepEqual(toolCalls, [])
+  const overview = (await (await call('/api/overview')).json()) as Overview
+  const backup = overview[siteId].backup?.data as BackupStatus
+  assert.equal(backup.last, null)
+  assert.ok(backup.error)
+  newCore = null
+  await saveBackupSettings({ ...settings, beforeUpdate: false })
+})
+
+test('a site that is busy refuses other changes, and other sites do not', async () => {
+  const [site] = db.select().from(sites).all()
+  const release = lockSites([siteId], 'A test')
+  await assert.rejects(setPluginActive(site, 'a/a.php', true), /still running/)
+  const wait = await call(`/api/sites/${siteId}/restore-plugin`, {
+    plugin: 'a/a.php',
+  })
+  assert.equal(wait.status, 409)
+  lockSites([siteId + 1], 'Another test')()
+  release()
+})
+
+test('a plugin that breaks the site is turned off again', async () => {
+  const [site] = db.select().from(sites).all()
+  activations = []
+  // Waits for the real pause before a broken page is opened again.
+  await assert.rejects(
+    setPluginActive(site, 'bad/bad.php', true),
+    /Activating bad broke the site.*is off again and the site works again/,
+  )
+  assert.deepEqual(activations, [true, false], 'an older connector')
+  assert.equal(homeStatus, 200)
+
+  canRestore = true
+  await assert.rejects(
+    setPluginActive(site, 'bad/bad.php', true),
+    /works again/,
+  )
+  canRestore = false
+  assert.deepEqual(activations, [true, false, true], 'with the recovery key')
+  assert.equal(homeStatus, 200)
+})
+
+test('an update that was cut off is reported at the next start', () => {
+  const item = { siteId, error: null }
+  const job: UpdateJob = {
+    finishedAt: null,
+    items: [
+      { ...item, state: 'running', step: 'Updating A' },
+      { ...item, state: 'waiting', step: null },
+    ],
+  }
+  writeSetting('update_job', JSON.stringify(job))
+  closeInterruptedJob()
+  const closed = getUpdateJob()
+  assert.ok(closed?.finishedAt)
+  assert.match(String(closed.items[0].error), /closed during.*Updating A/)
+  assert.equal(closed.items[1].state, 'skipped')
 })
 
 test('Claude proposes SEO texts, and only for the asked posts', async () => {
@@ -706,12 +859,15 @@ test('the app offers and installs updates of its own connector', async () => {
   const latest = connectorVersion()
   assert.deepEqual(await offer('1.2.0'), { canUpdate: false, update: latest })
   assert.deepEqual(await offer(latest), { canUpdate: true, update: null })
-  installed = []
 
-  const response = await call(`/api/sites/${siteId}/update-plugin`, {
-    plugin: connector,
+  await offer('1.6.0')
+  await call('/api/updates', {
+    siteIds: [siteId],
+    only: `plugin:${connector}`,
   })
-  assert.equal(response.status, 200)
+  while (!getUpdateJob()?.finishedAt) await sleep(20)
+  assert.equal(getUpdateJob()?.items[0].error, null)
+  installed = []
   const { version, package: zip } = sentConnector as Record<string, string>
   assert.equal(version, latest)
   assert.ok(
@@ -730,6 +886,18 @@ test('a complete index check adds one point a day to the chart', async () => {
   const response = await call(`/api/sites/${siteId}/index-history`)
   const day = new Date().toISOString().slice(0, 10)
   assert.deepEqual(await response.json(), [{ day, indexed: 1, total: 7 }])
+})
+
+test('an index check that failed goes on where it stopped, a day later', async () => {
+  const [site] = db.select().from(sites).all()
+  db.delete(indexHistory).run()
+  indexFails = true
+  await assert.rejects(checkAllPages(site), /Quota/)
+  assert.equal(isIndexCheckDue(site), false)
+  indexFails = false
+  await checkAllPages(site)
+  const status = await call(`/api/sites/${siteId}/index-status`)
+  assert.equal(((await status.json()) as IndexStatus).report?.pages.length, 7)
 })
 
 test('a preview shows the page, and only from the site itself', async () => {

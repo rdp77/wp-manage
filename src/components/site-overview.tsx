@@ -28,7 +28,7 @@ export function SiteOverview({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>WordPress and plugins</CardTitle>
+        <CardTitle>WordPress, plugins and themes</CardTitle>
         <CardDescription>
           {updates > 0
             ? `${formatCount(updates, 'update')} waiting.`
