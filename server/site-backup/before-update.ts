@@ -1,6 +1,6 @@
 import type { Site } from '../schema.ts'
 import { WordPressError } from '../wordpress.ts'
-import { startBackup, waitForBackupJob } from './job.ts'
+import { backUpInTurn } from './job.ts'
 import { readBackupSettings } from './settings.ts'
 import { isDatabaseOnly, listBackups } from './store.ts'
 
@@ -16,15 +16,13 @@ export async function backUpDatabase(site: Site) {
   const last = backups[0]
   if (last && Date.now() - Date.parse(last.createdAt) < RECENT_DATABASE_MS)
     return
-  await waitForBackupJob()
-  const { job, finished } = startBackup(site, {
+  const { error } = await backUpInTurn(site, {
     isLocked: true,
     databaseOnly: true,
   })
-  await finished
-  if (job.error)
+  if (error)
     throw new WordPressError(
-      `Nothing was deleted, because the backup before it failed. ${job.error}`,
+      `Nothing was deleted, because the backup before it failed. ${error}`,
     )
 }
 
@@ -34,11 +32,9 @@ export async function backUpBeforeUpdate(site: Site) {
   const { backups } = await listBackups(site)
   const last = backups.find(({ name }) => !isDatabaseOnly(name))
   if (last && Date.now() - Date.parse(last.createdAt) < RECENT_MS) return
-  await waitForBackupJob()
-  const { job, finished } = startBackup(site, { isLocked: true })
-  await finished
-  if (job.error)
+  const { error } = await backUpInTurn(site, { isLocked: true })
+  if (error)
     throw new WordPressError(
-      `Nothing was updated, because the backup before it failed. ${job.error}`,
+      `Nothing was updated, because the backup before it failed. ${error}`,
     )
 }

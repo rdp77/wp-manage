@@ -24,18 +24,18 @@ import { body, findSite, HttpError } from './http.ts'
 import { withTools } from './mcp.ts'
 import { forgetReports, getOverview } from './reports.ts'
 import { chats, type Site, sites } from './schema.ts'
-import {
-  cancelBackupJob,
-  getBackupJob,
-  isRestoring,
-} from './site-backup/job.ts'
+import { cancelBackupJob, getBackupJob } from './site-backup/job.ts'
 import {
   backupSettingsInput,
   saveBackupSettings,
   viewBackupSettings,
 } from './site-backup/settings.ts'
 import { siteInput } from './site-input.ts'
-import { assertSiteFree, assertSitesFree } from './site-lock.ts'
+import {
+  assertNotRestoring,
+  assertSiteFree,
+  assertSitesFree,
+} from './site-lock.ts'
 import { siteRoutes } from './site-routes.ts'
 import { getUpdateJob, startUpdates } from './update-job.ts'
 import { kumaInput, saveKuma, viewKuma } from './uptime-kuma.ts'
@@ -270,6 +270,12 @@ app.delete('/api/sites/:siteId', async (c) => {
   return c.json({})
 })
 
+// Before all routes that change something on the site, also those of the chats below.
+app.post('/api/sites/:siteId/*', async (c, next) => {
+  assertNotRestoring(findSite(c).id)
+  await next()
+})
+
 app.route('/api/sites/:siteId', siteRoutes)
 
 app.get('/api/sites/:siteId/tools', async (c) =>
@@ -316,8 +322,6 @@ app.delete('/api/sites/:siteId/chats/:chatId', async (c) => {
 app.post('/api/sites/:siteId/chats/:chatId/run', async (c) => {
   const { site, chat } = findChat(c)
   const { text } = await body(c, z.object({ text: promptText }))
-  if (isRestoring(site.id))
-    throw new HttpError(409, 'This site is being restored from a backup.')
   startChat(chat, site, text)
   return c.json({}, 202)
 })

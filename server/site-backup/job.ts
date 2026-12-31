@@ -35,13 +35,6 @@ export const getBackupJob = () => job
 
 const isRunning = () => job !== null && job.finishedAt === null
 
-export async function waitForBackupJob() {
-  while (isRunning()) await current
-}
-
-export const isRestoring = (siteId: number) =>
-  job?.kind === 'restore' && job.siteId === siteId && job.finishedAt === null
-
 export function cancelBackupJob() {
   if (job?.canCancel) abort.abort()
 }
@@ -70,7 +63,7 @@ function start(
       409,
       'Another backup or restore is still running. Wait until it is done.',
     )
-  const release = isLocked ? () => {} : lockSites([site.id], action)
+  const release = isLocked ? () => {} : lockSites([site.id], action, kind)
   abort = new AbortController()
   const { signal } = abort
   const started: BackupJob = {
@@ -148,6 +141,15 @@ export const startBackup = (site: Site, options: Options = {}) =>
     )
     return name
   })
+
+/** Waits for its turn, makes a backup, and returns how it went. */
+export async function backUpInTurn(site: Site, options: Options) {
+  // Looks again after each wait: another one that waited may have started first.
+  while (isRunning()) await current
+  const { job: made, finished } = startBackup(site, options)
+  await finished
+  return made
+}
 
 async function sendToS3(site: Site, name: string, progress: Progress) {
   progress.step('Sending to S3')

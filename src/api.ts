@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useState } from 'react'
 import type { RunEvent, Stored } from '../shared/types'
 
 async function send(
@@ -117,12 +117,27 @@ export function usePolling<T>(
   active: boolean,
   onData: (data: T) => void,
 ) {
+  const tell = useEffectEvent(onData)
   useEffect(() => {
     if (!active) return
-    const timer = setInterval(() => {
-      // The page keeps the last data when one try fails; the next one follows.
-      api<T>('GET', path).then(onData, () => {})
+    let left = false
+    let asking = false
+    const timer = setInterval(async () => {
+      // A slow site gets no second request before it answered the first.
+      if (asking) return
+      asking = true
+      try {
+        const data = await api<T>('GET', path)
+        if (!left) tell(data)
+      } catch {
+        // The page keeps the last data when one try fails; the next one follows.
+      } finally {
+        asking = false
+      }
     }, POLL_MS)
-    return () => clearInterval(timer)
-  }, [path, active, onData])
+    return () => {
+      left = true
+      clearInterval(timer)
+    }
+  }, [path, active])
 }

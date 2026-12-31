@@ -26,13 +26,15 @@ const { decryptFile, encryptFile } = await import('./site-backup/encryption.ts')
 const { writeBackup } = await import('./site-backup/create.ts')
 const { missingPrograms } = await import('./site-backup/programs.ts')
 const { backUpWhenDue } = await import('./site-backup/schedule.ts')
-const { getBackupJob, startBackup, startRestore } = await import(
+const { backUpInTurn, getBackupJob, startBackup, startRestore } = await import(
   './site-backup/job.ts'
 )
 const { readBackupSettings, saveBackupSettings, viewBackupSettings } =
   await import('./site-backup/settings.ts')
 const { listBackups, localFolder, removeBackup, removeOldBackups } =
   await import('./site-backup/store.ts')
+const { findNewFiles } = await import('./site-backup/restore.ts')
+const { request, requestParts } = await import('./wordpress.ts')
 const { db } = await import('./db.ts')
 const { sites } = await import('./schema.ts')
 
@@ -234,6 +236,54 @@ test('encryption needs a password, which stays in the server', async () => {
   assert.equal(readBackupSettings().password, password)
   assert.doesNotMatch(JSON.stringify(viewBackupSettings()), /horse/)
   await saveBackupSettings(settings)
+})
+
+test('a restore keeps what is in a folder that the backup could not read', () => {
+  const present = [
+    'index.php',
+    'wp-content/private/a/b.pdf',
+    'wp-content/private-new.txt',
+    'wp-content/new/x.php',
+    'wp-content/locked.log',
+    'wp-config.php',
+  ]
+  const skipped = new Set(['wp-content/private', 'wp-content/locked.log'])
+  assert.deepEqual(findNewFiles(present, new Set(['index.php']), skipped), [
+    'wp-content/private-new.txt',
+    'wp-content/new/x.php',
+  ])
+})
+
+test('backups that wait for the same one run after each other', async () => {
+  await saveBackupSettings(settings)
+  // It fails, because nothing listens there. The others still get their turn.
+  const { finished } = startBackup(site)
+  const options = { isLocked: true, databaseOnly: true }
+  const jobs = await Promise.all([
+    backUpInTurn(site, options),
+    backUpInTurn(site, options),
+    finished,
+  ])
+  assert.notEqual(jobs[0], jobs[1])
+  for (const job of jobs.slice(0, 2)) assert.match(job?.error ?? '', /reach/)
+})
+
+test('an answer that breaks off or is no JSON is explained', async (t) => {
+  const server = createServer((asked, response) => {
+    if (asked.url?.includes('warning'))
+      return response.end('<b>Warning</b>: x{"ok":true}')
+    response.writeHead(200, { 'X-WPMC-Bytes': 'gzip', 'Content-Length': 1000 })
+    response.write('abc', () => response.destroy())
+  })
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+  t.after(() => server.close())
+  const { port } = server.address() as AddressInfo
+  const fake = { ...site, url: `http://127.0.0.1:${port}` }
+  // Without a code, so a backup asks again.
+  const broke = { name: 'Error', code: undefined, message: /connection.*broke/ }
+  await assert.rejects(requestParts(fake, 'cut', {}), broke)
+  await assert.rejects(request(fake, 'cut'), broke)
+  await assert.rejects(request(fake, 'warning'), /PHP warning/)
 })
 
 test('a backup survives a full disk, and names files that became shorter', async (t) => {

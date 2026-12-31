@@ -7,6 +7,7 @@ import { findBrokenPage } from '../health.ts'
 import { type Site, sites } from '../schema.ts'
 import { decrypt, encrypt } from '../secrets.ts'
 import { listSettings, writeSetting } from '../settings.ts'
+import { withSiteLock } from '../site-lock.ts'
 import { WordPressError } from '../wordpress.ts'
 import {
   AGENT_GONE,
@@ -98,7 +99,14 @@ export async function startAgent(
 export async function endInterruptedSessions() {
   // Together, so a site that does not answer holds up no other.
   await Promise.all(
-    listSettings(SESSION).map(({ key, value }) => endSession(key, value)),
+    listSettings(SESSION).map(({ key, value }) =>
+      withSiteLock(
+        Number(key.split(':')[1]),
+        'The clean-up after an interrupted restore or update',
+        () => endSession(key, value),
+        'restore',
+      ),
+    ),
   )
 }
 

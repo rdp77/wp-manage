@@ -102,14 +102,34 @@ async function send(
   }
 }
 
+/** Reads an answer to its end. The connection can still break after it began. */
+const readWhole = <T>(reading: Promise<T>) =>
+  reading.catch(() => {
+    throw new WordPressError(
+      'The connection to the site broke before its answer was complete. It may still be working on it; reload the status before you try again.',
+    )
+  })
+
+function parseJson(text: string) {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
+}
+
 type ErrorBody = { code?: string; message?: string } | null
 
 async function explainFailure(
   site: Credentials,
   route: string,
-  { status }: Response,
+  { ok, status }: Response,
   data: ErrorBody,
 ) {
+  if (ok)
+    return new WordPressError(
+      'The site answered with something this app cannot read. A plugin or theme may add a PHP warning to every answer. Look in the error log of the site, or turn WP_DEBUG_DISPLAY off in wp-config.php.',
+    )
   if (data?.code === 'rest_no_route' && route.startsWith(CONNECTOR))
     return missingRouteError(site)
   if (status === 401)
@@ -139,10 +159,10 @@ export async function requestParts<T>(
   const route = CONNECTOR + path
   const response = await send(site, route, body)
   if (!response.ok || !response.headers.has('x-wpmc-bytes')) {
-    const data = (await response.json().catch(() => null)) as ErrorBody
+    const data: ErrorBody = parseJson(await readWhole(response.text()))
     throw await explainFailure(site, route, response, data)
   }
-  const bytes = gunzipSync(Buffer.from(await response.arrayBuffer()))
+  const bytes = gunzipSync(Buffer.from(await readWhole(response.arrayBuffer())))
   const parts: Part<T>[] = []
   for (let at = 0; at < bytes.length; ) {
     const start = at + 4 + bytes.readUInt32BE(at)
@@ -166,7 +186,7 @@ export async function request<T>(
     throw new WordPressError(
       `The site redirects to ${response.headers.get('location')}. Use that address as the site address.`,
     )
-  const data = (await response.json().catch(() => null)) as ErrorBody
+  const data: ErrorBody = parseJson(await readWhole(response.text()))
   if (response.ok && data) return data as T
   throw await explainFailure(site, route, response, data)
 }

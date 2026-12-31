@@ -65,6 +65,23 @@ async function hashFiles(
   return hashes
 }
 
+/**
+ * The files that came after the backup. A folder that could not be read then is skipped as
+ * a whole, so what is in it may be older, and stays.
+ */
+export const findNewFiles = (
+  present: string[],
+  inBackup: Set<string>,
+  skipped: Set<string>,
+) =>
+  present.filter((path) => {
+    if (inBackup.has(path) || KEEP.test(path)) return false
+    const names = path.split('/')
+    return !names.some((_, index) =>
+      skipped.has(names.slice(0, index + 1).join('/')),
+    )
+  })
+
 /** Compares the site with the backup, so only what differs is sent. */
 async function planFiles(
   site: Site,
@@ -88,13 +105,14 @@ async function planFiles(
     false,
     signal,
   )
-  const known = new Set([...wanted.map(({ path }) => path), ...skipped])
   return {
     put: wanted
       .filter(({ path, sha256 }) => hashes.get(path) !== sha256)
       .map(({ path }) => path),
-    remove: [...present.keys()].filter(
-      (path) => !known.has(path) && !KEEP.test(path),
+    remove: findNewFiles(
+      [...present.keys()],
+      new Set(wanted.map(({ path }) => path)),
+      skipped,
     ),
   }
 }

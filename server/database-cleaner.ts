@@ -166,7 +166,11 @@ export const purgeDatabase = (
           site,
           'database-cleaner/purge',
           { kind: name },
-        )
+        ).catch((error) => {
+          throw new Error(
+            `${total} cleaned up, then ${readable(name)} failed: ${errorText(error)}`,
+          )
+        })
         total += deleted
       }
       return `${total} cleaned up.`

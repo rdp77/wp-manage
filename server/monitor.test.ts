@@ -12,6 +12,7 @@ const { listActivities } = await import('./activity.ts')
 const { db } = await import('./db.ts')
 const { checkUptime } = await import('./monitor.ts')
 const { sites } = await import('./schema.ts')
+const { lockSites } = await import('./site-lock.ts')
 const { decrypt, encrypt } = await import('./secrets.ts')
 
 let siteCode = 200
@@ -63,6 +64,20 @@ test('an outage is recorded once, and so is its end', async () => {
   siteCode = 200
   await checkUptime(site, 0)
   assert.deepEqual(outages(), [['Site back up', null], down])
+})
+
+test('a site that is being updated is not down, and one being copied can be', async () => {
+  const before = outages()
+  siteCode = 503
+  const release = lockSites([site.id], 'An update')
+  assert.equal(await checkUptime(site, 0), null)
+  release()
+  assert.deepEqual(outages(), before)
+  const end = lockSites([site.id], 'A backup', 'backup')
+  assert.equal(await checkUptime(site, 0), false)
+  end()
+  siteCode = 200
+  await checkUptime(site, 0)
 })
 
 test('nothing is recorded while this computer is offline', async () => {

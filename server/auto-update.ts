@@ -3,10 +3,8 @@ import { getStatus } from './connector.ts'
 import { findGithubPlugin } from './github-plugins.ts'
 import { readReport } from './reports.ts'
 import type { Site } from './schema.ts'
+import { readSetting, writeSetting } from './settings.ts'
 import { startUpdates, whenUpdated } from './update-job.ts'
-
-/** An update that failed is not repeated by itself, because every try could back up the whole site. */
-const tried = new Set<string>()
 
 /** WordPress updates the others itself. It does not know releases on GitHub. */
 const isOurs = ({ autoUpdate, file }: PluginStatus) =>
@@ -21,10 +19,11 @@ export async function updateFromGithub(site: Site) {
     (plugin) => isOurs(plugin) && plugin.newVersion && plugin.canUpdate,
   )
   for (const { file, newVersion } of updates ?? []) {
-    const key = `${site.id} ${file} ${newVersion}`
-    if (tried.has(key)) continue
+    // An update that failed is not repeated by itself, because every try could back up the whole site.
+    const key = `auto_update_tried:${site.url}:${file}`
+    if (readSetting(key) === newVersion) continue
     startUpdates([site], { only: `plugin:${file}` })
-    tried.add(key)
     await whenUpdated()
+    writeSetting(key, newVersion)
   }
 }

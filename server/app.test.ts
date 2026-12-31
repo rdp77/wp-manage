@@ -56,7 +56,7 @@ const { closeInterruptedJob, getUpdateJob, startUpdates } = await import(
 const { TABLES } = await import('./backup.ts')
 const { saveBackupSettings } = await import('./site-backup/settings.ts')
 const { saveReport } = await import('./reports.ts')
-const { writeSetting } = await import('./settings.ts')
+const { readSetting, writeSetting } = await import('./settings.ts')
 const { setPluginActive } = await import('./updates.ts')
 const { lockSites } = await import('./site-lock.ts')
 const { endInterruptedSessions, sessionKey, storeSession } = await import(
@@ -260,7 +260,10 @@ const routes: Record<string, (message: unknown, url: URL) => Answer> = {
   '/wp-manage/v1/turnau/ideas': (message) => ({ data: message as object }),
   '/wp-manage/v1/turnau/bulk': (message) => ({ data: message as object }),
   '/wp-manage/v1/database-cleaner/purge': (message) => {
-    toolCalls.push(`purge ${(message as { kind: string }).kind}`)
+    const { kind } = message as { kind: string }
+    toolCalls.push(`purge ${kind}`)
+    if (kind === 'tables_to_repair')
+      return { data: { message: 'Locked.' }, status: 500 }
     return { data: { deleted: 3 } }
   },
   '/wp-manage/v1/database-cleaner/action': (message) => {
@@ -648,6 +651,13 @@ test('the database is only cleaned after a backup', async () => {
 
   const harmless = await work('purge', { kinds: ['tables_to_optimize'] })
   assert.equal(harmless.result, '3 cleaned up.')
+  const partly = await work('purge', {
+    kinds: ['tables_to_optimize', 'tables_to_repair'],
+  })
+  assert.equal(
+    partly.error,
+    '3 cleaned up, then tables to repair failed: Locked.',
+  )
   const optimized = await work('action', {
     kind: 'tables',
     action: 'optimize',
@@ -946,6 +956,26 @@ test('an interrupted WordPress update is only undone on a broken site', async ()
   assert.deepEqual(await end({ core: 'returning' }), undone)
   assert.deepEqual(await end({ isDone: true }), ['commit'])
   assert.deepEqual(await end({}), ['rollback', 'wake', 'commit'])
+
+  const ending = end({})
+  const [site] = db.select().from(sites).all()
+  assert.throws(() => startUpdates([site]), /interrupted restore.*running/)
+  await ending
+})
+
+test('nothing is changed on a site during a restore', async () => {
+  const release = lockSites([siteId], 'Site restore', 'restore')
+  const path = `/api/sites/${siteId}`
+  toolCalls.length = 0
+  for (const route of ['turnau/retry', 'seo-fields', 'chats']) {
+    const response = await call(`${path}/${route}`, { text: 'x' })
+    assert.equal(response.status, 409)
+    assert.match(await response.text(), /being restored/)
+  }
+  assert.deepEqual(toolCalls, [])
+  assert.equal((await call(`${path}/chats`)).status, 200)
+  release()
+  assert.equal((await call(`${path}/turnau/retry`, {})).status, 200)
 })
 
 test('known security problems of the installed version are found', async () => {
@@ -1110,6 +1140,11 @@ test('plugins from GitHub are installed and updated, and keep the token here', a
   assert.deepEqual(sentPackages, [sent])
   await updateFromGithub(site)
   assert.equal(sentPackages.length, 1, 'the same version is tried once')
+  assert.equal(
+    readSetting(`auto_update_tried:${site.url}:turnau-main/turnau.php`),
+    '0.4.2',
+    'also after a restart',
+  )
 
   sentPackages = []
   routes['/wp-manage/v1/plugin-active'] = () => ({ data: { active: true } })

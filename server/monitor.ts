@@ -12,6 +12,7 @@ import { readReport, saveReport } from './reports.ts'
 import { type Site, sites } from './schema.ts'
 import { backUpWhenDue } from './site-backup/schedule.ts'
 import { endInterruptedSessions } from './site-backup/session.ts'
+import { isSiteChanging } from './site-lock.ts'
 import { speedCheck } from './speed-check.ts'
 import { closeInterruptedJob } from './update-job.ts'
 import { pushHeartbeat } from './uptime-kuma.ts'
@@ -35,13 +36,16 @@ const isOnline = () =>
     () => false,
   )
 
-/** Returns whether the site works, or null when this computer is offline. */
+/** Returns whether the site works, or null when that cannot be judged now. */
 export async function checkUptime(site: Site, retryAfter = RETRY_AFTER) {
+  const wasChanging = isSiteChanging(site.id)
   let error = await findOutage(site.url)
   if (error) {
     await sleep(retryAfter)
     error = await findOutage(site.url)
   }
+  // An update or restore closes the site for a moment, and checks it afterwards.
+  if (error && (wasChanging || isSiteChanging(site.id))) return null
   if (error && !(await isOnline())) return null
 
   const before = readReport<Uptime>(site, 'uptime')?.data
@@ -94,7 +98,6 @@ export function startMonitor() {
   repeatTogether((site) => checkUptime(site), UPTIME_EVERY)
   repeatTogether(checkCertificate, CERTIFICATE_EVERY)
   repeat(checkVulnerabilitiesWhenDue, VULNERABILITIES_EVERY)
-  repeat(updateFromGithub, GITHUB_EVERY)
   // Apart from the others: each of these takes minutes for a large site.
   for (const check of [indexCheck, linkCheck, speedCheck])
     repeat(async (site) => {
@@ -102,5 +105,8 @@ export function startMonitor() {
     }, WEEKLY_CHECKS_EVERY)
   endInterruptedSessions()
     .catch((error) => console.error('Could not end interrupted work:', error))
-    .finally(() => repeat(backUpWhenDue, BACKUP_EVERY))
+    .finally(() => {
+      repeat(backUpWhenDue, BACKUP_EVERY)
+      repeat(updateFromGithub, GITHUB_EVERY)
+    })
 }
