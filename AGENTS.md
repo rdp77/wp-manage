@@ -100,6 +100,7 @@ These rules apply to every change. When two rules conflict, choose the simpler c
 - `server/elementor.ts`: calls to Elementor MCP, and the Atomic Editor.
 - `server/preview.ts`: preview of an Elementor page. `src/elementor-page.ts`: which page a chat changed.
 - `server/chat.ts`: a prompt run. `app-tools.ts`: tools this app gives Claude.
+- `src/components/supported-plugins-card.tsx`: what the dashboard says about each plugin. Change it when support for a plugin changes.
 - `src/theme.ts`: light and dark mode.
 - `src/routes`: pages. `index.tsx` is the dashboard of all sites, `sites.$siteId.index.tsx` the dashboard of one site. `src/components`: shared parts.
 - `wordpress/wp-manage-connector`: the WordPress plugin, one file per feature in `includes`. Raise its version when its behaviour changes.

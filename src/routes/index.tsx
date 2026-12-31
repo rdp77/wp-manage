@@ -10,6 +10,7 @@ import { ErrorNote, Page } from '@/components/page'
 import { RecentChats } from '@/components/recent-chats'
 import { SiteItem } from '@/components/site-item'
 import { Stat } from '@/components/stat'
+import { SupportedPluginsCard } from '@/components/supported-plugins-card'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
@@ -153,6 +154,8 @@ function Dashboard() {
           </Card>
         </>
       )}
+
+      <SupportedPluginsCard />
 
       <ModelCard settings={claude} onSaved={() => router.invalidate()} />
 

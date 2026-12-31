@@ -34,7 +34,7 @@ Search Console, SEO and Security need connector 1.2.0 or newer, Turnau and Short
 
 ## Dashboards
 
-- The main dashboard ("All sites") covers all sites: waiting updates, Google clicks, and the SEO and security score of each site. It also shows the last backup of each site, and warns when a backup failed, an SSL certificate ends within 14 days, or an installed version has known security problems. When the app or this computer was off for more than an hour, it says so for a day. It also has the Claude model setting.
+- The main dashboard ("All sites") covers all sites: waiting updates, Google clicks, and the SEO and security score of each site. It also shows the last backup of each site, and warns when a backup failed, an SSL certificate ends within 14 days, or an installed version has known security problems. When the app or this computer was off for more than an hour, it says so for a day. It also has the Claude model setting, and a list of the supported plugins with what this app can do with each.
 - The sun or moon at the top right switches between light and dark mode. Until you use it, the app follows your system. Each browser remembers its own choice.
 - Each site has its own dashboard with its versions, Search Console and security data, and recent prompts. Click a site to open it. "Updates", "Prompt", "SEO", "Turnau", "Shortsmith", "Database", "Backup" and "Settings" are separate pages in the menu of the site.
 
