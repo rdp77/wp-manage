@@ -1,9 +1,11 @@
 import { createFileRoute, getRouteApi } from '@tanstack/react-router'
 import { api } from '@/api'
 import { IndexStatusCard } from '@/components/index-status-card'
+import { LinkCheckCard } from '@/components/link-check-card'
 import { Page } from '@/components/page'
 import { RequiredPluginCard } from '@/components/required-plugin-card'
 import { SeoReportView } from '@/components/seo-report'
+import { SpeedCheckCard } from '@/components/speed-check-card'
 import type { Overview, SeoReport } from '../../shared/types'
 
 export const Route = createFileRoute('/sites/$siteId/seo')({
@@ -34,6 +36,8 @@ function Seo() {
           <SeoReportView site={site} report={report} onChange={onChange} />
         )}
       </RequiredPluginCard>
+      <SpeedCheckCard key={`speed-${site.id}`} site={site} />
+      <LinkCheckCard key={`links-${site.id}`} site={site} />
     </Page>
   )
 }

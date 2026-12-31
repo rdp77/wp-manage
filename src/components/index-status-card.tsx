@@ -1,30 +1,10 @@
-import { api, useAction, useApi, usePolling } from '@/api'
 import { Details } from '@/components/details'
-import { GoogleNotice } from '@/components/google-notice'
 import { IndexHistory } from '@/components/index-history'
 import { TextLink } from '@/components/links'
-import { ErrorNote } from '@/components/page'
+import { SiteCheckCard } from '@/components/site-check-card'
 import { Stat } from '@/components/stat'
-import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
-import { Progress } from '@/components/ui/progress'
-import { Skeleton } from '@/components/ui/skeleton'
-import { Spinner } from '@/components/ui/spinner'
 import { formatCount, formatTime } from '@/format'
-import type {
-  IndexCheck,
-  IndexedPage,
-  IndexReport,
-  IndexStatus,
-  SiteView,
-} from '../../shared/types'
+import type { IndexedPage, IndexReport, SiteView } from '../../shared/types'
 
 /** Google's reasons, in the words of this app, with what to do. */
 const REASONS: Record<string, { label: string; advice: string }> = {
@@ -77,91 +57,28 @@ const REASONS: Record<string, { label: string; advice: string }> = {
   },
 }
 
-export function IndexStatusCard({ site }: { site: SiteView }) {
-  const path = `/sites/${site.id}`
-  const { result, setData } = useApi<IndexStatus>(`${path}/index-status`)
-  const { busy, error, run } = useAction()
-  const status = result && 'data' in result ? result.data : null
-  const check = status?.check ?? null
-  const running = check?.running ?? false
-  usePolling(`${path}/index-status`, running, setData)
-
-  const start = () =>
-    run('start', async () =>
-      setData(await api<IndexStatus>('POST', `${path}/index-check`, {})),
-    )
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Google index status</CardTitle>
-        <CardDescription>
-          Which pages are in Google, and why the others are not. Checked once a
-          week while the app runs.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        {!result && (
-          <div role="status" aria-label="Loading the index status">
-            <Skeleton className="h-24" />
-          </div>
-        )}
-        {result && 'error' in result && <ErrorNote>{result.error}</ErrorNote>}
-        {check && <CheckState site={site} check={check} onRetry={start} />}
+export const IndexStatusCard = ({ site }: { site: SiteView }) => (
+  <SiteCheckCard<IndexReport>
+    site={site}
+    name="index"
+    title="Google index status"
+    description="Which pages are in Google, and why the others are not."
+    feature="the index status"
+    unit="pages"
+    button="Check index"
+    empty="No results yet. Each page takes about a second."
+  >
+    {(report, running) => (
+      <>
         {/* A finished check adds a point, so the chart loads again. */}
         <IndexHistory key={String(running)} site={site} />
-        {status && <IndexSummary report={status.report} />}
-        <ErrorNote>{error}</ErrorNote>
-      </CardContent>
-      <CardFooter>
-        <Button disabled={busy !== null || running || !status} onClick={start}>
-          {running && <Spinner data-icon="inline-start" />}
-          {running ? 'Checking…' : 'Check index'}
-        </Button>
-      </CardFooter>
-    </Card>
-  )
-}
+        {report && <IndexSummary report={report} />}
+      </>
+    )}
+  </SiteCheckCard>
+)
 
-/** How far the check is, or why it stopped. */
-function CheckState({
-  site,
-  check: { running, checked, total, missing, error },
-  onRetry,
-}: {
-  site: SiteView
-  check: IndexCheck
-  onRetry: () => void
-}) {
-  if (missing)
-    return (
-      <GoogleNotice
-        site={site}
-        missing={missing}
-        feature="the index status"
-        onRetry={onRetry}
-      />
-    )
-  if (error) return <ErrorNote>{error}</ErrorNote>
-  if (!running) return null
-  return (
-    <div role="status" className="flex flex-col gap-2">
-      <Progress aria-label="Pages checked" value={checked} max={total ?? 1} />
-      <p className="text-muted-foreground text-sm">
-        {checked} of {total ?? '…'} pages. Goes on when you close this page.
-      </p>
-    </div>
-  )
-}
-
-function IndexSummary({ report }: { report: IndexReport | null }) {
-  if (!report)
-    return (
-      <p className="text-muted-foreground text-sm">
-        No results yet. Each page takes about a second.
-      </p>
-    )
-  const { pages } = report
+function IndexSummary({ report: { pages } }: { report: IndexReport }) {
   const missing = pages.filter((page) => !page.indexed)
   const groups = Object.entries(Object.groupBy(missing, (page) => page.reason))
   return (

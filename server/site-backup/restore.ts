@@ -1,20 +1,8 @@
-import { eq } from 'drizzle-orm'
-import { z } from 'zod'
-import { recordActivity } from '../activity.ts'
-import { callConnector, getStatus } from '../connector.ts'
-import { db } from '../db.ts'
+import { getStatus } from '../connector.ts'
 import { findBrokenPage } from '../health.ts'
-import { type Site, sites } from '../schema.ts'
-import { decrypt, encrypt } from '../secrets.ts'
-import { listSettings, writeSetting } from '../settings.ts'
+import type { Site } from '../schema.ts'
 import { WordPressError } from '../wordpress.ts'
-import {
-  AGENT_GONE,
-  type Agent,
-  type AgentAccess,
-  createAgent,
-  createUploader,
-} from './agent.ts'
+import { type Agent, createUploader } from './agent.ts'
 import {
   DATABASE,
   FILES,
@@ -25,6 +13,14 @@ import {
 } from './archive.ts'
 import { getSiteInfo, listFiles } from './create.ts'
 import type { Progress } from './progress.ts'
+import {
+  clean,
+  sessionKey,
+  startAgent,
+  storeSession,
+  undo,
+  wake,
+} from './session.ts'
 
 export type RestoreParts = { files: boolean; database: boolean }
 
@@ -147,93 +143,6 @@ async function upload(
     )
 }
 
-/** Followed by the id of the site. */
-const SESSION = 'restore_session'
-const sessionSchema = z.object({
-  url: z.string(),
-  key: z.string(),
-  /** The restore worked, and only its leftovers remain. Undoing it would now lose files. */
-  isDone: z.boolean().default(false),
-})
-type Session = z.input<typeof sessionSchema>
-
-const sessionKey = (siteId: number) => `${SESSION}:${siteId}`
-
-const storeSession = (key: string, session: Session | null) =>
-  writeSetting(key, session && encrypt(JSON.stringify(session)))
-
-/** Lets the restored WordPress empty its caches. Returns whether the login still works. */
-const wake = (agent: Agent) =>
-  agent.call<{ login: boolean }>('wake').then(
-    ({ login }) => login,
-    (error) => {
-      console.warn('The site did not empty its caches:', error.message)
-      return true
-    },
-  )
-
-/** Deletes what the restore left on the site. */
-async function clean(agent: Agent, key: string) {
-  await agent.finish('commit').catch((error) => {
-    // An earlier try deleted the script, but its answer was lost.
-    if (error.code !== AGENT_GONE) throw error
-  })
-  storeSession(key, null)
-}
-
-async function undo(agent: Agent, key: string) {
-  await agent.finish('rollback')
-  await wake(agent)
-  await clean(agent, key)
-}
-
-/** Undoes the restores that this app could not finish, because it was closed. */
-export async function undoInterruptedRestores() {
-  // Together, so a site that does not answer holds up no other.
-  await Promise.all(
-    listSettings(SESSION).map(({ key, value }) => endSession(key, value)),
-  )
-}
-
-async function endSession(key: string, value: string) {
-  const session = sessionSchema.safeParse(JSON.parse(decrypt(value) || 'null'))
-  if (!session.success) return storeSession(key, null)
-  const { isDone, ...access } = session.data
-  const agent = createAgent(access)
-  const action = isDone
-    ? 'Clean up after a restore'
-    : 'Undo an interrupted restore'
-  let error: string | undefined
-  try {
-    await (isDone ? clean(agent, key) : undo(agent, key))
-  } catch (cause) {
-    error = cause instanceof Error ? cause.message : String(cause)
-    console.error(`${action} of ${access.url} failed:`, cause)
-  }
-  const siteId = Number(key.split(':')[1])
-  if (db.select().from(sites).where(eq(sites.id, siteId)).get())
-    recordActivity(siteId, { source: 'monitor', action, error })
-}
-
-async function startAgent(site: Site, prefix: string, needed: number) {
-  const started = await callConnector<
-    AgentAccess & { maxUpload: number; freeSpace: number | false | null }
-  >(site, 'backup/restore', { prefix })
-  if (URL.parse(started.url)?.origin !== new URL(site.url).origin)
-    throw new WordPressError(
-      `The WordPress address (${started.url}) differs from the site address in this app.`,
-    )
-  const agent = createAgent(started)
-  storeSession(sessionKey(site.id), started)
-  if (started.freeSpace && started.freeSpace < needed) {
-    await undo(agent, sessionKey(site.id))
-    throw new WordPressError(
-      'The hosting has too little disk space to restore this backup.',
-    )
-  }
-  return { agent, access: started, maxUpload: started.maxUpload }
-}
-
 /** Puts the site back as it was in the backup, or leaves it as it is now. */
 export async function restoreSite(
   site: Site,
@@ -253,8 +162,9 @@ export async function restoreSite(
   const databaseSize = parts.database ? manifest.entries[DATABASE].size : 0
   const { agent, access, maxUpload } = await startAgent(
     site,
-    manifest.prefix,
-    databaseSize * 2,
+    'backup/restore',
+    { prefix: manifest.prefix },
+    () => databaseSize * 2,
   )
   let login: boolean
   try {

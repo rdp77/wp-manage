@@ -10,6 +10,7 @@ import type {
   SiteStatus,
   SiteView,
   Uptime,
+  VulnerabilityReport,
 } from '../shared/types'
 import { type Loaded, load } from './api'
 
@@ -25,6 +26,7 @@ export type SiteSummary = {
   uptime?: { data: Uptime }
   certificate?: { data: Certificate }
   backup?: { data: BackupStatus }
+  vulnerabilities?: { data: VulnerabilityReport }
 }
 type Summaries = Record<number, SiteSummary>
 

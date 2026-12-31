@@ -6,6 +6,7 @@
  * Until `swap` the site does not change: files wait in this folder and tables in wpmc_new_*.
  * `swap` moves the old ones aside, `rollback` puts them back, and `commit` deletes them.
  * After `commit` has begun there is no way back, because the old files are going.
+ * `keep` copies the present files of the plan, so that `swap` can bring them back later.
  * Every action can be repeated, because a request can be lost after its work is done.
  */
 
@@ -49,7 +50,7 @@ if ( ! hash_equals( $wpmc_state['hash'], hash( 'sha256', $wpmc_key ) ) ) {
 	wpmc_answer( array( 'error' => 'Not allowed.' ), 403 );
 }
 
-$wpmc_actions = array( 'put', 'hash', 'sql', 'swap', 'rollback', 'commit', 'wake' );
+$wpmc_actions = array( 'put', 'keep', 'hash', 'sql', 'swap', 'rollback', 'commit', 'wake' );
 $wpmc_action  = isset( $_POST['action'] ) ? $_POST['action'] : '';
 if ( ! in_array( $wpmc_action, $wpmc_actions, true ) ) {
 	wpmc_answer( array( 'error' => 'Unknown action.' ), 400 );
@@ -225,6 +226,28 @@ function wpmc_each_file( $state, $step ) {
 		}
 		$step( $state['root'] . $path, $state['folder'] . '/new/' . $path, $state['folder'] . '/old/' . $path, $index < $puts );
 	}
+}
+
+/** Copies the files of the plan next to the site, before an update replaces them. */
+function wpmc_do_keep( $state ) {
+	if ( 'prepare' !== $state['phase'] ) {
+		wpmc_fail( 'It is too late to keep these files.' );
+	}
+	wpmc_each_file(
+		$state,
+		static function ( $file, $new ) {
+			if ( is_file( $new ) ) {
+				return; // Done by an earlier try.
+			}
+			wpmc_make_folder( dirname( $new ) );
+			// First under another name: a copy that was cut off must not look complete.
+			$part = $new . '.wpmc-part';
+			if ( ! copy( $file, $part ) || filesize( $part ) !== filesize( $file ) || ! rename( $part, $new ) ) {
+				wpmc_fail( 'Could not copy ' . $file . '. The disk of the site may be full.' );
+			}
+		}
+	);
+	wpmc_answer( array( 'cursor' => null ) );
 }
 
 /** Puts the backup in place: first the files, then all tables at once. */

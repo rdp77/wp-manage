@@ -1,23 +1,18 @@
 import { eq } from 'drizzle-orm'
 import type {
-  IndexCheck,
   IndexedPage,
   IndexPoint,
   IndexReport,
   IndexResult,
-  IndexStatus,
+  SiteCheck,
 } from '../shared/types.ts'
 import { callConnector, reportOrMissing } from './connector.ts'
 import { db } from './db.ts'
-import { readReport, saveReport } from './reports.ts'
 import { indexHistory, type Site } from './schema.ts'
+import { createSiteCheck } from './site-check.ts'
 
 /** Google allows 2,000 checks a day, and each one takes about a second. */
 const BATCH = 5
-
-/** The last complete check. */
-export const getIndexReport = (site: Site) =>
-  readReport<IndexReport>(site, 'index')?.data ?? null
 
 const fetchPages = (site: Site, offset: number) =>
   reportOrMissing(
@@ -33,49 +28,19 @@ const fetchPages = (site: Site, offset: number) =>
 
 /** The pages of a check that stopped halfway. The next one goes on from there. */
 const unfinished = new Map<number, IndexedPage[]>()
-/** When a check failed last, so the quota of Google is not spent on trying again. */
-const failedAt = new Map<number, number>()
-
-/** The checks since the app started, by site id. */
-const checks = new Map<number, IndexCheck>()
-
-export const getIndexStatus = (site: Site): IndexStatus => ({
-  report: getIndexReport(site),
-  check: checks.get(site.id) ?? null,
-})
-
-/** Checks every page, and replaces the stored report only when all are done. */
-export async function checkAllPages(site: Site) {
-  if (checks.get(site.id)?.running) return
-  const check: IndexCheck = {
-    running: true,
-    checked: 0,
-    total: null,
-    missing: null,
-    error: null,
-  }
-  checks.set(site.id, check)
-  try {
+/** Checks every page. */
+export const indexCheck = createSiteCheck<IndexReport>(
+  'index',
+  async (site, check) => {
     const result = await collectPages(site, check)
-    if ('missing' in result) {
-      check.missing = result.missing
-      failedAt.set(site.id, Date.now())
-      return
-    }
-    recordHistory(site, result.report)
-    saveReport(site, 'index', result.report)
-  } catch (error) {
-    failedAt.set(site.id, Date.now())
-    check.error = error instanceof Error ? error.message : String(error)
-    throw error
-  } finally {
-    check.running = false
-  }
-}
+    if ('report' in result) recordHistory(site, result.report)
+    return result
+  },
+)
 
 async function collectPages(
   site: Site,
-  check: IndexCheck,
+  check: SiteCheck,
 ): Promise<IndexResult> {
   let pages = unfinished.get(site.id) ?? []
   while (true) {
@@ -121,15 +86,6 @@ export const getIndexHistory = (site: Site): IndexPoint[] =>
     .where(eq(indexHistory.siteId, site.id))
     .orderBy(indexHistory.day)
     .all()
-
-const DAY = 24 * 60 * 60 * 1000
-
-/** Once a week, or a day after a failure. */
-export function isIndexCheckDue(site: Site) {
-  if (Date.now() - (failedAt.get(site.id) ?? 0) < DAY) return false
-  const last = getIndexHistory(site).at(-1)
-  return !last || Date.now() - Date.parse(last.day) >= 7 * DAY
-}
 
 /** A post published during the check moves the others one place. */
 const withoutRepeats = (pages: IndexedPage[]) => [

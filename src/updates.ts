@@ -5,7 +5,7 @@ import { formatCount } from './format'
 import { updatablePlugins, updatableThemes } from './site-status'
 
 export const BACKUP =
-  'This app only puts the files of plugins and themes back by itself. For the rest you need a backup: make one on the Backup page first, or turn on "Back up before every update" there.'
+  'When an update breaks the site, this app puts the old files of that plugin, theme or WordPress back, but not the database. For that you need a backup: make one on the Backup page first, or turn on "Back up before every update" there.'
 
 /** What an update of everything on a site would change, in words. */
 export const describeUpdates = (status: SiteStatus) =>

@@ -44,13 +44,13 @@ function wpmc_register_search_console_routes() {
 }
 
 /**
- * Runs $work with the Search Console module of Site Kit, for the Google account
+ * Runs $work with a module of Site Kit, for the Google account
  * the current user connected there. Turns everything that goes wrong into a WP_Error.
  *
  * Site Kit's own REST route fails here: it picks the user on init, before
  * WordPress has checked the application password. So build its objects now.
  */
-function wpmc_with_site_kit( callable $work ) {
+function wpmc_with_site_kit( callable $work, $module = 'search-console' ) {
 	if ( ! defined( 'GOOGLESITEKIT_PLUGIN_MAIN_FILE' ) ) {
 		return new WP_Error( 'wpmc_no_site_kit', 'Site Kit by Google is not active on this site.', array( 'status' => 409 ) );
 	}
@@ -63,7 +63,7 @@ function wpmc_with_site_kit( callable $work ) {
 			return new WP_Error( 'wpmc_site_kit_disconnected', 'This WordPress user has not connected a Google account in Site Kit.', array( 'status' => 409 ) );
 		}
 		$modules = new Google\Site_Kit\Core\Modules\Modules( $context, $options, $user_options, $authentication );
-		return $work( $modules->get_module( 'search-console' ) );
+		return $work( $modules->get_module( $module ) );
 	} catch ( Throwable $error ) {
 		// These are internal classes of Site Kit, so an update may change them.
 		// Errors of Google itself come as JSON.

@@ -85,6 +85,9 @@ export const reports = sqliteTable(
         'merge-groups',
         'backup',
         'certificate',
+        'vulnerabilities',
+        'links',
+        'speed',
       ],
     }).notNull(),
     // Null is a result too: the site has no connector.

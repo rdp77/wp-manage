@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/card'
 import { ItemGroup } from '@/components/ui/item'
 import { Spinner } from '@/components/ui/spinner'
+import { VulnerabilityCard } from '@/components/vulnerability-card'
 import { formatTime } from '@/format'
 import { useMenuUpdate } from '@/installed-plugins'
 import { countUpdates, updatablePlugins, updatableThemes } from '@/site-status'
@@ -131,6 +132,8 @@ function UpdateList({ status }: { status: SiteStatus }) {
         </ErrorNote>
       )}
       <ErrorNote>{error}</ErrorNote>
+
+      <VulnerabilityCard key={site.id} site={site} status={status} />
 
       <Card>
         <CardHeader>

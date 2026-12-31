@@ -30,11 +30,11 @@ For daily use without dev mode, run `pnpm build && pnpm start` and open http://l
 
 [EMCP Tools](https://github.com/msrbuilds/elementor-mcp) also works, through the "Additional MCP" field.
 
-Search Console, SEO and Security need connector 1.2.0 or newer, Turnau and Shortsmith need 1.3.0, the index status and "Fix SEO" need 1.4.0, "Tidy up content" needs 1.5.0, the Elementor preview needs 1.6.0, and putting back an old plugin version needs 1.7.0, backups need 1.8.0, and themes, and turning a plugin that breaks the site off again, need 1.9.0. Update to 1.9.0 before you restore a backup: with older versions, a restore that is cut off at its very end can lose files. From 1.6.0 on, update the connector from the "Updates" page of the site, like any other plugin. To update an older one, download it again and upload it in wp-admin under Plugins > Add New > Upload Plugin, then choose "Replace current with uploaded".
+Search Console, SEO and Security need connector 1.2.0 or newer, Turnau and Shortsmith need 1.3.0, the index status and "Fix SEO" need 1.4.0, "Tidy up content" needs 1.5.0, the Elementor preview needs 1.6.0, and putting back an old plugin version needs 1.7.0, backups need 1.8.0, themes, and turning a plugin that breaks the site off again, need 1.9.0, and the page speed, and putting WordPress itself back, need 1.10.0. Update to 1.10.0 before you restore a backup: with older versions, a restore that is cut off at its very end can lose files. From 1.6.0 on, update the connector from the "Updates" page of the site, like any other plugin. To update an older one, download it again and upload it in wp-admin under Plugins > Add New > Upload Plugin, then choose "Replace current with uploaded".
 
 ## Dashboards
 
-- The main dashboard ("All sites") covers all sites: waiting updates, Google clicks, and the SEO and security score of each site. It also shows the last backup of each site, and warns when a backup failed or an SSL certificate ends within 14 days. It also has the Claude model setting.
+- The main dashboard ("All sites") covers all sites: waiting updates, Google clicks, and the SEO and security score of each site. It also shows the last backup of each site, and warns when a backup failed, an SSL certificate ends within 14 days, or an installed version has known security problems. When the app or this computer was off for more than an hour, it says so for a day. It also has the Claude model setting.
 - Each site has its own dashboard with its versions, Search Console and security data, and recent prompts. Click a site to open it. "Updates", "Prompt", "SEO", "Turnau", "Shortsmith", "Backup" and "Settings" are separate pages in the menu of the site.
 
 The main dashboard shows the stored results of the last check at once, and asks a site again only when they are older than 10 minutes. "Check again" asks all sites now.
@@ -51,13 +51,19 @@ After every update the app opens the home page and up to three other pages that 
 
 After an update that went well, "Back to ..." on the same page puts the old version back by hand, for 30 days.
 
-This needs connector 1.7.0. It restores the files of a plugin or theme, not the database, and never WordPress itself. The connector keeps the copies in a closed folder in `wp-content`. During an update it also places a small must-use plugin, `wp-manage-recovery.php`, which can undo the change when WordPress no longer loads, and removes itself within an hour.
+An update of WordPress itself is undone in the same way: before it, the connector copies the files of the present version, and afterwards those copies are deleted. When the app was closed during such an update, it looks at the site when it starts again, and puts the old version back only if the home page is broken. This needs connector 1.10.0, and room for a second copy of WordPress on the hosting. Without that room, WordPress is not updated.
+
+This needs connector 1.7.0 for plugins. It restores files, not the database, so nothing that visitors or authors added meanwhile is lost. The connector keeps the copies in a closed folder in `wp-content`. During an update it also places a small must-use plugin, `wp-manage-recovery.php`, which can undo the change when WordPress no longer loads, and removes itself within an hour.
 
 Updates run in the server of this app, so you can close the page, but not the app. When the app was closed anyway, the page says at which step.
 
 Only one update, backup or restore runs on a site at a time. Other sites can go on meanwhile, but only one backup or restore runs at once.
 
 You can also ask for updates in Prompt, for example "update WordPress and all plugins".
+
+### Known security problems
+
+Once a day, and after every update, the app looks up the installed versions of WordPress, plugins and themes in the free list of [wpvulnerability.net](https://www.wpvulnerability.net). The "Updates" page shows what it found, how serious it is, and whether an update solves it. That website gets the names of the plugins and themes and the WordPress version, but not the address of the site. Plugins that it does not know, such as custom ones, count as fine.
 
 ## Backups
 
@@ -67,7 +73,7 @@ The "Backup" page of a site makes a complete backup: WordPress, themes, plugins,
 - **Compression**: see the table. Images and videos hardly get smaller. Every backup is read back and checked, whatever the method, and backups of all methods stay restorable when you choose another one.
 - **Places**: `data/sites` on this computer (or `WP_MANAGE_SITE_BACKUP_DIR`), S3, or both. S3 also means services with the same API, such as Cloudflare R2 or MinIO.
 - **Maximum number**: after a good backup, the oldest ones above the limit are deleted, in each place by itself.
-- **Schedule**: every day or week, while the app runs.
+- **Schedule**: every day or week, while the app runs. A backup that was missed is made when the app starts again.
 - **Before every update**: off at first. When it is on, an update starts only after a good backup. One of less than an hour ago counts too. An update of the connector itself needs none.
 - **Encryption**: with a password of your own (AES-256-GCM, the key comes from scrypt). Encrypted files end in `.enc`.
 
@@ -102,6 +108,14 @@ The connector uses internal classes of Site Kit, because Site Kit's own API does
 "Check index" on the "SEO" page asks Google for every published page whether it is in the index, and why not. It takes about a second per page, and goes on when you close the page. Google allows 2,000 checks a day. A check that fails goes on where it stopped, and by itself only a day later. The last complete result stays visible until the new one is ready.
 
 While the app runs, it also checks every site once a week. The chart shows the result of every complete check.
+
+### Page speed
+
+"Measure speed" on the "SEO" page lets Google PageSpeed Insights open the home page and up to three other pages as a phone, and shows the score, the main numbers, and what helps most. It uses the Google connection of Site Kit, and needs connector 1.10.0. The app also does this once a week.
+
+### Broken links
+
+"Check links" reads all published posts and pages, at most 1,000, and opens every link and image in them once. It needs no plugin. Other websites often refuse programs, so a link to one counts as broken only when the page is gone (404 or 410) or the website no longer exists. Links to this computer or its network are left alone. The app also does this once a week.
 
 ## SEO with Rank Math
 

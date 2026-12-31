@@ -4,17 +4,23 @@ import { recordActivity } from './activity.ts'
 import { checkCertificate } from './certificate.ts'
 import { db } from './db.ts'
 import { findOutage } from './health.ts'
-import { checkAllPages, isIndexCheckDue } from './index-status.ts'
+import { beat } from './heartbeat.ts'
+import { indexCheck } from './index-status.ts'
+import { linkCheck } from './link-check.ts'
 import { readReport, saveReport } from './reports.ts'
 import { type Site, sites } from './schema.ts'
-import { undoInterruptedRestores } from './site-backup/restore.ts'
 import { backUpWhenDue } from './site-backup/schedule.ts'
+import { endInterruptedSessions } from './site-backup/session.ts'
+import { speedCheck } from './speed-check.ts'
 import { closeInterruptedJob } from './update-job.ts'
+import { checkVulnerabilitiesWhenDue } from './vulnerabilities.ts'
 
 const MINUTE = 60_000
 const UPTIME_EVERY = 5 * MINUTE
-const INDEX_EVERY = 60 * MINUTE
+const WEEKLY_CHECKS_EVERY = 60 * MINUTE
 const CERTIFICATE_EVERY = 12 * 60 * MINUTE
+/** Looks whether a day has passed. */
+const VULNERABILITIES_EVERY = 60 * MINUTE
 const BACKUP_EVERY = 15 * MINUTE
 const RETRY_AFTER = 20_000
 
@@ -50,10 +56,6 @@ export async function checkUptime(site: Site, retryAfter = RETRY_AFTER) {
   return !error
 }
 
-async function checkIndex(site: Site) {
-  if (isIndexCheckDue(site)) await checkAllPages(site)
-}
-
 type Check = (site: Site) => Promise<unknown>
 
 /** One failing site must not stop the checks of the others. */
@@ -82,11 +84,17 @@ async function repeatTogether(check: Check, every: number) {
 /** Checks all sites again and again while the app runs. */
 export function startMonitor() {
   closeInterruptedJob()
+  beat()
+  setInterval(beat, MINUTE)
   repeatTogether((site) => checkUptime(site), UPTIME_EVERY)
   repeatTogether(checkCertificate, CERTIFICATE_EVERY)
-  // Apart from the others: this takes minutes for a large site.
-  repeat(checkIndex, INDEX_EVERY)
-  undoInterruptedRestores()
-    .catch((error) => console.error('Could not undo a restore:', error))
+  repeat(checkVulnerabilitiesWhenDue, VULNERABILITIES_EVERY)
+  // Apart from the others: each of these takes minutes for a large site.
+  for (const check of [indexCheck, linkCheck, speedCheck])
+    repeat(async (site) => {
+      if (check.isDue(site)) await check.run(site)
+    }, WEEKLY_CHECKS_EVERY)
+  endInterruptedSessions()
+    .catch((error) => console.error('Could not end interrupted work:', error))
     .finally(() => repeat(backUpWhenDue, BACKUP_EVERY))
 }

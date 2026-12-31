@@ -36,6 +36,7 @@ const OVERVIEW_KINDS: Kind[] = [
   'uptime',
   'backup',
   'certificate',
+  'vulnerabilities',
 ]
 
 /** The latest results of every site, for the main dashboard. */

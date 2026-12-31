@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
 import { cn } from 'cn'
-import { GlobeIcon, PlusIcon } from 'lucide-react'
+import { ClockIcon, GlobeIcon, PlusIcon } from 'lucide-react'
 import { api } from '@/api'
 import { BackupCard } from '@/components/backup-card'
 import { ModelCard } from '@/components/model-card'
@@ -8,6 +8,7 @@ import { Page } from '@/components/page'
 import { RecentChats } from '@/components/recent-chats'
 import { SiteItem } from '@/components/site-item'
 import { Stat } from '@/components/stat'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
   Card,
@@ -27,11 +28,12 @@ import {
 } from '@/components/ui/empty'
 import { ItemGroup } from '@/components/ui/item'
 import { Spinner } from '@/components/ui/spinner'
-import { formatCount, formatNumber } from '@/format'
+import { formatCount, formatNumber, formatTime } from '@/format'
 import { type SiteSummary, useSiteSummaries } from '@/overview'
 import { countUpdates } from '@/site-status'
 import type {
   ClaudeSettings,
+  Closed,
   Overview,
   RecentChat,
   SiteView,
@@ -39,19 +41,20 @@ import type {
 
 export const Route = createFileRoute('/')({
   loader: async () => {
-    const [sites, overview, recent, claude] = await Promise.all([
+    const [sites, overview, recent, claude, closed] = await Promise.all([
       api<SiteView[]>('GET', '/sites'),
       api<Overview>('GET', '/overview'),
       api<RecentChat[]>('GET', '/recent-chats'),
       api<ClaudeSettings>('GET', '/claude'),
+      api<Closed | null>('GET', '/closed'),
     ])
-    return { sites, overview, recent, claude }
+    return { sites, overview, recent, claude, closed }
   },
   component: Dashboard,
 })
 
 function Dashboard() {
-  const { sites, overview, recent, claude } = Route.useLoaderData()
+  const { sites, overview, recent, claude, closed } = Route.useLoaderData()
   const router = useRouter()
   const { summaries, refreshing, refresh } = useSiteSummaries(sites, overview)
 
@@ -79,6 +82,17 @@ function Dashboard() {
         </Empty>
       ) : (
         <>
+          {closed && (
+            <Alert>
+              <ClockIcon />
+              <AlertTitle>WP Manage was off</AlertTitle>
+              <AlertDescription>
+                From {formatTime(closed.from)} to {formatTime(closed.to)}{' '}
+                nothing was checked or backed up. What is overdue runs now, one
+                site after the other.
+              </AlertDescription>
+            </Alert>
+          )}
           <Totals sites={sites} summaries={summaries} />
           <Card>
             <CardHeader>

@@ -18,6 +18,7 @@ import { getClaudeSettings, listModels, setModel } from './claude.ts'
 import * as connector from './connector.ts'
 import { connectorZip } from './connector-zip.ts'
 import { db } from './db.ts'
+import { readClosed } from './heartbeat.ts'
 import { body, findSite, HttpError } from './http.ts'
 import { withTools } from './mcp.ts'
 import { forgetReports, getOverview } from './reports.ts'
@@ -147,6 +148,8 @@ app.put('/api/claude', async (c) => {
 })
 
 app.get('/api/overview', (c) => c.json(getOverview()))
+
+app.get('/api/closed', (c) => c.json(readClosed()))
 
 app.get('/api/backup-job', (c) => c.json(getBackupJob()))
 

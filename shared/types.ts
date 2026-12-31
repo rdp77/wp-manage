@@ -94,19 +94,72 @@ export type IndexedPage = {
 export type IndexReport = { total: number; pages: IndexedPage[] }
 
 /** A check that runs, or how the last one ended. */
-export type IndexCheck = {
+export type SiteCheck = {
   running: boolean
   checked: number
-  /** Null until the site has answered. */
+  /** Null while that is unknown. */
   total: number | null
   missing: MissingForGoogle | null
   error: string | null
 }
 
-export type IndexStatus = {
-  report: IndexReport | null
-  check: IndexCheck | null
+/** The last complete report of a check, and the check that runs or ran last. */
+export type CheckResult<T> = {
+  report: T | null
+  checkedAt: string | null
+  check: SiteCheck | null
 }
+
+/** A link or image that does not work, and the pages that have it. */
+export type BrokenLink = { url: string; problem: string; pages: string[] }
+
+export type LinkReport = {
+  pages: number
+  links: number
+  broken: BrokenLink[]
+  /** The site has more pages than one check reads. */
+  isPartial: boolean
+}
+
+/** What Google PageSpeed Insights measured on a phone. */
+export type PageSpeed = {
+  /** From 0 to 100. */
+  score: number
+  largestPaintMs: number | null
+  blockedMs: number | null
+  layoutShift: number | null
+  advice: { title: string; detail: string; savedMs: number }[]
+}
+
+export type SpeedReport = {
+  pages: ({ url: string } & ({ speed: PageSpeed } | { error: string }))[]
+}
+
+/** A known security problem in the installed version of something. */
+export type SecurityIssue = {
+  title: string
+  link: string | null
+  severity: 'low' | 'medium' | 'high' | 'critical' | null
+  /** The first version without it. Null when that is unknown or does not exist. */
+  fixedIn: string | null
+}
+
+export type VulnerableItem = {
+  /** As in an update: "core", "plugin:<file>" or "theme:<slug>". */
+  key: string
+  name: string
+  version: string
+  issues: SecurityIssue[]
+}
+
+export type VulnerabilityReport = {
+  items: VulnerableItem[]
+  /** Names of what could not be looked up. */
+  unchecked: string[]
+}
+
+/** When this app did not run, so nothing was checked. */
+export type Closed = { from: string; to: string }
 
 /** `day` is a date such as "2026-12-30". */
 export type IndexPoint = { day: string; indexed: number; total: number }
@@ -319,6 +372,7 @@ export type Overview = Record<
     uptime?: Stored<Uptime>
     certificate?: Stored<Certificate>
     backup?: Stored<BackupStatus>
+    vulnerabilities?: Stored<VulnerabilityReport>
   }
 >
 

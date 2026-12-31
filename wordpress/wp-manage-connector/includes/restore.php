@@ -24,6 +24,15 @@ function wpmc_register_restore_route() {
 			),
 		)
 	);
+	register_rest_route(
+		WPMC_NAMESPACE,
+		'/keep-core',
+		array(
+			'methods'             => 'POST',
+			'callback'            => 'wpmc_keep_core',
+			'permission_callback' => 'wpmc_can_backup',
+		)
+	);
 }
 
 function wpmc_start_restore( WP_REST_Request $request ) {
@@ -33,9 +42,41 @@ function wpmc_start_restore( WP_REST_Request $request ) {
 	if ( ! $problem && $wpdb->prefix !== $request['prefix'] ) {
 		$problem = sprintf( 'The table prefix of this site is "%1$s", and that of the backup is "%2$s". Set $table_prefix to "%2$s" in wp-config.php first.', $wpdb->prefix, $request['prefix'] );
 	}
-	if ( $problem ) {
-		return new WP_Error( 'wpmc_backup_unsupported', $problem, array( 'status' => 409 ) );
+	return $problem ? new WP_Error( 'wpmc_backup_unsupported', $problem, array( 'status' => 409 ) ) : wpmc_place_agent();
+}
+
+/**
+ * Lets restore/agent.php keep a copy of WordPress itself, before an update of it. Afterwards
+ * the agent can put the copy back even when the new WordPress does not load.
+ */
+function wpmc_keep_core() {
+	wpmc_load_admin_files();
+	$problem = wpmc_backup_problem();
+	return $problem ? new WP_Error( 'wpmc_backup_unsupported', $problem, array( 'status' => 409 ) ) : wpmc_place_agent( wpmc_core_files() );
+}
+
+/** The files that an update of WordPress replaces, as paths below its folder. */
+function wpmc_core_files() {
+	$files = array();
+	foreach ( scandir( ABSPATH ) as $name ) {
+		if ( is_file( ABSPATH . $name ) && 'wp-config.php' !== $name && preg_match( '/^(index|xmlrpc|wp-[a-z-]+)\.php$|^(license\.txt|readme\.html)$/', $name ) ) {
+			$files[] = $name;
+		}
 	}
+	foreach ( array( 'wp-admin', 'wp-includes' ) as $folder ) {
+		$found = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( ABSPATH . $folder, FilesystemIterator::SKIP_DOTS ) );
+		foreach ( $found as $file ) {
+			if ( $file->isFile() ) {
+				$files[] = $folder . '/' . str_replace( '\\', '/', $found->getSubPathname() );
+			}
+		}
+	}
+	return $files;
+}
+
+/** Puts the agent on the site, and returns how to reach it. `$keep` are files it will copy. */
+function wpmc_place_agent( $keep = array() ) {
+	global $wpdb;
 	$ready = wpmc_check_filesystem();
 	if ( is_wp_error( $ready ) ) {
 		return $ready;
@@ -73,6 +114,7 @@ function wpmc_start_restore( WP_REST_Request $request ) {
 	$made = wp_mkdir_p( $folder )
 		&& file_put_contents( $folder . '/.htaccess', "<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\nDeny from all\n</IfModule>\n" )
 		&& file_put_contents( $folder . '/index.php', "<?php\n" )
+		&& file_put_contents( $folder . '/plan.json', wp_json_encode( array( 'put' => $keep, 'remove' => array(), 'tables' => array() ) ) )
 		&& file_put_contents( $folder . '/state.php', "<?php exit; ?>\n" . wp_json_encode( $state ) )
 		&& copy( dirname( WPMC_FILE ) . '/restore/agent.php', $folder . '/agent.php' )
 		&& file_put_contents( ABSPATH . $script, "<?php\n// Temporary file of WP Manage Connector for a restore.\nrequire __DIR__ . '/wp-content/wpmc-restore-$id/agent.php';\n" );
@@ -87,6 +129,7 @@ function wpmc_start_restore( WP_REST_Request $request ) {
 		'key'       => $key,
 		// Leaves room for the other fields of the request.
 		'maxUpload' => (int) ( wp_max_upload_size() * 0.9 ),
+		'keptBytes' => array_sum( array_map( static fn( $path ) => (int) filesize( ABSPATH . $path ), $keep ) ),
 		'freeSpace' => function_exists( 'disk_free_space' ) ? @disk_free_space( ABSPATH ) : null, // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
 	);
 }

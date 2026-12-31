@@ -1,5 +1,6 @@
 import { type Change, runChecked } from './checked-change.ts'
 import * as connector from './connector.ts'
+import { prepareCoreRollback } from './core-rollback.ts'
 import { findWorkingPages } from './health.ts'
 import {
   type Extension,
@@ -30,6 +31,7 @@ export const extensionUpdate = (
 
 export const coreUpdate = (site: Site): Change => ({
   name: 'WordPress',
+  prepare: () => prepareCoreRollback(site),
   run: () => connector.updateCore(site),
 })
 

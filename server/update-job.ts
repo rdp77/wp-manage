@@ -15,6 +15,7 @@ import { readSetting, writeSetting } from './settings.ts'
 import { backUpBeforeUpdate } from './site-backup/before-update.ts'
 import { lockSites } from './site-lock.ts'
 import { coreUpdate, extensionUpdate } from './updates.ts'
+import { checkVulnerabilities } from './vulnerabilities.ts'
 import { WordPressError } from './wordpress.ts'
 
 type Options = {
@@ -151,7 +152,12 @@ async function updateSite(
       if (!failure.recovered) throw failure
       undone = true
     }
-    failures.push(`${update.change.name}: ${errorText(failure)}`)
+    // An error about a broken site names the update already.
+    failures.push(
+      failure instanceof SiteBrokenError
+        ? failure.message
+        : `${update.change.name}: ${errorText(failure)}`,
+    )
   }
   const report = failures.join(' ')
   if (undone) throw new SiteBrokenError(report, true)
@@ -176,7 +182,13 @@ async function runJob(sites: Site[], items: UpdateItem[], options: Options) {
       remember()
       await connector
         .getStatus(site)
-        .then((status) => saveReport(site, 'status', status))
+        .then((status) => {
+          saveReport(site, 'status', status)
+          // Not awaited: another website answers this, and the update is done.
+          checkVulnerabilities(site, status).catch((error) =>
+            console.warn(`No security check of ${site.url}:`, error.message),
+          )
+        })
         .catch((error) =>
           console.warn(`No new status of ${site.url}:`, error.message),
         )

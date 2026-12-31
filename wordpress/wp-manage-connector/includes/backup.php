@@ -263,19 +263,81 @@ function wpmc_table_structure( $table ) {
 	);
 }
 
+function wpmc_is_binary( $type ) {
+	return (bool) preg_match( '/binary|blob|geometry|point|linestring|polygon|collection|^vector/i', $type );
+}
+
+/**
+ * The columns of a key that gives every row its own place, or none. Left out are types
+ * whose order differs from how the database compares them with a value, such as enum.
+ */
+function wpmc_table_key( $table, $types ) {
+	global $wpdb;
+	$keys = array();
+	// phpcs:ignore WordPress.DB
+	foreach ( $wpdb->get_results( 'SHOW INDEX FROM ' . wpmc_quote_name( $table ), ARRAY_A ) as $part ) {
+		if ( ! $part['Non_unique'] ) {
+			$keys[ $part['Key_name'] ][ (int) $part['Seq_in_index'] ] = 'YES' === $part['Null'] ? null : $part['Column_name'];
+		}
+	}
+	// The primary key comes first in the list.
+	foreach ( $keys as $columns ) {
+		ksort( $columns );
+		$usable = array_filter(
+			$columns,
+			static function ( $name ) use ( $types ) {
+				return isset( $types[ $name ] ) && preg_match( '/^(tiny|small|medium|big)?int|^(decimal|date|time|year)\b|^datetime|char|binary/i', $types[ $name ] );
+			}
+		);
+		if ( count( $usable ) === count( $columns ) ) {
+			return array_values( $columns );
+		}
+	}
+	return array();
+}
+
+/** The condition for the rows after a place, which is a list of values in hexadecimal. */
+function wpmc_rows_after( $keys, $types, $after ) {
+	$place = json_decode( $after, true );
+	if ( ! is_array( $place ) || count( $place ) !== count( $keys ) ) {
+		return new WP_Error( 'wpmc_bad_place', 'Unknown place in the table.', array( 'status' => 400 ) );
+	}
+	$same   = array();
+	$any_of  = array();
+	$first  = '';
+	foreach ( $keys as $index => $key ) {
+		$value  = wpmc_key_value( $types[ $key ], (string) hex2bin( $place[ $index ] ) );
+		$name   = wpmc_quote_name( $key );
+		$first  = $first ? $first : "$name >= $value";
+		$any_of[] = implode( ' AND ', array_merge( $same, array( "$name > $value" ) ) );
+		$same[]  = "$name = $value";
+	}
+	// The first condition is not needed, but lets the database use the index.
+	return " WHERE $first AND ((" . implode( ') OR (', $any_of ) . '))';
+}
+
+function wpmc_key_value( $type, $value ) {
+	if ( preg_match( '/int|^decimal|^year/i', $type ) ) {
+		// In quotes the database would compare rounded numbers.
+		return preg_match( '/^-?\d+(\.\d+)?$/', $value ) ? $value : '0';
+	}
+	if ( wpmc_is_binary( $type ) && '' !== $value ) {
+		return '0x' . bin2hex( $value );
+	}
+	return "'" . mysqli_real_escape_string( $GLOBALS['wpdb']->dbh, $value ) . "'"; // phpcs:ignore WordPress.DB.RestrictedFunctions
+}
+
 function wpmc_table_rows( $table, $after ) {
 	global $wpdb;
 	// phpcs:ignore WordPress.DB
 	$columns = $wpdb->get_results( 'SHOW COLUMNS FROM ' . wpmc_quote_name( $table ), ARRAY_A );
-	$keys    = array();
+	$types   = array_column( $columns, 'Type', 'Field' );
+	$keys    = wpmc_table_key( $table, $types );
 	$binary  = array();
 	$names   = array();
 	$selects = array();
 	$bits    = array();
 	foreach ( $columns as $column ) {
-		if ( 'PRI' === $column['Key'] ) {
-			$keys[] = $column;
-		}
 		// The database computes these itself.
 		if ( preg_match( '/\b(VIRTUAL|STORED|PERSISTENT) GENERATED\b/i', $column['Extra'] ) ) {
 			continue;
@@ -285,7 +347,7 @@ function wpmc_table_rows( $table, $after ) {
 		// As numbers: MySQL would shorten a float, and send bits in a way that depends on PHP.
 		$selects[] = preg_match( '/^(bit|float)/i', $column['Type'] ) ? $name . ' + 0' : $name;
 		$bits[]    = 0 === stripos( $column['Type'], 'bit' );
-		$binary[]  = (bool) preg_match( '/binary|blob|geometry|point|linestring|polygon|collection|^vector/i', $column['Type'] );
+		$binary[]  = wpmc_is_binary( $column['Type'] );
 	}
 	// About as many rows as fit in one answer.
 	// phpcs:ignore WordPress.DB
@@ -293,15 +355,17 @@ function wpmc_table_rows( $table, $after ) {
 	$limit   = max( 100, min( 20000, (int) ( WPMC_BACKUP_BYTES / max( 1, $average ) ) ) );
 	$list    = implode( ', ', $names );
 	$query   = 'SELECT ' . implode( ', ', $selects );
-	$numeric = 1 === count( $keys ) && preg_match( '/int/i', $keys[0]['Type'] );
-	$order   = $keys ? ' ORDER BY ' . implode( ', ', array_map( 'wpmc_quote_name', array_column( $keys, 'Field' ) ) ) : '';
-	if ( $numeric ) {
-		// Stays quick in large tables, and is not confused by rows that are added meanwhile.
-		$key    = wpmc_quote_name( $keys[0]['Field'] );
-		$where  = null === $after ? '' : ' WHERE ' . $key . ' > ' . ( preg_match( '/^-?\d+$/', $after ) ? $after : '0' );
-		$query .= ", $key FROM " . wpmc_quote_name( $table ) . $where . $order . ' LIMIT ' . $limit;
+	$from    = ' FROM ' . wpmc_quote_name( $table );
+	if ( $keys ) {
+		// Goes on after the last row, so rows that come or go meanwhile move no others.
+		$order  = implode( ', ', array_map( 'wpmc_quote_name', $keys ) );
+		$where  = null === $after ? '' : wpmc_rows_after( $keys, $types, $after );
+		if ( is_wp_error( $where ) ) {
+			return $where;
+		}
+		$query .= ', ' . $order . $from . $where . ' ORDER BY ' . $order . ' LIMIT ' . $limit;
 	} else {
-		$query .= ', NULL FROM ' . wpmc_quote_name( $table ) . $order . ' LIMIT ' . (int) $after . ', ' . $limit;
+		$query .= $from . ' LIMIT ' . (int) $after . ', ' . $limit;
 	}
 
 	// Unbuffered: reads only until the size limit.
@@ -318,7 +382,7 @@ function wpmc_table_rows( $table, $after ) {
 	$next     = null;
 	$deadline = microtime( true ) + WPMC_BACKUP_SECONDS;
 	while ( $row = mysqli_fetch_row( $result ) ) {
-		$key    = array_pop( $row );
+		$last   = $keys ? array_splice( $row, -count( $keys ) ) : array();
 		$values = array();
 		foreach ( $row as $index => $value ) {
 			if ( null === $value ) {
@@ -339,7 +403,7 @@ function wpmc_table_rows( $table, $after ) {
 			$line = '';
 		}
 		if ( $rows === $limit || strlen( $sql ) + strlen( $line ) >= WPMC_BACKUP_BYTES || microtime( true ) > $deadline ) {
-			$next = $numeric ? $key : (string) ( (int) $after + $rows );
+			$next = $keys ? wp_json_encode( array_map( 'bin2hex', $last ) ) : (string) ( (int) $after + $rows );
 			break;
 		}
 	}

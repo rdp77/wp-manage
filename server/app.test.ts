@@ -13,14 +13,17 @@ import type {
   Activity,
   BackupStatus,
   ChatView,
-  IndexStatus,
+  CheckResult,
+  IndexReport,
   MergeOverview,
   Overview,
   PagePreview,
   RestoreResult,
   RunEvent,
   SiteStatus,
+  Stored,
   UpdateJob,
+  VulnerabilityReport,
 } from '../shared/types.ts'
 
 // Runs the real Claude Code, with an empty configuration and a fake model.
@@ -43,7 +46,7 @@ const { addShortsmithJob, getShortsmith, getTurnau } = await import(
 )
 const { connectorVersion } = await import('./connector-zip.ts')
 const { db } = await import('./db.ts')
-const { checkAllPages, isIndexCheckDue } = await import('./index-status.ts')
+const { indexCheck } = await import('./index-status.ts')
 const { closeInterruptedJob, getUpdateJob, startUpdates } = await import(
   './update-job.ts'
 )
@@ -53,9 +56,22 @@ const { saveReport } = await import('./reports.ts')
 const { writeSetting } = await import('./settings.ts')
 const { setPluginActive } = await import('./updates.ts')
 const { lockSites } = await import('./site-lock.ts')
+const { endInterruptedSessions, sessionKey, storeSession } = await import(
+  './site-backup/session.ts'
+)
 const schema = await import('./schema.ts')
 const { indexHistory, sites } = schema
 const { siteInput } = await import('./site-input.ts')
+
+const realFetch = globalThis.fetch
+/** Known security problems of the plugins, by slug. The real source is another website. */
+let problems: Record<string, unknown[]> = {}
+globalThis.fetch = async (input, init) => {
+  const url = new URL(input instanceof Request ? input.url : input)
+  if (url.host !== 'www.wpvulnerability.net') return realFetch(input, init)
+  const vulnerability = problems[url.pathname.split('/')[2]] ?? null
+  return Response.json({ error: 0, data: { vulnerability } })
+}
 
 const readText = async (request: IncomingMessage) => {
   let text = ''
@@ -85,6 +101,7 @@ let updated: string[] = []
 let homeStatus = 200
 let canRestore = false
 let editorStuck = false
+let coreBreaks = false
 type Answer = { data: unknown; status?: number }
 
 const day = (date: string, clicks: number, position: number) => ({
@@ -133,8 +150,16 @@ const routes: Record<string, (message: unknown, url: URL) => Answer> = {
     sentConnector = message
     return { data: { version: '1' } }
   },
+  '/wp-manage/v1/keep-core': () =>
+    canRestore
+      ? { data: { url: `${wordpressUrl}/agent`, key: 'k', keptBytes: 1 } }
+      : routes['/wp-manage/v1/prepare-rollback'](
+          null,
+          new URL('http://a.test'),
+        ),
   '/wp-manage/v1/update-core': () => {
     toolCalls.push('update-core')
+    if (coreBreaks) homeStatus = 500
     return { data: { version: '7.3' } }
   },
   '/wp-manage/v1/upgrade-database': () => {
@@ -285,6 +310,13 @@ const wordpress = createServer(async (request, response) => {
     assert.equal(await readText(request), 'wpmc_recovery_key=recovery-key')
     homeStatus = 200
     return response.end(JSON.stringify({ version: '1' }))
+  }
+  if (url.pathname === '/agent') {
+    const [, action] =
+      (await readText(request)).match(/name="action"\s+(\w+)/) ?? []
+    toolCalls.push(`agent ${action}`)
+    if (action === 'swap') homeStatus = 200
+    return response.end(JSON.stringify({ cursor: null, login: true }))
   }
   const message = await readJson(request)
   const [site, path] = url.pathname.split('/wp-json')
@@ -646,13 +678,15 @@ test('the latest results are kept for the main dashboard', async () => {
 
 test('the index check runs by itself and replaces the result at the end', async () => {
   const path = `/api/sites/${siteId}`
-  const started = await call(`${path}/index-check`, {})
-  const first = (await started.json()) as IndexStatus
+  const started = await call(`${path}/checks/index`, {})
+  const first = (await started.json()) as CheckResult<IndexReport>
   assert.deepEqual([first.check?.running, first.report], [true, null])
   let status = first
   while (status.check?.running) {
     await sleep(20)
-    status = (await (await call(`${path}/index-status`)).json()) as IndexStatus
+    status = (await (
+      await call(`${path}/checks/index`)
+    ).json()) as CheckResult<IndexReport>
   }
   assert.equal(status.check?.error, null)
   assert.equal(status.report?.pages.length, 7)
@@ -741,6 +775,98 @@ test('themes are updated after plugins, and one update can be chosen', async () 
   assert.match(String((await finish('theme:gone'))[1]), /not available/)
   installed = []
   themes = []
+})
+
+test('the old WordPress comes back when the new one breaks the site', async () => {
+  const [site] = db.select().from(sites).all()
+  const finish = async () => {
+    newCore = '7.3'
+    toolCalls.length = 0
+    const job = startUpdates([site], { only: 'core', retryAfter: 0 })
+    while (!job.finishedAt) await sleep(20)
+    newCore = null
+    return job.items[0].error
+  }
+  canRestore = true
+  assert.equal(await finish(), null)
+  const agent = () => toolCalls.filter((name) => name.startsWith('agent'))
+  assert.deepEqual(agent(), ['agent keep', 'agent commit'])
+
+  coreBreaks = true
+  assert.match(
+    String(await finish()),
+    /WordPress broke the site.*The old WordPress is back and the site works again/,
+  )
+  assert.deepEqual(agent(), [
+    'agent keep',
+    'agent swap',
+    'agent wake',
+    'agent commit',
+  ])
+  assert.equal(homeStatus, 200)
+
+  canRestore = false
+  assert.match(String(await finish()), /broke the site.*Repair it/)
+  coreBreaks = false
+  homeStatus = 200
+})
+
+test('an interrupted WordPress update is only undone on a broken site', async () => {
+  const end = async (session: object) => {
+    toolCalls.length = 0
+    storeSession(sessionKey(siteId), {
+      url: `${wordpressUrl}/agent`,
+      key: 'k',
+      ...session,
+    })
+    await endInterruptedSessions()
+    return toolCalls.map((name) => name.replace('agent ', ''))
+  }
+  assert.deepEqual(await end({ core: 'kept' }), ['hash', 'commit'])
+  const undone = ['hash', 'swap', 'wake', 'commit']
+  assert.deepEqual(await end({ core: 'returning' }), undone)
+  assert.deepEqual(await end({ isDone: true }), ['commit'])
+  assert.deepEqual(await end({}), ['rollback', 'wake', 'commit'])
+})
+
+test('known security problems of the installed version are found', async () => {
+  const problem = (max_version: string, name = 'Hole') => ({
+    operator: { max_version, max_operator: 'lt' },
+    source: [
+      { name: 'CVE-2026-1', link: 'https://cve.test' },
+      { name, link: 'https://list.test' },
+    ],
+    impact: { cvss: { severity: 'h' } },
+  })
+  const plugin = (slug: string, version: string) => ({
+    file: `${slug}/${slug}.php`,
+    name: slug,
+    version,
+  })
+  problems = { holes: [problem('1.10.0'), problem('1.9.0')] }
+  installed = [plugin('holes', '1.9.2'), plugin('fine', '1')]
+  const path = `/api/sites/${siteId}/vulnerabilities`
+  const response = await call(path, {})
+  const { data } = (await response.json()) as Stored<VulnerabilityReport>
+  const issue = {
+    title: 'Hole',
+    link: 'https://list.test',
+    severity: 'high',
+    fixedIn: '1.10.0',
+  }
+  assert.deepEqual(data, {
+    items: [
+      {
+        key: 'plugin:holes/holes.php',
+        name: 'holes',
+        version: '1.9.2',
+        issues: [issue],
+      },
+    ],
+    unchecked: [],
+  })
+  problems = {}
+  installed = []
 })
 
 test('nothing is updated when the backup before it fails', async () => {
@@ -879,10 +1005,11 @@ test('the app offers and installs updates of its own connector', async () => {
 test('a complete index check adds one point a day to the chart', async () => {
   const [site] = db.select().from(sites).all()
   db.delete(indexHistory).run()
-  assert.equal(isIndexCheckDue(site), true)
-  await checkAllPages(site)
-  await checkAllPages(site)
-  assert.equal(isIndexCheckDue(site), false)
+  db.delete(schema.reports).run()
+  assert.equal(indexCheck.isDue(site), true)
+  await indexCheck.run(site)
+  await indexCheck.run(site)
+  assert.equal(indexCheck.isDue(site), false)
   const response = await call(`/api/sites/${siteId}/index-history`)
   const day = new Date().toISOString().slice(0, 10)
   assert.deepEqual(await response.json(), [{ day, indexed: 1, total: 7 }])
@@ -891,13 +1018,17 @@ test('a complete index check adds one point a day to the chart', async () => {
 test('an index check that failed goes on where it stopped, a day later', async () => {
   const [site] = db.select().from(sites).all()
   db.delete(indexHistory).run()
+  db.delete(schema.reports).run()
   indexFails = true
-  await assert.rejects(checkAllPages(site), /Quota/)
-  assert.equal(isIndexCheckDue(site), false)
+  await assert.rejects(indexCheck.run(site), /Quota/)
+  assert.equal(indexCheck.isDue(site), false)
   indexFails = false
-  await checkAllPages(site)
-  const status = await call(`/api/sites/${siteId}/index-status`)
-  assert.equal(((await status.json()) as IndexStatus).report?.pages.length, 7)
+  await indexCheck.run(site)
+  const status = await call(`/api/sites/${siteId}/checks/index`)
+  assert.equal(
+    ((await status.json()) as CheckResult<IndexReport>).report?.pages.length,
+    7,
+  )
 })
 
 test('a preview shows the page, and only from the site itself', async () => {

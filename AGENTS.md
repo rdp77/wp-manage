@@ -60,6 +60,7 @@ These rules apply to every change. When two rules conflict, choose the simpler c
 | Following a prompt run                        | `useChatRun` in `src/chat-run.ts`                        |
 | Plugin or theme with its updates              | `UpdatableItem` in `updatable-item.tsx`                  |
 | What the background checks found wrong        | `SiteWarnings` in `site-warnings.tsx`                    |
+| Check of a whole site that takes minutes      | `SiteCheckCard` in `site-check-card.tsx`                 |
 | Report of a plugin                            | `ReportCard` in `report-card.tsx`                        |
 | 7-Zip or zpaq is not installed                | `MissingPrograms` in `missing-programs.tsx`              |
 | Plugin that is inactive or not installed      | `MissingPlugin` in `missing-plugin.tsx`                  |
@@ -85,6 +86,8 @@ These rules apply to every change. When two rules conflict, choose the simpler c
 - `server/site-backup`: backups of sites. `create.ts` makes one, `restore.ts` puts one back, `archive.ts` is the file format, `store.ts` the places and the limit, `job.ts` the one that runs, `programs.ts` whether 7-Zip and zpaq are installed, `encryption.ts` the password, `before-update.ts` the backup before an update. `server/backup.ts` is only the database of this app.
 - `server/site-lock.ts`: only one update, backup or restore of a site at a time.
 - `restore/agent.php` in the connector restores without WordPress. Every action must survive being repeated or cut off, and after `commit` has begun nothing may be undone. `server/restore-agent.test.ts` tests it with a real database. Test changes by stopping the app during the swap, and compare files and tables with the state before.
+- `server/site-backup/session.ts`: the restore script on a site, from start to clean-up, also after the app was closed. `core-rollback.ts` uses it to put WordPress itself back.
+- `server/site-check.ts`: a weekly check with a stored report. `index-status.ts`, `link-check.ts` and `speed-check.ts` use it. `vulnerabilities.ts`: known security problems. `heartbeat.ts`: when the app was off.
 - `server/merge.ts`: proposals to merge similar posts.
 - `server/backup.ts`: backup and restore of the database. List a new table in `TABLES`.
 - `server/elementor.ts`: calls to Elementor MCP, and the Atomic Editor.

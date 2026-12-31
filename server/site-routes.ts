@@ -6,11 +6,8 @@ import * as connector from './connector.ts'
 import * as contentPlugins from './content-plugins.ts'
 import { getAtomicEditor, setAtomicEditor } from './elementor.ts'
 import { body, findSite, HttpError } from './http.ts'
-import {
-  checkAllPages,
-  getIndexHistory,
-  getIndexStatus,
-} from './index-status.ts'
+import { getIndexHistory, indexCheck } from './index-status.ts'
+import { linkCheck } from './link-check.ts'
 import {
   getMergeOverview,
   mergeInput,
@@ -19,7 +16,7 @@ import {
   suggestMerges,
 } from './merge.ts'
 import { getPreview } from './preview.ts'
-import { saveReport } from './reports.ts'
+import { readReport, saveReport } from './reports.ts'
 import { getSearchReport } from './search-console.ts'
 import {
   getSeoPosts,
@@ -30,8 +27,9 @@ import {
 import { startBackup, startRestore } from './site-backup/job.ts'
 import { listBackups, removeBackup } from './site-backup/store.ts'
 import { assertSiteFree } from './site-lock.ts'
-
+import { speedCheck } from './speed-check.ts'
 import { restoreExtension, setPluginActive } from './updates.ts'
+import { checkVulnerabilities } from './vulnerabilities.ts'
 
 /** What the app reads from a site and changes on it, below /api/sites/:siteId. */
 export const siteRoutes = new Hono()
@@ -140,17 +138,39 @@ siteRoutes.post('/plugin-auto-update', async (c) => {
   return c.json({})
 })
 
-siteRoutes.get('/index-status', (c) => c.json(getIndexStatus(findSite(c))))
-
 siteRoutes.get('/index-history', (c) => c.json(getIndexHistory(findSite(c))))
 
-siteRoutes.post('/index-check', (c) => {
+const checks = { index: indexCheck, links: linkCheck, speed: speedCheck }
+
+function findCheck(name: string) {
+  if (!Object.hasOwn(checks, name)) throw new HttpError(404, 'Unknown check.')
+  return checks[name as keyof typeof checks]
+}
+
+siteRoutes.get('/checks/:name', (c) =>
+  c.json(findCheck(c.req.param('name')).status(findSite(c))),
+)
+
+siteRoutes.post('/checks/:name', (c) => {
   const site = findSite(c)
+  const check = findCheck(c.req.param('name'))
   // Goes on without the browser. The status tells how it ends.
-  checkAllPages(site).catch((error) =>
-    console.warn(`Index check of ${site.url} failed:`, error.message),
-  )
-  return c.json(getIndexStatus(site))
+  check
+    .run(site)
+    .catch((error) =>
+      console.warn(`A check of ${site.url} failed:`, error.message),
+    )
+  return c.json(check.status(site))
+})
+
+siteRoutes.get('/vulnerabilities', (c) =>
+  c.json(readReport(findSite(c), 'vulnerabilities') ?? null),
+)
+
+siteRoutes.post('/vulnerabilities', async (c) => {
+  const site = findSite(c)
+  await checkVulnerabilities(site)
+  return c.json(readReport(site, 'vulnerabilities') ?? null)
 })
 
 siteRoutes.get('/seo-posts', async (c) =>

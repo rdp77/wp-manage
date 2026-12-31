@@ -184,6 +184,31 @@ test('a restore that stops halfway can be undone', options, async () => {
   assert.deepEqual(await look(), NOW)
 })
 
+test(
+  'kept files come back after an update replaced them',
+  options,
+  async () => {
+    rmSync(join(folder, 'new'), { recursive: true })
+    const plan = {
+      put: names.map((name) => `wp-content/plugins/p/${name}`),
+      remove: [],
+      tables: [],
+    }
+    writeFileSync(join(folder, 'plan.json'), JSON.stringify(plan))
+    const agent = connect()
+    const { cursor } = await agent.call<{ cursor: number | null }>('keep')
+    assert.notEqual(cursor, null, 'the first request must not do everything')
+    await agent.finish('keep')
+    for (const name of names) writeFileSync(join(plugin, name), 'updated')
+    rmSync(join(plugin, names[0]))
+    await agent.finish('swap')
+    assert.deepEqual(await look(), NOW)
+    await agent.finish('commit')
+    assert.deepEqual(await look(), NOW)
+    assert.equal(existsSync(folder), false)
+  },
+)
+
 test('undoing during the clean-up loses no files', options, async () => {
   const agent = connect()
   await agent.finish('swap')

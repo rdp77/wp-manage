@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import * as connector from './connector.ts'
 import * as contentPlugins from './content-plugins.ts'
-import { getIndexReport } from './index-status.ts'
+import { indexCheck } from './index-status.ts'
 import type { SiteTool } from './mcp.ts'
 import type { Site } from './schema.ts'
 import { coreUpdate, extensionUpdate, updateNow } from './updates.ts'
@@ -105,7 +105,7 @@ export const appTools = (site: Site): [string, SiteTool][] => [
     'wp-manage-index-status',
     'Reads the last check of which pages Google has indexed, and its reason for the others. null means it never ran: the user starts it on the dashboard of the site.',
     z.object({}),
-    async () => getIndexReport(site),
+    async () => indexCheck.report(site)?.data ?? null,
   ),
   tool(
     'wp-manage-save-seo',

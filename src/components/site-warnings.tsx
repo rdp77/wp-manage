@@ -1,5 +1,6 @@
 import { formatCount, formatTime } from '@/format'
 import type { SiteSummary } from '@/overview'
+import { openProblems } from '@/site-status'
 
 const DAY = 24 * 60 * 60 * 1000
 /** Most hosts renew a certificate 30 days before its end, so by then something is wrong. */
@@ -14,14 +15,25 @@ function certificateWarning(expiresAt: string) {
 
 /** What the checks in the background found wrong with a site. */
 export function SiteWarnings({
-  summary: { uptime, certificate, backup },
+  summary: { status, uptime, certificate, backup, vulnerabilities },
 }: {
-  summary: Pick<SiteSummary, 'uptime' | 'certificate' | 'backup'>
+  summary: Pick<
+    SiteSummary,
+    'status' | 'uptime' | 'certificate' | 'backup' | 'vulnerabilities'
+  >
 }) {
+  const vulnerable = vulnerabilities
+    ? openProblems(
+        vulnerabilities.data,
+        status && 'data' in status ? status.data : null,
+      )
+    : []
   const warnings = [
     uptime?.data.error &&
       `Down since ${formatTime(uptime.data.since)}: ${uptime.data.error}.`,
     certificate && certificateWarning(certificate.data.expiresAt),
+    vulnerable.length > 0 &&
+      `Known security problems in ${vulnerable.map(({ name, version }) => `${name} ${version}`).join(', ')}. See "Updates" of this site.`,
     backup?.data.error && `The last backup failed. ${backup.data.error}`,
   ].filter((text) => typeof text === 'string')
   return warnings.map((text) => (

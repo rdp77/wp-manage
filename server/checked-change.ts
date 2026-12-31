@@ -22,6 +22,8 @@ export type Undo = {
   result: string
   /** What else the user should know then. */
   note?: string
+  /** Deletes what was kept for it, when the change is judged. */
+  finish?: () => Promise<unknown>
 }
 
 export type Change<T = unknown> = {
@@ -38,6 +40,23 @@ export async function runChecked<T>(
   retryAfter = RETRY_AFTER,
 ): Promise<T> {
   const undo = (await prepare?.()) ?? null
+  try {
+    return await runWithUndo(name, run, undo, pages, retryAfter)
+  } finally {
+    // Failing here changes nothing for visitors. The next start of the app tries it again.
+    await undo?.finish?.().catch((error) => {
+      console.warn(`Leftovers of ${name} are still on the site:`, error.message)
+    })
+  }
+}
+
+async function runWithUndo<T>(
+  name: string,
+  run: () => Promise<T>,
+  undo: Undo | null,
+  pages: string[],
+  retryAfter: number,
+) {
   // A change that failed can break the site too, so check before reporting either.
   const [outcome] = await Promise.allSettled([run()])
   const broken = await findBrokenPage(pages, retryAfter)
