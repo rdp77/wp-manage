@@ -1,7 +1,7 @@
 import { api, useAction, usePolling } from '@/api'
 import { ActionMenu, type MenuAction } from '@/components/action-menu'
 import { Details } from '@/components/details'
-import { ButtonLink } from '@/components/links'
+import { ButtonLink, TextLink } from '@/components/links'
 import { ConfirmButton, ErrorNote } from '@/components/page'
 import { PluginActivity, PluginProblem } from '@/components/plugin-state'
 import {
@@ -12,7 +12,12 @@ import {
 import { Stat } from '@/components/stat'
 import { Button } from '@/components/ui/button'
 import { CardContent } from '@/components/ui/card'
-import { formatCount, formatLimit, formatTime } from '@/format'
+import {
+  formatArticleSearch,
+  formatCount,
+  formatLimit,
+  formatTime,
+} from '@/format'
 import { usePluginList } from '@/plugin-list'
 import type {
   PluginReport,
@@ -29,7 +34,7 @@ export function ShortsmithReportView({
   report: ShortsmithReport
   onChange: (result: PluginReport<ShortsmithReport>) => void
 }) {
-  const { counts, waiting, running, jobs, outdated = 0 } = report
+  const { counts, waiting, running, jobs, google } = report
   const path = `/sites/${site.id}/shortsmith`
   const list = usePluginList(path, onChange)
   const { busy, error, run } = useAction()
@@ -76,7 +81,7 @@ export function ShortsmithReportView({
           <ActionMenu
             name="All videos"
             disabled={disabled}
-            actions={allActions(outdated, start)}
+            actions={allActions(report, start)}
           />
         )}
       </div>
@@ -108,14 +113,53 @@ export function ShortsmithReportView({
           on this page: searching, transcripts, publishing, the log, and more.
         </p>
       )}
+      {google && <CloseToTop google={google} />}
       <VideoList
         path={path}
         report={report}
         list={list}
-        disabled={disabled}
+        busy={busy !== null}
         onStart={start}
       />
     </CardContent>
+  )
+}
+
+/** Articles that a better text helps the most. */
+function CloseToTop({
+  google: { updatedAt, error, closeToTop },
+}: {
+  google: NonNullable<ShortsmithReport['google']>
+}) {
+  return (
+    <section className="flex flex-col gap-3">
+      <h3 className="font-medium text-sm">Close to the top in Google</h3>
+      <ErrorNote>
+        {error && `Shortsmith could not read Search Console: ${error}`}
+      </ErrorNote>
+      <p className="text-muted-foreground text-sm">
+        {closeToTop.length
+          ? 'Improving these articles at position 8 to 20 can bring the most extra visitors.'
+          : 'No article is at position 8 to 20 with at least 10 impressions.'}{' '}
+        {updatedAt
+          ? `Updated ${formatTime(updatedAt)}.`
+          : 'The numbers were not read yet. Shortsmith does this once a day.'}
+      </p>
+      {closeToTop.length > 0 && (
+        <Details title={`Show ${formatCount(closeToTop.length, 'article')}`}>
+          {closeToTop.map((article) => (
+            <li key={article.id}>
+              <TextLink href={article.editUrl ?? article.url}>
+                {article.title || 'Untitled'}
+              </TextLink>
+              <span className="block text-muted-foreground">
+                {formatArticleSearch(article.google)}
+              </span>
+            </li>
+          ))}
+        </Details>
+      )}
+    </section>
   )
 }
 
@@ -150,7 +194,7 @@ function WaitingJobs({
 
 /** For every video at once. */
 function allActions(
-  outdated: number,
+  { outdated = 0, skipsEdited }: ShortsmithReport,
   onStart: (job: ShortsmithJobInput) => void,
 ): MenuAction[] {
   const actions = [
@@ -169,8 +213,7 @@ function allActions(
   if (outdated > 0)
     actions.push({
       label: `Update ${formatCount(outdated, 'old article')}`,
-      confirm:
-        'They are written again with the newest prompt, which uses AI tokens. The text of live articles is replaced. Their address and status stay.',
+      confirm: `They are written again with the newest prompt, which uses AI tokens. The text of live articles is replaced. Their address and status stay.${skipsEdited ? ' Articles you edited by hand are left out.' : ''}`,
       run: () => onStart({ kind: 'refresh' }),
     })
   return actions

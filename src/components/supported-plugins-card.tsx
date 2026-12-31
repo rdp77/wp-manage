@@ -54,13 +54,13 @@ const PLUGINS = [
     name: 'Turnau',
     href: 'https://github.com/rdp77/turnau',
     abilities:
-      'Write articles from keywords: suggest and manage keywords, edit recipes, retry failed ones, and see the calendar.',
+      'Write articles from keywords: suggest and manage keywords, edit recipes, retry failed ones, see the calendar, and improve articles that lose clicks in Google.',
   },
   {
     name: 'Shortsmith',
     href: 'https://github.com/rdp77/shortsmith',
     abilities:
-      'Write articles from YouTube Shorts: look for new videos, write, translate, schedule and publish.',
+      'Write articles from YouTube Shorts: look for new videos, write, translate, schedule and publish, and see how the articles do in Google.',
   },
   {
     name: 'Advanced Database Cleaner',

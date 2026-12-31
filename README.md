@@ -30,7 +30,7 @@ For daily use without dev mode, run `pnpm build && pnpm start` and open http://l
 
 [EMCP Tools](https://github.com/msrbuilds/elementor-mcp) also works, through the "Additional MCP" field.
 
-Search Console, SEO and Security need connector 1.2.0 or newer, Turnau and Shortsmith need 1.3.0, the index status and "Fix SEO" need 1.4.0, "Tidy up content" needs 1.5.0, the Elementor preview needs 1.6.0, and putting back an old plugin version needs 1.7.0, backups need 1.8.0, themes, and turning a plugin that breaks the site off again, need 1.9.0, the page speed, and putting WordPress itself back, need 1.10.0, and suggesting keywords, retrying all failed ones, the calendar of Turnau, plugins from GitHub need 1.11.0, and the "Database" page and everything else on the pages of Turnau and Shortsmith need 1.12.0. Update to 1.10.0 before you restore a backup: with older versions, a restore that is cut off at its very end can lose files. From 1.6.0 on, update the connector from the "Updates" page of the site, like any other plugin. To update an older one, download it again and upload it in wp-admin under Plugins > Add New > Upload Plugin, then choose "Replace current with uploaded".
+Search Console, SEO and Security need connector 1.2.0 or newer, Turnau and Shortsmith need 1.3.0, the index status and "Fix SEO" need 1.4.0, "Tidy up content" needs 1.5.0, the Elementor preview needs 1.6.0, and putting back an old plugin version needs 1.7.0, backups need 1.8.0, themes, and turning a plugin that breaks the site off again, need 1.9.0, the page speed, and putting WordPress itself back, need 1.10.0, and suggesting keywords, retrying all failed ones, the calendar of Turnau, plugins from GitHub need 1.11.0, and the "Database" page and most of the pages of Turnau and Shortsmith need 1.12.0. What Turnau 0.6.0 and Shortsmith 0.25.0 added needs 1.14.0. Update to 1.10.0 before you restore a backup: with older versions, a restore that is cut off at its very end can lose files. From 1.6.0 on, update the connector from the "Updates" page of the site, like any other plugin. To update an older one, download it again and upload it in wp-admin under Plugins > Add New > Upload Plugin, then choose "Replace current with uploaded".
 
 ## Dashboards
 
@@ -176,11 +176,16 @@ Each plugin has its own page in the menu of a site. The menu shows it only when 
   - "Suggest" lets the AI of Turnau look for keywords, about a topic or based on the website. It runs in the background and uses AI tokens. Choose the ideas you like and add them.
   - "Retry all failed" puts every failed keyword back in the queue. Fix the cause first: it is shown at each keyword.
   - The calendar shows a month with the posts that went live or are scheduled, and the free publishing times when Turnau schedules its articles. It only shows them. Change a date in wp-admin.
+  - "Improve articles" lists published articles that lost clicks or rank just below the top in Google. The AI prepares a new text in the background. Compare it with the old one, then publish or discard it. This needs Turnau 0.6.0 and a Google service account in the settings of Turnau: the connection of Site Kit does not count here.
+  - A warning appears when automatic writing is on but WP-Cron has not run for 3 hours. Each keyword shows the AI tokens it used.
 - Shortsmith: search and filter the videos, write the articles of one video or of the waiting videos, look for new videos, cancel waiting jobs, and read the log. The menu "..." of a video has the rest: a test without an article, writing without AI, missing languages, writing again with the newest prompt, publishing, scheduling, moving to draft, the transcript, the Polylang language, and whether it is a Short.
+  - "Use test result" makes the article of a test run without new AI tokens. "Write anyway" is for a video that was marked as a duplicate. Both need Shortsmith 0.25.0.
+  - Before an article that you edited by hand is written again, the app says so. Updating all old articles leaves those out.
+  - With Search Console set up in the settings of Shortsmith, each article shows its clicks, impressions and position, and a list shows the articles close to the top.
 
 Prompt can do most of this. Writing runs in the background on the site with WP-Cron and uses the AI key and token budget of the plugin. The settings of the plugin decide whether an article becomes a draft, gets scheduled, or goes live at once. Change those settings in wp-admin.
 
-The connector uses internal classes of both plugins. It was tested with Turnau 0.4.1 and 0.4.2, and Shortsmith 0.23.0. After renaming a class or method in those plugins, check the files `includes/turnau*.php` and `includes/shortsmith*.php` in the connector.
+The connector uses internal classes of both plugins. It was tested with Turnau 0.6.0 and Shortsmith 0.25.0. With older versions, what they lack is hidden. After renaming a class or method in those plugins, check the files `includes/turnau*.php` and `includes/shortsmith*.php` in the connector.
 
 ## Cleaning the database
 

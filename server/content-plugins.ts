@@ -5,6 +5,8 @@ import type {
   ShortsmithReport,
   ShortsmithVideoDetails,
   TurnauCalendar,
+  TurnauRefresh,
+  TurnauRefreshText,
   TurnauReport,
 } from '../shared/types.ts'
 import { callConnector, reportOrMissing } from './connector.ts'
@@ -95,6 +97,22 @@ export const turnauCalendarQuery = z.object({
     .describe('Such as 2027-01. The default is this month.'),
 })
 
+export const postIdInput = z.object({
+  id: z.number().int().positive().describe('The id of the article.'),
+})
+
+export const refreshTextQuery = z.object({
+  id: z.coerce.number().int().positive().describe('The id of the article.'),
+})
+
+export const refreshDecisionInput = postIdInput.extend({
+  time: z
+    .number()
+    .int()
+    .positive()
+    .describe('The "time" of the text that was reviewed.'),
+})
+
 export const shortsmithQuery = z.object({
   status: z
     .enum([
@@ -135,6 +153,12 @@ export const shortsmithJobInput = z.object({
     .boolean()
     .optional()
     .describe('Only for "run": keep a preview, without making an article.'),
+  mode: z
+    .enum(['saved', 'anyway'])
+    .optional()
+    .describe(
+      'Only for "run" with a video. "saved" makes the article from its test result, without new AI tokens. "anyway" is for a duplicate: it writes the article although a similar one exists.',
+    ),
 })
 
 export const shortsmithVideoInput = z.object({
@@ -148,9 +172,10 @@ export const shortsmithVideoInput = z.object({
       'mark-no-short',
       'fetch-transcript',
       'fix-language',
+      'dismiss-change',
     ])
     .describe(
-      '"publish" and "schedule" are for draft articles. "draft" takes articles offline. "mark-no-short" also takes them offline and skips the video.',
+      '"publish" and "schedule" are for draft articles. "draft" takes articles offline. "mark-no-short" also takes them offline and skips the video. "dismiss-change" forgets that the title on YouTube changed.',
     ),
 })
 
@@ -236,6 +261,23 @@ export const getTurnauCalendar = (
     callConnector<TurnauCalendar>(site, `turnau/calendar?month=${month}`),
     { wpmc_no_turnau: 'plugin' },
   )
+
+export const getTurnauRefresh = (
+  site: Credentials,
+): Promise<PluginReport<TurnauRefresh>> =>
+  reportOrMissing(callConnector<TurnauRefresh>(site, 'turnau/refresh'), {
+    wpmc_no_turnau: 'plugin',
+  })
+
+export const getTurnauRefreshText = (
+  site: Credentials,
+  { id }: z.output<typeof refreshTextQuery>,
+) => callConnector<TurnauRefreshText>(site, `turnau/refresh-text?id=${id}`)
+
+export const prepareTurnauRefresh = (
+  site: Credentials,
+  input: z.output<typeof postIdInput>,
+) => callConnector<{ started: boolean }>(site, 'turnau/refresh-prepare', input)
 
 export const getShortsmith = (
   site: Credentials,

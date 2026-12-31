@@ -8,7 +8,8 @@ import {
   ItemDescription,
   ItemTitle,
 } from '@/components/ui/item'
-import type { Article } from '../../shared/types'
+import { formatArticleSearch } from '@/format'
+import type { Article, ArticleSearch } from '../../shared/types'
 
 const POST_STATUS: Record<string, string> = {
   publish: 'published',
@@ -34,7 +35,7 @@ export function ArticleItem({
   status: string
   failed: boolean
   message: string
-  articles: (Article & { language?: string })[]
+  articles: (Article & { language?: string; google?: ArticleSearch | null })[]
   /** A checkbox in front. */
   select?: ReactNode
   action: ReactNode
@@ -58,6 +59,11 @@ export function ArticleItem({
             <span className="text-muted-foreground">
               ({article.language && `${article.language.toUpperCase()}, `}
               {POST_STATUS[article.status] ?? article.status})
+              {article.google && (
+                <span className="block">
+                  {formatArticleSearch(article.google)}
+                </span>
+              )}
             </span>
           </p>
         ))}

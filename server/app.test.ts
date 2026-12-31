@@ -261,6 +261,12 @@ const routes: Record<string, (message: unknown, url: URL) => Answer> = {
   }),
   '/wp-manage/v1/turnau/ideas': (message) => ({ data: message as object }),
   '/wp-manage/v1/turnau/bulk': (message) => ({ data: message as object }),
+  '/wp-manage/v1/turnau/refresh-text': (_, { searchParams }) => ({
+    data: { id: searchParams.get('id') },
+  }),
+  '/wp-manage/v1/turnau/refresh-publish': (message) => ({
+    data: message as object,
+  }),
   '/wp-manage/v1/database-cleaner/purge': (message) => {
     const { kind } = message as { kind: string }
     toolCalls.push(`purge ${kind}`)
@@ -687,6 +693,22 @@ test('several Turnau keywords change at once, within limits', async () => {
   assert.equal((await call(path, { ...input, action: 'x' })).status, 400)
 })
 
+test('a new text of an article is only published after a review', async () => {
+  const path = `/api/sites/${siteId}/turnau`
+  const text = await call(`${path}/refresh-text?id=7`)
+  assert.deepEqual(await text.json(), { id: '7' })
+  assert.equal((await call(`${path}/refresh-text?id=x`)).status, 400)
+
+  const input = { id: 7, time: 1798700000 }
+  const published = await call(`${path}/refresh-publish`, input)
+  assert.deepEqual(await published.json(), input)
+  assert.equal((await call(`${path}/refresh-publish`, { id: 7 })).status, 400)
+
+  const job = { kind: 'run', videoId: 'a', mode: 'x' }
+  const refused = await call(`/api/sites/${siteId}/shortsmith/jobs`, job)
+  assert.equal(refused.status, 400)
+})
+
 test('saving SEO fields leaves the others alone', async () => {
   const url = `http://127.0.0.1:${(wordpress.address() as AddressInfo).port}`
   const site = { url, username: 'admin', appPassword: 'secret' }
@@ -772,6 +794,9 @@ test('Claude gets the tools of the site and nothing else', async () => {
       'mcp__site__wp-manage-turnau-add-keywords',
       'mcp__site__wp-manage-turnau-calendar',
       'mcp__site__wp-manage-turnau-change-keywords',
+      'mcp__site__wp-manage-turnau-refresh-prepare',
+      'mcp__site__wp-manage-turnau-refresh-status',
+      'mcp__site__wp-manage-turnau-refresh-text',
       'mcp__site__wp-manage-turnau-retry-failed',
       'mcp__site__wp-manage-turnau-status',
       'mcp__site__wp-manage-turnau-suggest',

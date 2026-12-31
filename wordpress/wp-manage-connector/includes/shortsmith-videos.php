@@ -22,7 +22,7 @@ function wpmc_register_shortsmith_video_routes() {
 			'videoId' => $video,
 			'action'  => array(
 				'type'     => 'string',
-				'enum'     => array( 'publish', 'schedule', 'draft', 'mark-short', 'mark-no-short', 'fetch-transcript', 'fix-language' ),
+				'enum'     => array( 'publish', 'schedule', 'draft', 'mark-short', 'mark-no-short', 'fetch-transcript', 'fix-language', 'dismiss-change' ),
 				'required' => true,
 			),
 		)
@@ -85,6 +85,8 @@ function wpmc_shortsmith_change_video( WP_REST_Request $request ) {
 					return wpmc_shortsmith_mark( $row, true );
 				case 'mark-no-short':
 					return wpmc_shortsmith_mark( $row, false );
+				case 'dismiss-change':
+					return wpmc_shortsmith_dismiss_change( $row );
 				case 'fetch-transcript':
 					return wpmc_shortsmith_fetch_transcript( $row );
 				default:
@@ -183,6 +185,15 @@ function wpmc_shortsmith_mark( array $row, $is_short ) {
 	$message = $is_short ? 'Marked as a Short.' : 'Marked as not a Short.';
 	Shortsmith\Logger::info( 'type_marked', $message . ' Done with WP Manage.', $row['video_id'], array( 'post_ids' => $posts ) );
 	return array( 'message' => $message );
+}
+
+/** Forgets that the title on YouTube changed. The articles stay as they are. */
+function wpmc_shortsmith_dismiss_change( array $row ) {
+	if ( 'changed' !== $row['remote_state'] ) {
+		return wpmc_shortsmith_refuse( 'The title of this video did not change.' );
+	}
+	Shortsmith\Db::update( 'videos', array( 'remote_state' => 'ok' ), array( 'id' => (int) $row['id'] ) );
+	return array( 'message' => 'The title change was dismissed.' );
 }
 
 function wpmc_shortsmith_fetch_transcript( array $row ) {

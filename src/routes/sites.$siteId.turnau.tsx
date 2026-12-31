@@ -7,6 +7,7 @@ import { PluginVersion } from '@/components/plugin-version'
 import { RequiredPluginCard } from '@/components/required-plugin-card'
 import { TurnauCalendarCard } from '@/components/turnau-calendar'
 import { TurnauRecipesCard } from '@/components/turnau-recipes'
+import { TurnauRefreshCard } from '@/components/turnau-refresh'
 import { TurnauReportView } from '@/components/turnau-report'
 import type { PluginReport, TurnauReport } from '../../shared/types'
 
@@ -41,6 +42,12 @@ function Turnau() {
         after={(report, onChange) =>
           report.recipes && (
             <>
+              {report.canRefresh && (
+                <TurnauRefreshCard
+                  site={site}
+                  blocked={report.problem !== ''}
+                />
+              )}
               <TurnauRecipesCard
                 path={path}
                 recipes={report.recipes}

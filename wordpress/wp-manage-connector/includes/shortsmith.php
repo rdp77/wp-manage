@@ -63,6 +63,12 @@ function wpmc_register_shortsmith_routes() {
 				'default'     => false,
 				'description' => 'Only for "run": keep the result as a preview, without an article.',
 			),
+			'mode'    => array(
+				'type'        => 'string',
+				'enum'        => array( '', 'saved', 'anyway' ),
+				'default'     => '',
+				'description' => 'Only for "run" with a video: "saved" makes the article of a test run, "anyway" writes one although a similar article exists.',
+			),
 		)
 	);
 }
@@ -98,7 +104,7 @@ function wpmc_shortsmith( WP_REST_Request $request ) {
 			$page   = min( $request['page'], $pages );
 			$videos = $wpdb->get_results(
 				$wpdb->prepare(
-					"SELECT video_id, title, status, error, published_at, posts_json, post_id_id, post_id_en, transcript, model, prompt_version, payload <> '' AS has_payload
+					"SELECT video_id, title, status, error, published_at, posts_json, post_id_id, post_id_en, transcript, model, prompt_version, remote_state, payload <> '' AS has_payload
 					FROM {$table} WHERE {$where} ORDER BY published_at DESC, id DESC LIMIT %d OFFSET %d",
 					$request['limit'],
 					( $page - 1 ) * $request['limit']
@@ -121,6 +127,8 @@ function wpmc_shortsmith( WP_REST_Request $request ) {
 				'waiting'     => array_column( $jobs, 'label' ),
 				'jobs'        => $jobs,
 				'outdated'    => Shortsmith\Pipeline::outdated_count(),
+				'skipsEdited' => class_exists( 'Shortsmith\Manual_Edits' ),
+				'google'      => wpmc_shortsmith_google(),
 				'total'       => $total,
 				'page'        => $page,
 				'pages'       => $pages,
@@ -167,17 +175,27 @@ function wpmc_shortsmith_jobs() {
 
 function wpmc_shortsmith_video( array $row ) {
 	$posts    = Shortsmith\Languages::posts_map( $row );
+	$google   = wpmc_shortsmith_google_numbers();
 	$articles = array();
 	foreach ( $posts as $language => $post_id ) {
 		$article = wpmc_article( $post_id );
 		if ( $article ) {
-			$articles[] = array( 'language' => $language ) + $article;
+			$articles[] = $article + array(
+				'language' => $language,
+				'google'   => $google[ $post_id ] ?? null,
+			);
 		}
 	}
 	$has_articles = $posts && in_array( $row['status'], Shortsmith\Post_Sync::SYNCED, true );
+	$can_write    = wpmc_shortsmith_can_write( $row );
+	$has_preview  = 'dryrun' === $row['status'] && $row['has_payload'];
 	return array(
+		'canUsePreview'    => $can_write && $has_preview && wpmc_shortsmith_has_modes(),
+		'canWriteAnyway'   => $can_write && 'duplicate' === $row['status'] && wpmc_shortsmith_has_modes(),
+		'editedLanguages'  => class_exists( 'Shortsmith\Manual_Edits' ) ? array_keys( Shortsmith\Manual_Edits::of( $posts ) ) : array(),
+		'youtube'          => (string) $row['remote_state'],
 		'transcriptWords'  => Shortsmith\Quality_Gate::word_count( (string) $row['transcript'] ),
-		'hasPreview'       => 'dryrun' === $row['status'] && $row['has_payload'],
+		'hasPreview'       => $has_preview,
 		'hasDrafts'        => (bool) wpmc_shortsmith_drafts( $row ),
 		'missingLanguages' => $has_articles ? Shortsmith\Languages::missing( Shortsmith\Languages::targets(), $posts ) : array(),
 		'isOutdated'       => wpmc_shortsmith_is_outdated( $row, $posts ),
@@ -186,8 +204,39 @@ function wpmc_shortsmith_video( array $row ) {
 		'title'    => '' !== (string) $row['title'] ? $row['title'] : $row['video_id'],
 		'status'   => $row['status'],
 		'message'  => (string) $row['error'],
-		'canWrite' => wpmc_shortsmith_can_write( $row ),
+		'canWrite' => $can_write,
 		'articles' => $articles,
+	);
+}
+
+/** Older versions ignore these modes, and would write the article with AI. */
+function wpmc_shortsmith_has_modes() {
+	return version_compare( SHORTSMITH_VERSION, '0.25.0', '>=' );
+}
+
+/** Clicks, impressions and position of the last 28 days, by post ID. */
+function wpmc_shortsmith_google_numbers() {
+	$has_numbers = class_exists( 'Shortsmith\Search_Console' ) && Shortsmith\Search_Console::enabled();
+	return $has_numbers ? Shortsmith\Search_Console::stored()['posts'] : array();
+}
+
+/** The published articles that a better text helps the most, or null when Search Console is not set up. */
+function wpmc_shortsmith_google() {
+	if ( ! class_exists( 'Shortsmith\Search_Console' ) || ! Shortsmith\Search_Console::enabled() ) {
+		return null;
+	}
+	$stored = Shortsmith\Search_Console::stored();
+	$close  = array();
+	foreach ( Shortsmith\Search_Console::close_to_top( $stored['posts'] ) as $post_id => $numbers ) {
+		$article = wpmc_article( $post_id );
+		if ( $article && 'publish' === $article['status'] ) {
+			$close[] = $article + array( 'google' => $numbers );
+		}
+	}
+	return array(
+		'updatedAt'  => $stored['at'] ? gmdate( 'c', $stored['at'] ) : null,
+		'error'      => (string) $stored['error'],
+		'closeToTop' => $close,
 	);
 }
 
@@ -207,11 +256,12 @@ function wpmc_shortsmith_add_job( WP_REST_Request $request ) {
 	return wpmc_with_shortsmith(
 		static function () use ( $request ) {
 			$video_id = 'fetch' === $request['kind'] ? '' : $request['videoId'];
-			$problem  = wpmc_shortsmith_problem();
+			// A test result needs no AI, so a used-up budget is no problem.
+			$problem  = 'saved' === $request['mode'] ? '' : wpmc_shortsmith_problem();
 			if ( '' !== $problem ) {
 				return new WP_Error( 'wpmc_shortsmith_blocked', 'Shortsmith: ' . $problem, array( 'status' => 409 ) );
 			}
-			$refused = wpmc_shortsmith_job_problem( $request['kind'], $video_id );
+			$refused = wpmc_shortsmith_job_problem( $request['kind'], $video_id, $request['mode'] );
 			if ( '' !== $refused ) {
 				return new WP_Error( 'wpmc_shortsmith_not_writable', $refused, array( 'status' => 409 ) );
 			}
@@ -221,7 +271,10 @@ function wpmc_shortsmith_add_job( WP_REST_Request $request ) {
 			);
 			if ( 'run' === $request['kind'] ) {
 				$job['dry'] = (int) $request['test'];
-				if ( '' !== $video_id && $request['withoutAi'] ) {
+				if ( '' !== $request['mode'] ) {
+					$job['dry']  = 0;
+					$job['mode'] = $request['mode'];
+				} elseif ( '' !== $video_id && $request['withoutAi'] ) {
 					$job['mode'] = 'plain';
 				}
 			}
@@ -234,12 +287,18 @@ function wpmc_shortsmith_add_job( WP_REST_Request $request ) {
 }
 
 /** Why this job makes no sense, or ''. */
-function wpmc_shortsmith_job_problem( $kind, $video_id ) {
+function wpmc_shortsmith_job_problem( $kind, $video_id, $mode ) {
 	global $wpdb;
+	if ( '' !== $mode && ( 'run' !== $kind || '' === $video_id ) ) {
+		return 'This needs one video.';
+	}
+	if ( '' !== $mode && ! wpmc_shortsmith_has_modes() ) {
+		return 'This needs Shortsmith 0.25.0 or newer. Update it first.';
+	}
 	if ( '' === $video_id ) {
 		return 'refresh' === $kind && ! Shortsmith\Pipeline::outdated_count() ? 'All articles are up to date.' : '';
 	}
-	$row = $wpdb->get_row( $wpdb->prepare( 'SELECT status, model, prompt_version, posts_json, post_id_id, post_id_en FROM ' . Shortsmith\Db::table( 'videos' ) . ' WHERE video_id = %s', $video_id ), ARRAY_A ); // phpcs:ignore WordPress.DB
+	$row = $wpdb->get_row( $wpdb->prepare( "SELECT status, model, prompt_version, posts_json, post_id_id, post_id_en, payload <> '' AS has_payload FROM " . Shortsmith\Db::table( 'videos' ) . ' WHERE video_id = %s', $video_id ), ARRAY_A ); // phpcs:ignore WordPress.DB
 	if ( ! $row ) {
 		return 'This video is not in the list.';
 	}
@@ -249,6 +308,12 @@ function wpmc_shortsmith_job_problem( $kind, $video_id ) {
 	}
 	if ( 'refresh' === $kind ) {
 		return wpmc_shortsmith_is_outdated( $row, $posts ) ? '' : 'The article of this video is up to date, or was not written by AI.';
+	}
+	if ( 'saved' === $mode && ! ( 'dryrun' === $row['status'] && $row['has_payload'] ) ) {
+		return 'This video has no test result any more. Test it again, or write the article.';
+	}
+	if ( 'anyway' === $mode && 'duplicate' !== $row['status'] ) {
+		return 'This video is not marked as a duplicate any more.';
 	}
 	return wpmc_shortsmith_can_write( $row ) ? '' : 'This video cannot be written now. It may be busy, or already have an article.';
 }

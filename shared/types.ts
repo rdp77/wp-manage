@@ -309,6 +309,13 @@ export type Article = {
   editUrl: string | null
 }
 
+/** How an article did in Google Search in the last 28 days. */
+export type ArticleSearch = {
+  clicks: number
+  impressions: number
+  position: number
+}
+
 export type TurnauStatus =
   'idea' | 'queued' | 'processing' | 'done' | 'failed' | 'duplicate'
 
@@ -323,6 +330,8 @@ export type TurnauKeyword = {
   canWrite: boolean
   /** Asked for, but the background run has not begun yet. */
   starting: boolean
+  /** Used so far, failed tries included. Missing before connector 1.14.0. */
+  tokens?: number
   article: Article | null
 }
 
@@ -386,7 +395,37 @@ export type TurnauReport = {
   recipes?: TurnauRecipe[]
   /** Why the queue stopped, or empty. */
   paused?: string
+  /** The rest is missing before connector 1.14.0. Hours since WP-Cron should have run, or 0. */
+  cronHoursLate?: number
+  /** Turnau can improve published articles. */
+  canRefresh?: boolean
 } & Partial<Paged>
+
+/** Published articles that can do better in Google. */
+export type TurnauRefresh = {
+  /** Turnau can read Search Console. */
+  connected: boolean
+  readAt: string | null
+  /** The last work in the background. Id 0 is reading Search Console. */
+  task: { id: number; time: number; running: boolean; error: string } | null
+  /** Articles with a new text that waits for a decision. */
+  waiting: Article[]
+  candidates: {
+    article: Article
+    reason: string
+    google: ArticleSearch
+    /** What people searched for. */
+    searches: string[]
+  }[]
+}
+
+export type TurnauRefreshText = {
+  time: number
+  /** What is still wrong with the new text, or empty. */
+  note: string
+  lostLinks: string[]
+  lines: { change: 'same' | 'removed' | 'added'; text: string }[]
+}
 
 export type TurnauRecipe = {
   id: string
@@ -428,7 +467,7 @@ export type ShortsmithVideo = {
   status: ShortsmithStatus
   message: string
   canWrite: boolean
-  articles: (Article & { language: string })[]
+  articles: (Article & { language: string; google?: ArticleSearch | null })[]
   /** The rest is missing before connector 1.12.0. */
   transcriptWords?: number
   hasPreview?: boolean
@@ -436,6 +475,14 @@ export type ShortsmithVideo = {
   missingLanguages?: string[]
   isOutdated?: boolean
   canFixLanguage?: boolean
+  /** The rest is missing before connector 1.14.0. Its test result can become the article. */
+  canUsePreview?: boolean
+  /** A duplicate that can get its article all the same. */
+  canWriteAnyway?: boolean
+  /** Languages of the articles that the owner changed by hand. */
+  editedLanguages?: string[]
+  /** "changed" when the title on YouTube is new, "missing" when the video is gone. */
+  youtube?: string
 }
 
 export type ShortsmithVideoDetails = {
@@ -470,6 +517,14 @@ export type ShortsmithReport = {
   jobs?: { id: number; label: string }[]
   /** Articles written with an older prompt. */
   outdated?: number
+  /** The rest is missing before connector 1.14.0. Updating all old articles leaves out those changed by hand. */
+  skipsEdited?: boolean
+  /** Null when Search Console is not set up in Shortsmith. */
+  google?: {
+    updatedAt: string | null
+    error: string
+    closeToTop: (Article & { google: ArticleSearch })[]
+  } | null
 } & Partial<Paged>
 
 /** A report of a plugin on the site, or what the site lacks for it. */

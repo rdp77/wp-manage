@@ -1,7 +1,11 @@
 import { api, useAction, usePolling } from '@/api'
 import { ButtonLink } from '@/components/links'
 import { ConfirmButton, ErrorNote } from '@/components/page'
-import { PluginActivity, PluginProblem } from '@/components/plugin-state'
+import {
+  PluginActivity,
+  PluginProblem,
+  PluginWarning,
+} from '@/components/plugin-state'
 import { Stat } from '@/components/stat'
 import { SuggestKeywords } from '@/components/turnau-ideas'
 import { AddKeywords } from '@/components/turnau-keywords'
@@ -21,7 +25,14 @@ export function TurnauReportView({
   report: TurnauReport
   onChange: (result: PluginReport<TurnauReport>) => void
 }) {
-  const { current, counts, keywords, ideas, recipes } = report
+  const {
+    current,
+    counts,
+    keywords,
+    ideas,
+    recipes,
+    cronHoursLate = 0,
+  } = report
   const path = `/sites/${site.id}/turnau`
   const list = usePluginList(path, onChange)
   const { busy, error, run } = useAction()
@@ -52,6 +63,13 @@ export function TurnauReportView({
           >
             I fixed it, continue the queue
           </Button>
+        )}
+        {report.automatic && cronHoursLate > 0 && (
+          <PluginWarning title="Automatic writing has stopped">
+            WP-Cron has not run on this site for{' '}
+            {formatCount(cronHoursLate, 'hour')}. It runs when someone visits
+            the site. If this message stays, set up a cron job at your hosting.
+          </PluginWarning>
         )}
         <PluginActivity title={activity ?? null}>
           {current?.step}

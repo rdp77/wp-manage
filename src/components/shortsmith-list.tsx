@@ -35,6 +35,7 @@ export type ShortsmithJobInput = {
   videoId?: string
   withoutAi?: boolean
   test?: boolean
+  mode?: 'saved' | 'anyway'
 }
 
 /** The videos with their articles, and what can be done with them. */
@@ -42,14 +43,14 @@ export function VideoList({
   path,
   report,
   list,
-  disabled,
+  busy: starting,
   onStart,
 }: {
   path: string
   report: ShortsmithReport
   list: ReturnType<typeof usePluginList>
-  /** Shortsmith cannot take jobs now. */
-  disabled: boolean
+  /** Another action has not ended yet. */
+  busy: boolean
   onStart: (job: ShortsmithJobInput) => void
 }) {
   const { videos, jobs } = report
@@ -57,6 +58,7 @@ export function VideoList({
   // Closes the details of a video that changed: a new transcript can have as many words.
   const [changes, setChanges] = useState<Record<string, number>>({})
   const canManage = jobs !== undefined
+  const blocked = report.problem !== ''
   const change = (videoId: string, action: string) =>
     run(action, async () => {
       await api('POST', `${path}/video`, { videoId, action })
@@ -96,31 +98,26 @@ export function VideoList({
             title={video.title}
             status={STATUS[video.status]}
             failed={video.status === 'failed'}
-            message={video.message}
+            message={describe(video)}
             articles={video.articles}
             action={
               <>
                 {video.canWrite && (
-                  <ConfirmButton
-                    variant="outline"
-                    size="sm"
-                    disabled={disabled}
-                    title={`Write an article from "${video.title}"?`}
-                    description={COST}
-                    confirmLabel="Write"
-                    onConfirm={() =>
-                      onStart({ kind: 'run', videoId: video.videoId })
-                    }
-                  >
-                    Write<span className="sr-only"> {video.title}</span>
-                  </ConfirmButton>
+                  <WriteButton
+                    video={video}
+                    // A test result needs no AI, so a used-up budget is no problem.
+                    disabled={starting || (blocked && !video.canUsePreview)}
+                    onStart={onStart}
+                  />
                 )}
                 {canManage && (
                   <ActionMenu
                     name={video.title}
                     disabled={busy !== null}
                     actions={[
-                      ...(disabled ? [] : jobActions(video, onStart)),
+                      ...(starting || blocked
+                        ? []
+                        : jobActions(video, onStart)),
                       ...videoActions(video, (action) =>
                         change(video.videoId, action),
                       ),
@@ -153,6 +150,62 @@ export function VideoList({
   )
 }
 
+const YOUTUBE: Record<string, string> = {
+  changed: 'The title on YouTube changed.',
+  missing: 'The video is gone from YouTube.',
+}
+
+const describe = ({ youtube = '', message }: ShortsmithVideo) =>
+  [YOUTUBE[youtube], message].filter(Boolean).join(' · ')
+
+/** The way to an article that fits the video best. */
+function WriteButton({
+  video,
+  disabled,
+  onStart,
+}: {
+  video: ShortsmithVideo
+  disabled: boolean
+  onStart: (job: ShortsmithJobInput) => void
+}) {
+  const { label, description, mode } = howToWrite(video)
+  return (
+    <ConfirmButton
+      variant="outline"
+      size="sm"
+      disabled={disabled}
+      title={`Write an article from "${video.title}"?`}
+      description={description}
+      confirmLabel={label}
+      onConfirm={() => onStart({ kind: 'run', videoId: video.videoId, mode })}
+    >
+      {label}
+      <span className="sr-only"> {video.title}</span>
+    </ConfirmButton>
+  )
+}
+
+function howToWrite({ canUsePreview, canWriteAnyway }: ShortsmithVideo): {
+  label: string
+  description: string
+  mode?: ShortsmithJobInput['mode']
+} {
+  if (canUsePreview)
+    return {
+      label: 'Use test result',
+      description:
+        'The text of the test run becomes the article, without new AI tokens. It may go live at once, depending on the Shortsmith settings.',
+      mode: 'saved',
+    }
+  if (canWriteAnyway)
+    return {
+      label: 'Write anyway',
+      description: `A similar article exists already, so the two may compete in Google. ${COST}`,
+      mode: 'anyway',
+    }
+  return { label: 'Write', description: COST }
+}
+
 /** Work that Shortsmith does in the background. */
 function jobActions(
   {
@@ -161,10 +214,18 @@ function jobActions(
     transcriptWords,
     missingLanguages = [],
     isOutdated,
+    canUsePreview,
+    editedLanguages = [],
   }: ShortsmithVideo,
   onStart: (job: ShortsmithJobInput) => void,
 ): MenuAction[] {
+  const edited = editedLanguages.join(', ').toUpperCase()
   const actions: (MenuAction | false)[] = [
+    canUsePreview === true && {
+      label: 'Write again with AI',
+      confirm: `The test result is not used. ${COST}`,
+      run: () => onStart({ kind: 'run', videoId }),
+    },
     canWrite && {
       label: 'Test without an article',
       confirm:
@@ -185,8 +246,8 @@ function jobActions(
     },
     isOutdated === true && {
       label: 'Write again with the newest prompt',
-      confirm:
-        'This uses AI tokens in Shortsmith. The text of the live article is replaced. Its address and status stay.',
+      confirm: `${edited && `You may have edited these articles by hand: ${edited}. Your changes get lost. `}This uses AI tokens in Shortsmith. The text of the live article is replaced. Its address and status stay.`,
+      destructive: edited !== '',
       run: () => onStart({ kind: 'refresh', videoId }),
     },
   ]
@@ -201,6 +262,7 @@ function videoActions(
     transcriptWords,
     hasDrafts,
     canFixLanguage,
+    youtube,
   }: ShortsmithVideo,
   onChange: (action: string) => void,
 ): MenuAction[] {
@@ -224,6 +286,10 @@ function videoActions(
       confirm: `Visitors can no longer see the ${count} of this video.`,
       destructive: true,
       run: () => onChange('draft'),
+    },
+    youtube === 'changed' && {
+      label: 'Dismiss title change',
+      run: () => onChange('dismiss-change'),
     },
     canFixLanguage && {
       label: 'Fix language in Polylang',

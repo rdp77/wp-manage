@@ -128,6 +128,8 @@ function wpmc_turnau( WP_REST_Request $request ) {
 				'counts'       => $counts,
 				'ideas'        => wpmc_turnau_ideas(),
 				'paused'       => Turnau\Queue::paused(),
+				'cronHoursLate' => method_exists( 'Turnau\Queue', 'hours_late' ) ? Turnau\Queue::hours_late() : 0,
+				'canRefresh'   => class_exists( 'Turnau\Refresh' ),
 				'recipes'      => wpmc_turnau_recipes(),
 				'total'        => $list['total'],
 				'page'         => $list['page'],
@@ -152,6 +154,8 @@ function wpmc_turnau_keyword( array $row ) {
 		'status'   => $row['status'],
 		'score'    => (int) $row['score'],
 		'message'  => (string) $row['message'],
+		// Counted since Turnau 0.5.0.
+		'tokens'   => (int) ( $row['tokens'] ?? 0 ),
 		'canWrite' => 'queued' === $row['status'] || Turnau\Keywords::can_queue( $row ),
 		'starting' => (bool) wp_next_scheduled( WPMC_TURNAU_HOOK, array( (int) $row['id'] ) ),
 		'article'  => $row['post'] ? wpmc_article( (int) $row['post_id'] ) : null,

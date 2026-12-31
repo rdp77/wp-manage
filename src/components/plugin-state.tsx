@@ -1,4 +1,5 @@
 import { CircleAlertIcon } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Spinner } from '@/components/ui/spinner'
 
@@ -12,11 +13,25 @@ export function PluginProblem({
 }) {
   if (!children) return null
   return (
+    <PluginWarning title={`${plugin} cannot write yet`}>
+      {children} Fix it in the settings of {plugin}.
+    </PluginWarning>
+  )
+}
+
+export function PluginWarning({
+  title,
+  children,
+}: {
+  title: string
+  children: ReactNode
+}) {
+  return (
     <Alert>
       <CircleAlertIcon />
-      <AlertTitle>{plugin} cannot write yet</AlertTitle>
+      <AlertTitle>{title}</AlertTitle>
       <AlertDescription className="wrap-break-word">
-        {children} Fix it in the settings of {plugin}.
+        {children}
       </AlertDescription>
     </Alert>
   )

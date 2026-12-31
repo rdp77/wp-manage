@@ -178,13 +178,20 @@ export function KeywordList({
   )
 }
 
-/** What the article should cover, its recipe, and what happened. */
+/** What the article should cover, its recipe, what it cost, and what happened. */
 function describe(
-  { angle, recipe, message }: TurnauKeyword,
+  { angle, recipe, message, tokens = 0 }: TurnauKeyword,
   { recipes = [] }: TurnauReport,
 ) {
   const name = recipes.find(({ id }) => id === recipe)?.name
-  return [angle, name && `Recipe: ${name}`, message].filter(Boolean).join(' · ')
+  return [
+    angle,
+    name && `Recipe: ${name}`,
+    tokens > 0 && formatCount(tokens, 'token'),
+    message,
+  ]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 function WriteButton({

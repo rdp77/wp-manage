@@ -118,6 +118,19 @@ const ACTIONS: Record<string, (input: Input) => [string, string?]> = {
   'turnau/delete-recipe': ({ id }) => ['Delete Turnau recipe', `ID ${id}`],
   'turnau/resume': () => ['Resume the Turnau queue'],
   'turnau/clear-log': () => ['Clear the Turnau log'],
+  'turnau/refresh-read': () => ['Read Search Console for Turnau'],
+  'turnau/refresh-prepare': ({ id }) => [
+    'Prepare a new text of a Turnau article',
+    `ID ${id}`,
+  ],
+  'turnau/refresh-publish': ({ id }) => [
+    'Publish the new text of a Turnau article',
+    `ID ${id}`,
+  ],
+  'turnau/refresh-discard': ({ id }) => [
+    'Discard the new text of a Turnau article',
+    `ID ${id}`,
+  ],
   'shortsmith/jobs': ({ kind, videoId, test }) => [
     test ? 'Test a Shortsmith article' : SHORTSMITH_JOBS[String(kind)],
     videoId ? `Video ${videoId}` : undefined,

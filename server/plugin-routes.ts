@@ -57,6 +57,21 @@ forward('/turnau/recipe', contentPlugins.turnauRecipeInput)
 forward('/turnau/delete-recipe', contentPlugins.recipeIdInput)
 forward('/turnau/resume')
 forward('/turnau/clear-log')
+pluginRoutes.get('/turnau/refresh', async (c) =>
+  c.json(await contentPlugins.getTurnauRefresh(findSite(c))),
+)
+pluginRoutes.get('/turnau/refresh-text', async (c) =>
+  c.json(
+    await contentPlugins.getTurnauRefreshText(
+      findSite(c),
+      query(c, contentPlugins.refreshTextQuery),
+    ),
+  ),
+)
+forward('/turnau/refresh-read')
+forward('/turnau/refresh-prepare', contentPlugins.postIdInput)
+forward('/turnau/refresh-publish', contentPlugins.refreshDecisionInput)
+forward('/turnau/refresh-discard', contentPlugins.refreshDecisionInput)
 
 pluginRoutes.get('/shortsmith', async (c) =>
   c.json(

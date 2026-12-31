@@ -1,3 +1,5 @@
+import type { ArticleSearch } from '../shared/types'
+
 export const formatNumber = (
   value: number,
   options?: Intl.NumberFormatOptions,
@@ -46,6 +48,13 @@ export const formatTime = (date: string) =>
 /** A number with its noun, such as "1 site" or "3 sites". */
 export const formatCount = (value: number, noun: string) =>
   `${formatNumber(value)} ${noun}${value === 1 ? '' : 's'}`
+
+export const formatArticleSearch = ({
+  clicks,
+  impressions,
+  position,
+}: ArticleSearch) =>
+  `Google, 28 days: ${formatCount(clicks, 'click')}, ${formatCount(impressions, 'impression')}, position ${formatNumber(position, { maximumFractionDigits: 1 })}`
 
 const UNITS = ['byte', 'KB', 'MB', 'GB', 'TB']
 
