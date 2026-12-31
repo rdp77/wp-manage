@@ -1,7 +1,6 @@
 import { api, useAction, useApi } from '@/api'
 import { ConfirmButton, ErrorNote } from '@/components/page'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import {
   Card,
   CardAction,
@@ -51,12 +50,7 @@ export function AtomicEditorCard({ siteId }: { siteId: number }) {
             </div>
           )}
           {result && 'error' in result && (
-            <>
-              <ErrorNote>{result.error}</ErrorNote>
-              <Button variant="outline" className="self-start" onClick={reload}>
-                Check again
-              </Button>
-            </>
+            <ErrorNote onRetry={reload}>{result.error}</ErrorNote>
           )}
           <ErrorNote>{error}</ErrorNote>
         </CardContent>

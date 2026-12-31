@@ -13,6 +13,8 @@ const router = createRouter({
   defaultPendingMs: 300,
   // Forms start with this data, and buttons stay busy until it is new.
   defaultStaleReloadMode: 'blocking',
+  // Another site is another page: nothing typed or chosen for the last one may stay.
+  defaultRemountDeps: ({ params }) => params,
   defaultNotFoundComponent: NotFound,
 })
 

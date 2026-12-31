@@ -32,9 +32,10 @@ export function GithubPluginsCard({
   disabled: boolean
   onInstall: (plugin: GithubPluginView) => void
 }) {
-  const { result } = useApi<GithubView>('/github')
+  const { result, reload } = useApi<GithubView>('/github')
   if (!result) return null
-  if ('error' in result) return <ErrorNote>{result.error}</ErrorNote>
+  if ('error' in result)
+    return <ErrorNote onRetry={reload}>{result.error}</ErrorNote>
 
   const isInstalled = ({ file }: GithubPluginView) =>
     findPlugin(status, file.split('/')[1]) !== undefined

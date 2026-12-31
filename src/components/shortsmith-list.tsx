@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { api, useAction } from '@/api'
 import { ActionMenu, type MenuAction } from '@/components/action-menu'
 import { ArticleItem } from '@/components/article-item'
@@ -53,10 +54,13 @@ export function VideoList({
 }) {
   const { videos, jobs } = report
   const { busy, error, run } = useAction()
+  // Closes the details of a video that changed: a new transcript can have as many words.
+  const [changes, setChanges] = useState<Record<string, number>>({})
   const canManage = jobs !== undefined
   const change = (videoId: string, action: string) =>
     run(action, async () => {
       await api('POST', `${path}/video`, { videoId, action })
+      setChanges((all) => ({ ...all, [videoId]: (all[videoId] ?? 0) + 1 }))
       await list.reload()
     })
   const filtered = list.query.status || list.query.search
@@ -128,6 +132,7 @@ export function VideoList({
           >
             {canManage && (video.transcriptWords || video.canWrite) ? (
               <ShortsmithVideoDetails
+                key={changes[video.videoId]}
                 path={path}
                 video={video}
                 onSaved={list.reload}

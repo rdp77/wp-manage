@@ -92,7 +92,9 @@ export function PagePreview({
           <Skeleton className="h-full" />
         </div>
       )}
-      {result && 'error' in result && <ErrorNote>{result.error}</ErrorNote>}
+      {result && 'error' in result && (
+        <ErrorNote onRetry={reload}>{result.error}</ErrorNote>
+      )}
       {preview && (
         <>
           <ScaledFrame html={preview.html} width={device.width} />

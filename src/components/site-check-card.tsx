@@ -43,7 +43,7 @@ export function SiteCheckCard<T>({
   children: (report: T | null, running: boolean) => ReactNode
 }) {
   const path = `/sites/${site.id}/checks/${name}`
-  const { result, setData } = useApi<CheckResult<T>>(path)
+  const { result, reload, setData } = useApi<CheckResult<T>>(path)
   const { busy, error, run } = useAction()
   const status = result && 'data' in result ? result.data : null
   const check = status?.check ?? null
@@ -69,7 +69,9 @@ export function SiteCheckCard<T>({
             <Skeleton className="h-24" />
           </div>
         )}
-        {result && 'error' in result && <ErrorNote>{result.error}</ErrorNote>}
+        {result && 'error' in result && (
+          <ErrorNote onRetry={reload}>{result.error}</ErrorNote>
+        )}
         {check && (
           <CheckState
             site={site}

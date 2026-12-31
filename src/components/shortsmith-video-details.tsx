@@ -70,7 +70,8 @@ function Loaded({
         <Skeleton className="h-24" />
       </div>
     )
-  if ('error' in result) return <ErrorNote>{result.error}</ErrorNote>
+  if ('error' in result)
+    return <ErrorNote onRetry={reload}>{result.error}</ErrorNote>
   const { transcript, canEdit, preview } = result.data
   return (
     <div className="flex w-full flex-col gap-4 text-sm">

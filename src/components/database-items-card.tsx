@@ -133,7 +133,9 @@ export function DatabaseItemsCard({
   onView: (view: typeof FIRST_VIEW) => void
 }) {
   const { kind, ...query } = view
-  const { result } = useApi<DatabaseItems>(withQuery(`${path}/items`, view))
+  const { result, reload } = useApi<DatabaseItems>(
+    withQuery(`${path}/items`, view),
+  )
   const show = (change: Partial<typeof START>) =>
     onView({ ...view, page: 1, ...change })
   const kinds = {
@@ -188,7 +190,9 @@ export function DatabaseItemsCard({
             <Skeleton className="h-64" />
           </div>
         )}
-        {result && 'error' in result && <ErrorNote>{result.error}</ErrorNote>}
+        {result && 'error' in result && (
+          <ErrorNote onRetry={reload}>{result.error}</ErrorNote>
+        )}
         {result && 'data' in result && (
           <ItemList
             kind={kind}

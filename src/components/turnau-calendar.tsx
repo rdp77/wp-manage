@@ -30,7 +30,7 @@ const shiftMonth = (month: string, by: number) => {
 /** What goes live in a month. Shows nothing when Turnau or the connector is missing. */
 export function TurnauCalendarCard({ site }: { site: SiteView }) {
   const [chosen, setChosen] = useState('')
-  const { result } = useApi<PluginReport<TurnauCalendar>>(
+  const { result, reload } = useApi<PluginReport<TurnauCalendar>>(
     `/sites/${site.id}/turnau/calendar${chosen && `?month=${chosen}`}`,
   )
   if (isMissing(result, 'plugin') || isMissing(result, 'connector')) return null
@@ -74,7 +74,7 @@ export function TurnauCalendarCard({ site }: { site: SiteView }) {
             </Button>
           </div>
         )}
-        <Month result={result} calendar={calendar} />
+        <Month result={result} calendar={calendar} onRetry={reload} />
       </CardContent>
     </Card>
   )
@@ -83,11 +83,14 @@ export function TurnauCalendarCard({ site }: { site: SiteView }) {
 function Month({
   result,
   calendar,
+  onRetry,
 }: {
   result: Loaded<unknown>
   calendar: TurnauCalendar | null
+  onRetry: () => void
 }) {
-  if (result && 'error' in result) return <ErrorNote>{result.error}</ErrorNote>
+  if (result && 'error' in result)
+    return <ErrorNote onRetry={onRetry}>{result.error}</ErrorNote>
   if (!calendar)
     return (
       <div role="status" aria-label="Loading calendar">

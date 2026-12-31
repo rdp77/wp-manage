@@ -87,7 +87,9 @@ function Backup() {
               <Skeleton className="h-24" />
             </div>
           )}
-          {result && 'error' in result && <ErrorNote>{result.error}</ErrorNote>}
+          {result && 'error' in result && (
+            <ErrorNote onRetry={reload}>{result.error}</ErrorNote>
+          )}
           {result && 'data' in result && (
             <BackupList
               {...result.data}

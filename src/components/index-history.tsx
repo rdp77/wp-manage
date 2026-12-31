@@ -18,9 +18,12 @@ const CONFIG = {
 
 /** How the number of indexed pages develops, one point per complete check. */
 export function IndexHistory({ site }: { site: SiteView }) {
-  const { result } = useApi<IndexPoint[]>(`/sites/${site.id}/index-history`)
+  const { result, reload } = useApi<IndexPoint[]>(
+    `/sites/${site.id}/index-history`,
+  )
   if (!result) return null
-  if ('error' in result) return <ErrorNote>{result.error}</ErrorNote>
+  if ('error' in result)
+    return <ErrorNote onRetry={reload}>{result.error}</ErrorNote>
   const points = result.data
   if (!points.length) return null
   if (points.length === 1)

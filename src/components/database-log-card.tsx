@@ -42,7 +42,8 @@ function Log({ path }: { path: string }) {
         <Skeleton className="h-24" />
       </div>
     )
-  if ('error' in result) return <ErrorNote>{result.error}</ErrorNote>
+  if ('error' in result)
+    return <ErrorNote onRetry={reload}>{result.error}</ErrorNote>
   if (!result.data.content.trim())
     return <p className="text-muted-foreground text-sm">The log is empty.</p>
   return (

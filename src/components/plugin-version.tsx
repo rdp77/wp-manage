@@ -52,7 +52,7 @@ export function PluginVersion({
       </div>
     )
   if ('error' in status.result)
-    return <ErrorNote>{status.result.error}</ErrorNote>
+    return <ErrorNote onRetry={status.reload}>{status.result.error}</ErrorNote>
   const plugin = findPlugin(status.result.data, mainFile)
   // The page itself says what is missing.
   if (!plugin) return null

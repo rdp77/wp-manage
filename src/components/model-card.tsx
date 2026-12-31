@@ -28,7 +28,7 @@ export function ModelCard({
   settings: ClaudeSettings
   onSaved: () => unknown
 }) {
-  const { result } = useApi<ClaudeModel[]>('/claude/models')
+  const { result, reload } = useApi<ClaudeModel[]>('/claude/models')
   const { busy, error, run } = useAction()
   const models = result && 'data' in result ? result.data : null
   const loadError = result && 'error' in result ? result.error : null
@@ -97,7 +97,8 @@ export function ModelCard({
             {status}
           </FieldDescription>
         </Field>
-        <ErrorNote>{error ?? loadError}</ErrorNote>
+        <ErrorNote>{error}</ErrorNote>
+        <ErrorNote onRetry={reload}>{loadError}</ErrorNote>
       </CardContent>
     </Card>
   )
