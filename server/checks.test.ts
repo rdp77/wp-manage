@@ -31,6 +31,7 @@ const moved = (location: string) =>
 
 const asked: string[] = []
 let answers: Record<string, () => Response> = {}
+let online = true
 mock.method(
   globalThis,
   'fetch',
@@ -38,6 +39,7 @@ mock.method(
     const url = new URL(input)
     for (const name of ['wp-manage-check', '_']) url.searchParams.delete(name)
     asked.push(`${method} ${url.href}`)
+    if (!online) throw new TypeError('fetch failed')
     const answer = answers[url.href]?.() ?? new Response('', { status: 404 })
     Object.defineProperty(answer, 'url', { value: url.href })
     return answer
@@ -108,6 +110,20 @@ test('a site that is offline keeps its last link report', async () => {
   await assert.rejects(linkCheck.run(site), /could be read/)
   assert.equal(linkCheck.status(site).report?.pages, 3)
   assert.match(String(linkCheck.status(site).check?.error), /could be read/)
+})
+
+test('links are not called broken when this computer goes offline', async () => {
+  answers = {
+    ...list('pages', []),
+    ...list('posts', []),
+    [`${own}/`]: () => {
+      online = false
+      return html('<a href="/a">1</a> <a href="/b">2</a>')
+    },
+  }
+  await assert.rejects(linkCheck.run(site), /went offline/)
+  online = true
+  assert.equal(linkCheck.status(site).report?.pages, 3)
 })
 
 test('the speed of a page is stored, or what the site lacks for it', async () => {

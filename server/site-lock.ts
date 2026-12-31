@@ -14,6 +14,8 @@ export function assertSiteFree(siteId: number) {
   if (holder) throw busy(holder.name)
 }
 
+export const isSiteBusy = (siteId: number) => holders.has(siteId)
+
 /** Pages can fail for a moment then, which is no outage. */
 export function isSiteChanging(siteId: number) {
   const holder = holders.get(siteId)

@@ -67,6 +67,8 @@ export type UpdateItem = {
   /** What happens now. */
   step: string | null
   error: string | null
+  /** The site did not work after the update, also when that was undone. */
+  brokeSite?: boolean
 }
 
 /** The update of one or more sites that runs, or ran last. */

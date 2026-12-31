@@ -43,7 +43,7 @@ export async function runChecked<T>(
   try {
     return await runWithUndo(name, run, undo, pages, retryAfter)
   } finally {
-    // Failing here changes nothing for visitors. The next start of the app tries it again.
+    // Failing here changes nothing for visitors. The app tries it again later.
     await undo?.finish?.().catch((error) => {
       console.warn(`Leftovers of ${name} are still on the site:`, error.message)
     })

@@ -31,7 +31,7 @@ export async function prepareCoreRollback(site: Site): Promise<Undo | null> {
         isHalfway = true
         await putCoreBack(agent, key, access).catch((error) => {
           throw new WordPressError(
-            `${errorText(error)} Restart WP Manage to try it again.`,
+            `${errorText(error)} WP Manage tries it again every few minutes, so keep it running.`,
           )
         })
         isHalfway = false
@@ -44,7 +44,7 @@ export async function prepareCoreRollback(site: Site): Promise<Undo | null> {
       result: 'The old WordPress is back',
       note: 'Nothing that was added to the site meanwhile was lost.',
       finish: async () => {
-        // The next start of the app goes on with the copies, so they must stay.
+        // A later try goes on with the copies, so they must stay.
         if (isHalfway) return
         storeSession(key, { ...access, isDone: true })
         await clean(agent, key)

@@ -58,11 +58,11 @@ The "Updates" page of a site updates WordPress, a single plugin or theme, or eve
 
 "Update several sites" on the main dashboard does the same for the sites you select, one after the other. A failure on one site does not stop the others.
 
-After every update the app opens the home page and up to three other pages that worked before. When one of them is broken, it puts the old version of the plugin or theme back, turns off its automatic updates, and checks again. A plugin that breaks the site when you activate it is turned off again in the same way. The sites that still wait are left alone.
+After every update the app opens the home page and up to three other pages that worked before. When one of them is broken, it puts the old version of the plugin or theme back, turns off its automatic updates, and checks again. A plugin that breaks the site when you activate it is turned off again in the same way. The sites that still wait are left alone. When this computer goes offline during the check, the app waits up to 10 minutes for the connection before it judges the site.
 
 After an update that went well, "Back to ..." on the same page puts the old version back by hand, for 30 days.
 
-An update of WordPress itself is undone in the same way: before it, the connector copies the files of the present version, and afterwards those copies are deleted. When the app was closed during such an update, it looks at the site when it starts again, and puts the old version back only if the home page is broken. This needs connector 1.10.0, and room for a second copy of WordPress on the hosting. Without that room, WordPress is not updated.
+An update of WordPress itself is undone in the same way: before it, the connector copies the files of the present version, and afterwards those copies are deleted. When the app was closed during such an update, it looks at the site when it starts again, and every few minutes until that works, and puts the old version back only if the home page is broken. This needs connector 1.10.0, and room for a second copy of WordPress on the hosting. Without that room, WordPress is not updated.
 
 This needs connector 1.7.0 for plugins. It restores files, not the database, so nothing that visitors or authors added meanwhile is lost. The connector keeps the copies in a closed folder in `wp-content`. During an update it also places a small must-use plugin, `wp-manage-recovery.php`, which can undo the change when WordPress no longer loads, and removes itself within an hour.
 
@@ -78,7 +78,7 @@ You can also ask for updates in Prompt, for example "update WordPress and all pl
 
 Turnau is in a private repository, so it needs a GitHub token. Make a fine-grained token for only that repository, with the permission "Contents: Read-only", and enter it on the main dashboard. It is stored encrypted, like the other passwords, and is never sent to a site. Shortsmith is public and works without a token, but GitHub then allows only 60 requests an hour.
 
-When you turn on "Automatic" for one of them, this app installs a new release by itself, within about an hour and only while it runs. A version that failed is not tried again until the app restarts. New releases are looked up once an hour, or at once with "Check for updates".
+When you turn on "Automatic" for one of them, this app installs a new release by itself, within about an hour and only while it runs. A version that failed is tried again after a day, but not when it broke the site. New releases are looked up once an hour, or at once with "Check for updates".
 
 To add a plugin, list it in `server/github-plugins.ts`. Each release needs a zip with the name of the plugin folder, such as `turnau.zip`.
 
@@ -110,7 +110,7 @@ Measured with WordPress and six plugins, 312 MB. "Fast" and "High" are zstd 3 an
 
 Left out are caches, the folders of other backup plugins, links, and folders next to WordPress that do not belong to it. Multisite, and a `wp-content` in another place, are not supported.
 
-A restore first sends only what differs, next to the present site. Then it swaps files and tables, which closes the site for a moment. When the home page fails afterwards, or the app was closed halfway, the old state comes back; in the second case when the app starts again. Files and tables that are not in the backup are removed. `wp-config.php` and the connector stay as they are.
+A restore first sends only what differs, next to the present site. Then it swaps files and tables, which closes the site for a moment. When the home page fails afterwards, or the app was closed halfway, the old state comes back; in the second case when the app starts again. When the site cannot be reached then, the app tries it again every few minutes. Files and tables that are not in the backup are removed. `wp-config.php` and the connector stay as they are.
 
 To restore a site that is lost, install WordPress at the same address with the same table prefix, add the connector, and connect it here. Backups are found by that address.
 

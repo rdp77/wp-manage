@@ -7,7 +7,7 @@ import { findBrokenPage } from '../health.ts'
 import { type Site, sites } from '../schema.ts'
 import { decrypt, encrypt } from '../secrets.ts'
 import { listSettings, writeSetting } from '../settings.ts'
-import { withSiteLock } from '../site-lock.ts'
+import { isSiteBusy, withSiteLock } from '../site-lock.ts'
 import { WordPressError } from '../wordpress.ts'
 import {
   AGENT_GONE,
@@ -95,18 +95,24 @@ export async function startAgent(
   return { agent, access, maxUpload: started.maxUpload }
 }
 
-/** Ends the restores and updates that this app could not finish, because it was closed. */
+/** The sessions whose last try failed, so the history tells it once. */
+const failed = new Set<string>()
+
+/** Ends the restores and updates that this app could not finish. Call it again for what fails. */
 export async function endInterruptedSessions() {
   // Together, so a site that does not answer holds up no other.
   await Promise.all(
-    listSettings(SESSION).map(({ key, value }) =>
-      withSiteLock(
-        Number(key.split(':')[1]),
+    listSettings(SESSION).map(async ({ key, value }) => {
+      const siteId = Number(key.split(':')[1])
+      // Then the restore or update may still run, and needs its session.
+      if (isSiteBusy(siteId)) return
+      await withSiteLock(
+        siteId,
         'The clean-up after an interrupted restore or update',
         () => endSession(key, value),
         'restore',
-      ),
-    ),
+      )
+    }),
   )
 }
 
@@ -128,8 +134,11 @@ async function endSession(key: string, value: string) {
     }
   } catch (cause) {
     error = cause instanceof Error ? cause.message : String(cause)
+    if (failed.has(key)) return
+    failed.add(key)
     console.error(`${action} of ${session.data.url} failed:`, cause)
   }
+  if (!error) failed.delete(key)
   if (site) recordActivity(siteId, { source: 'monitor', action, error })
 }
 

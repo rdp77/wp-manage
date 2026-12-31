@@ -130,6 +130,7 @@ let homeStatus = 200
 let canRestore = false
 let editorStuck = false
 let coreBreaks = false
+let agentError: string | undefined
 type Answer = { data: unknown; status?: number }
 
 const day = (date: string, clicks: number, position: number) => ({
@@ -364,7 +365,9 @@ const wordpress = createServer(async (request, response) => {
       (await readText(request)).match(/name="action"\s+(\w+)/) ?? []
     toolCalls.push(`agent ${action}`)
     if (action === 'swap') homeStatus = 200
-    return response.end(JSON.stringify({ cursor: null, login: true }))
+    return response.end(
+      JSON.stringify({ cursor: null, login: true, error: agentError }),
+    )
   }
   const message = await readJson(request)
   const [site, path] = url.pathname.split('/wp-json')
@@ -961,6 +964,26 @@ test('an interrupted WordPress update is only undone on a broken site', async ()
   const [site] = db.select().from(sites).all()
   assert.throws(() => startUpdates([site]), /interrupted restore.*running/)
   await ending
+
+  const failures = async () => {
+    const response = await call(`/api/sites/${siteId}/activities`)
+    return ((await response.json()) as Activity[]).filter(({ error }) =>
+      error?.includes('Disk is full'),
+    ).length
+  }
+  agentError = 'Disk is full'
+  await end({})
+  await endInterruptedSessions()
+  assert.equal(await failures(), 1, 'the history tells a failure once')
+  agentError = undefined
+  toolCalls.length = 0
+  const release = lockSites([siteId], 'Site restore', 'restore')
+  await endInterruptedSessions()
+  assert.deepEqual(toolCalls, [], 'a restore that runs keeps its session')
+  release()
+  await endInterruptedSessions()
+  assert.deepEqual(toolCalls, ['agent rollback', 'agent wake', 'agent commit'])
+  assert.equal(readSetting(sessionKey(siteId)), null)
 })
 
 test('nothing is changed on a site during a restore', async () => {
@@ -1145,6 +1168,32 @@ test('plugins from GitHub are installed and updated, and keep the token here', a
     '0.4.2',
     'also after a restart',
   )
+
+  const tried = `auto_update_tried:${site.url}:turnau-main/turnau.php`
+  const installPackage = routes['/wp-manage/v1/install-package']
+  const tryAgain = async (stored: string | null) => {
+    writeSetting(tried, stored)
+    sentPackages = []
+    await updateFromGithub(site)
+    return sentPackages.length
+  }
+  routes['/wp-manage/v1/install-package'] = (message, url) => {
+    installPackage(message, url)
+    return { data: { message: 'Busy' }, status: 500 }
+  }
+  assert.equal(await tryAgain(null), 1)
+  const waits = readSetting(tried)
+  assert.match(String(waits), /^0\.4\.2 \d+$/)
+  assert.equal(await tryAgain(waits), 0, 'a failure waits a day')
+  assert.equal(await tryAgain('0.4.2 1'), 1, 'and is then tried again')
+  routes['/wp-manage/v1/install-package'] = (message, url) => {
+    homeStatus = 500
+    return installPackage(message, url)
+  }
+  assert.equal(await tryAgain(null), 1)
+  assert.equal(readSetting(tried), '0.4.2', 'what broke the site is not')
+  homeStatus = 200
+  routes['/wp-manage/v1/install-package'] = installPackage
 
   sentPackages = []
   routes['/wp-manage/v1/plugin-active'] = () => ({ data: { active: true } })

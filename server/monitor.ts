@@ -4,7 +4,7 @@ import { recordActivity } from './activity.ts'
 import { updateFromGithub } from './auto-update.ts'
 import { checkCertificate } from './certificate.ts'
 import { db } from './db.ts'
-import { findOutage } from './health.ts'
+import { findOutage, isOnline } from './health.ts'
 import { beat } from './heartbeat.ts'
 import { indexCheck } from './index-status.ts'
 import { linkCheck } from './link-check.ts'
@@ -26,15 +26,8 @@ const CERTIFICATE_EVERY = 12 * 60 * MINUTE
 const VULNERABILITIES_EVERY = 60 * MINUTE
 const GITHUB_EVERY = 60 * MINUTE
 const BACKUP_EVERY = 15 * MINUTE
+const INTERRUPTED_EVERY = 5 * MINUTE
 const RETRY_AFTER = 20_000
-
-const isOnline = () =>
-  fetch('https://www.gstatic.com/generate_204', {
-    signal: AbortSignal.timeout(10_000),
-  }).then(
-    () => true,
-    () => false,
-  )
 
 /** Returns whether the site works, or null when that cannot be judged now. */
 export async function checkUptime(site: Site, retryAfter = RETRY_AFTER) {
@@ -88,6 +81,11 @@ async function repeatTogether(check: Check, every: number) {
   }
 }
 
+const endInterrupted = () =>
+  endInterruptedSessions().catch((error) =>
+    console.error('Could not end interrupted work:', error),
+  )
+
 /** Checks all sites again and again while the app runs. */
 export function startMonitor() {
   closeInterruptedJob()
@@ -103,10 +101,10 @@ export function startMonitor() {
     repeat(async (site) => {
       if (check.isDue(site)) await check.run(site)
     }, WEEKLY_CHECKS_EVERY)
-  endInterruptedSessions()
-    .catch((error) => console.error('Could not end interrupted work:', error))
-    .finally(() => {
-      repeat(backUpWhenDue, BACKUP_EVERY)
-      repeat(updateFromGithub, GITHUB_EVERY)
-    })
+  endInterrupted().then(() => {
+    // The site or this computer can be offline at the first try.
+    setInterval(endInterrupted, INTERRUPTED_EVERY)
+    repeat(backUpWhenDue, BACKUP_EVERY)
+    repeat(updateFromGithub, GITHUB_EVERY)
+  })
 }

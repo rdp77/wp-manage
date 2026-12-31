@@ -1,6 +1,7 @@
 import { lookup } from 'node:dns/promises'
 import { BlockList, isIP } from 'node:net'
 import type { BrokenLink, LinkReport } from '../shared/types.ts'
+import { isOnline } from './health.ts'
 import type { Site } from './schema.ts'
 import { createSiteCheck } from './site-check.ts'
 import { request, WordPressError } from './wordpress.ts'
@@ -98,6 +99,14 @@ function withoutHash(url: URL) {
   return url.href
 }
 
+/** Without a connection, every link would look broken. */
+async function assertOnline() {
+  if (!(await isOnline()))
+    throw new Error(
+      'This computer went offline during the check. Start it again when you are online.',
+    )
+}
+
 async function readPage(url: string) {
   try {
     const response = await fetch(url, {
@@ -111,6 +120,7 @@ async function readPage(url: string) {
       ? { problem: null, links: findLinks(html, response.url) }
       : { problem: `Answers HTTP ${response.status}`, links: [] }
   } catch {
+    await assertOnline()
     return { problem: 'Does not answer', links: [] }
   }
 }
@@ -188,7 +198,9 @@ async function findLinkProblem(link: string, site: Site) {
     }
     return 'Redirects without end'
   } catch (error) {
-    return describeFailure(error, url.origin === origin)
+    const problem = describeFailure(error, url.origin === origin)
+    if (problem) await assertOnline()
+    return problem
   }
 }
 

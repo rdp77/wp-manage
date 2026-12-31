@@ -2,6 +2,19 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import type { Site } from './schema.ts'
 import { request, WordPressError } from './wordpress.ts'
 
+const UNREACHABLE = 'Site cannot be reached'
+/** How long a check waits for this computer to be online again. */
+const OFFLINE_LIMIT = 10 * 60 * 1000
+
+/** Whether this computer has a connection, so a site that does not answer is to blame itself. */
+export const isOnline = () =>
+  fetch('https://www.gstatic.com/generate_204', {
+    signal: AbortSignal.timeout(10_000),
+  }).then(
+    () => true,
+    () => false,
+  )
+
 /** Why visitors cannot open an address, or null. */
 export async function findOutage(address: string) {
   const url = new URL(address)
@@ -14,7 +27,7 @@ export async function findOutage(address: string) {
     if (response.ok || [401, 403].includes(response.status)) return null
     return `Site answers HTTP ${response.status}`
   } catch {
-    return 'Site cannot be reached'
+    return UNREACHABLE
   }
 }
 
@@ -44,12 +57,27 @@ export async function findWorkingPages(site: Site) {
   return urls.filter((_, index) => !outages[index])
 }
 
+/** Looks again after a pause, and waits while this computer is offline. */
+async function findLastingOutage(url: string, retryAfter: number) {
+  // Does not count the time that this computer sleeps.
+  const giveUpAt = performance.now() + OFFLINE_LIMIT
+  while (performance.now() < giveUpAt) {
+    await sleep(retryAfter)
+    const problem = await findOutage(url)
+    if (problem !== UNREACHABLE) return problem
+    // Asks once more, because the connection may have come back just now.
+    if (await isOnline()) return findOutage(url)
+  }
+  throw new WordPressError(
+    'This computer is offline, so the site could not be checked. Look at the site when you are online again.',
+  )
+}
+
 /** The first page that stays broken. WordPress is briefly closed during an update. */
 export async function findBrokenPage(urls: string[], retryAfter: number) {
   for (const url of urls) {
     if (!(await findOutage(url))) continue
-    await sleep(retryAfter)
-    const problem = await findOutage(url)
+    const problem = await findLastingOutage(url, retryAfter)
     if (problem) return { url, problem }
   }
   return null

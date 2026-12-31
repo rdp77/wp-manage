@@ -212,7 +212,7 @@ export async function restoreSite(
   storeSession(sessionKey(site.id), { ...access, isDone: true })
   await clean(agent, sessionKey(site.id)).catch((error) =>
     progress.note(
-      `The site is restored, but temporary files are left on it. WP Manage tries to delete them again when it starts. ${error.message}`,
+      `The site is restored, but temporary files are left on it. WP Manage tries to delete them again every few minutes. ${error.message}`,
     ),
   )
   await checkLogin(site, login, progress)
@@ -230,7 +230,7 @@ async function giveUp(
   } catch (error) {
     console.error(error)
     throw new WordPressError(
-      `${reason} Going back to the earlier state failed too. Restart WP Manage to try it again.`,
+      `${reason} Going back to the earlier state failed too. WP Manage tries it again every few minutes, so keep it running.`,
     )
   }
   if (!(cause instanceof WordPressError)) throw cause

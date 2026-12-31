@@ -180,8 +180,9 @@ async function runJob(sites: Site[], items: UpdateItem[], options: Options) {
       if (!(error instanceof WordPressError)) console.error(error)
       item.state = 'failed'
       item.error = errorText(error)
+      item.brokeSite = error instanceof SiteBrokenError
       // The same plugin could break the next site as well.
-      if (error instanceof SiteBrokenError) return
+      if (item.brokeSite) return
     } finally {
       item.step = null
       remember()
