@@ -18,6 +18,7 @@ import { getClaudeSettings, listModels, setModel } from './claude.ts'
 import * as connector from './connector.ts'
 import { connectorZip } from './connector-zip.ts'
 import { db } from './db.ts'
+import { saveGithubToken, viewGithub } from './github-plugins.ts'
 import { readClosed } from './heartbeat.ts'
 import { body, findSite, HttpError } from './http.ts'
 import { withTools } from './mcp.ts'
@@ -155,6 +156,14 @@ app.get('/api/uptime-kuma', async (c) => c.json(await viewKuma()))
 app.put('/api/uptime-kuma', async (c) => {
   await saveKuma(await body(c, kumaInput))
   return c.json(await viewKuma())
+})
+
+app.get('/api/github', async (c) => c.json(await viewGithub()))
+
+app.put('/api/github', async (c) => {
+  const { token } = await body(c, z.object({ token: z.string().trim() }))
+  await saveGithubToken(token)
+  return c.json(await viewGithub())
 })
 
 app.get('/api/closed', (c) => c.json(readClosed()))

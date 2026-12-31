@@ -22,7 +22,6 @@ function Turnau() {
         plugin="Turnau"
         mainFile="turnau.php"
         purpose="This page uses the Turnau plugin, which writes articles from a list of keywords."
-        installPath="plugin-install.php"
         title="Articles"
         description="Written from a list of keywords."
       >

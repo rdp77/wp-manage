@@ -40,7 +40,15 @@ export function PluginItem({
       </UpdatableItem>
     )
   return (
-    <UpdatableItem {...shared} item={plugin}>
+    <UpdatableItem
+      {...shared}
+      item={plugin}
+      licenceNote={
+        plugin.fromGithub
+          ? '. Update the WP Manage Connector first.'
+          : undefined
+      }
+    >
       {plugin.active ? (
         <ConfirmButton
           variant="outline"

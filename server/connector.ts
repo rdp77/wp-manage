@@ -1,5 +1,6 @@
 import type {
   PluginReport,
+  PluginStatus,
   SearchMetrics,
   SecurityReport,
   SeoReport,
@@ -7,6 +8,12 @@ import type {
   TagArchives,
 } from '../shared/types.ts'
 import { connectorVersion, connectorZip } from './connector-zip.ts'
+import {
+  downloadPlugin,
+  findGithubPlugin,
+  findRelease,
+} from './github-plugins.ts'
+import { HttpError } from './http.ts'
 import {
   CONNECTOR,
   ConnectorMissingError,
@@ -27,8 +34,9 @@ export async function getStatus(
   refresh = false,
 ): Promise<SiteStatus | null> {
   try {
-    return withConnectorUpdate(
+    return await withOurUpdates(
       await callConnector(site, `status?refresh=${refresh ? 1 : 0}`),
+      refresh,
     )
   } catch (error) {
     if (error instanceof ConnectorMissingError) return null
@@ -40,17 +48,45 @@ const isOlder = (version: string, than: string) =>
   version.localeCompare(than, 'en', { numeric: true }) < 0
 
 /** wordpress.org does not know the connector, so this app announces its updates. */
-function withConnectorUpdate(status: SiteStatus): SiteStatus {
+function withConnectorUpdate(plugin: PluginStatus): PluginStatus {
   const latest = connectorVersion()
-  const plugins = status.plugins.map((plugin) =>
-    plugin.self
-      ? {
-          ...plugin,
-          newVersion: isOlder(plugin.version, latest) ? latest : null,
-          // Older versions cannot replace themselves.
-          canUpdate: !isOlder(plugin.version, '1.6.0'),
-        }
-      : plugin,
+  return {
+    ...plugin,
+    newVersion: isOlder(plugin.version, latest) ? latest : null,
+    // Older versions cannot replace themselves.
+    canUpdate: !isOlder(plugin.version, '1.6.0'),
+  }
+}
+
+/** Only the release counts: wordpress.org could have another plugin in the same folder. */
+async function withGithubUpdate(
+  plugin: PluginStatus,
+  connector: string,
+  refresh: boolean,
+): Promise<PluginStatus> {
+  const source = findGithubPlugin(plugin.file)
+  if (!source) return plugin
+  const found = await findRelease(source, refresh)
+  const latest = 'release' in found ? found.release.version : plugin.version
+  return {
+    ...plugin,
+    fromGithub: true,
+    newVersion: isOlder(plugin.version, latest) ? latest : null,
+    canUpdate: !isOlder(connector, '1.11.0'),
+  }
+}
+
+async function withOurUpdates(
+  status: SiteStatus,
+  refresh: boolean,
+): Promise<SiteStatus> {
+  const connector = status.plugins.find(({ self }) => self)?.version ?? '0'
+  const plugins = await Promise.all(
+    status.plugins.map((plugin) =>
+      plugin.self
+        ? withConnectorUpdate(plugin)
+        : withGithubUpdate(plugin, connector, refresh),
+    ),
   )
   return { ...status, plugins }
 }
@@ -74,13 +110,27 @@ export async function updateCore(site: Credentials) {
   return result
 }
 
-export const updatePlugin = (site: Credentials, plugin: string) =>
-  plugin.endsWith('/wp-manage-connector.php')
-    ? callConnector(site, 'update-connector', {
-        version: connectorVersion(),
-        package: Buffer.from(connectorZip()).toString('base64'),
-      })
-    : callConnector(site, 'update-plugin', { plugin })
+export async function updatePlugin(site: Credentials, plugin: string) {
+  if (plugin.endsWith('/wp-manage-connector.php'))
+    return callConnector(site, 'update-connector', {
+      version: connectorVersion(),
+      package: Buffer.from(connectorZip()).toString('base64'),
+    })
+  if (findGithubPlugin(plugin)) return installFromGithub(site, plugin)
+  return callConnector(site, 'update-plugin', { plugin })
+}
+
+/** Installs or updates it. This app downloads it, so the site never gets the GitHub token. */
+export async function installFromGithub(site: Credentials, plugin: string) {
+  const source = findGithubPlugin(plugin)
+  if (!source) throw new HttpError(404, 'This plugin is not on GitHub.')
+  const { version, bytes } = await downloadPlugin(source)
+  return callConnector(site, 'install-package', {
+    plugin,
+    version,
+    package: bytes.toString('base64'),
+  })
+}
 
 export const updateTheme = (site: Credentials, theme: string) =>
   callConnector(site, 'update-theme', { theme })

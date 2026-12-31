@@ -30,7 +30,7 @@ For daily use without dev mode, run `pnpm build && pnpm start` and open http://l
 
 [EMCP Tools](https://github.com/msrbuilds/elementor-mcp) also works, through the "Additional MCP" field.
 
-Search Console, SEO and Security need connector 1.2.0 or newer, Turnau and Shortsmith need 1.3.0, the index status and "Fix SEO" need 1.4.0, "Tidy up content" needs 1.5.0, the Elementor preview needs 1.6.0, and putting back an old plugin version needs 1.7.0, backups need 1.8.0, themes, and turning a plugin that breaks the site off again, need 1.9.0, the page speed, and putting WordPress itself back, need 1.10.0, and suggesting keywords, retrying all failed ones, and the calendar of Turnau need 1.11.0. Update to 1.10.0 before you restore a backup: with older versions, a restore that is cut off at its very end can lose files. From 1.6.0 on, update the connector from the "Updates" page of the site, like any other plugin. To update an older one, download it again and upload it in wp-admin under Plugins > Add New > Upload Plugin, then choose "Replace current with uploaded".
+Search Console, SEO and Security need connector 1.2.0 or newer, Turnau and Shortsmith need 1.3.0, the index status and "Fix SEO" need 1.4.0, "Tidy up content" needs 1.5.0, the Elementor preview needs 1.6.0, and putting back an old plugin version needs 1.7.0, backups need 1.8.0, themes, and turning a plugin that breaks the site off again, need 1.9.0, the page speed, and putting WordPress itself back, need 1.10.0, and suggesting keywords, retrying all failed ones, the calendar of Turnau, and plugins from GitHub need 1.11.0. Update to 1.10.0 before you restore a backup: with older versions, a restore that is cut off at its very end can lose files. From 1.6.0 on, update the connector from the "Updates" page of the site, like any other plugin. To update an older one, download it again and upload it in wp-admin under Plugins > Add New > Upload Plugin, then choose "Replace current with uploaded".
 
 ## Dashboards
 
@@ -71,6 +71,16 @@ Updates run in the server of this app, so you can close the page, but not the ap
 Only one update, backup or restore runs on a site at a time. Other sites can go on meanwhile, but only one backup or restore runs at once.
 
 You can also ask for updates in Prompt, for example "update WordPress and all plugins".
+
+### Plugins from GitHub
+
+[Turnau](https://github.com/rdp77/turnau) and [Shortsmith](https://github.com/rdp77/shortsmith) are not on wordpress.org. The "Updates" page of a site installs them from their latest GitHub release, and updates them like any other plugin, with the same check afterwards. This app downloads the zip of the release and sends it to the site.
+
+Turnau is in a private repository, so it needs a GitHub token. Make a fine-grained token for only that repository, with the permission "Contents: Read-only", and enter it on the main dashboard. It is stored encrypted, like the other passwords, and is never sent to a site.
+
+When you turn on "Automatic" for one of them, this app installs a new release by itself, within about an hour and only while it runs. A version that failed is not tried again until the app restarts. New releases are looked up once an hour, or at once with "Check for updates".
+
+To add a plugin, list it in `server/github-plugins.ts`. Each release needs a zip with the name of the plugin folder, such as `turnau.zip`.
 
 ### Known security problems
 

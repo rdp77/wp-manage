@@ -3,6 +3,7 @@ import { cn } from 'cn'
 import { ClockIcon, GlobeIcon, PlusIcon } from 'lucide-react'
 import { api, useApi } from '@/api'
 import { BackupCard } from '@/components/backup-card'
+import { GithubSettingsCard } from '@/components/github-settings-card'
 import { KumaSettingsCard } from '@/components/kuma-settings-card'
 import { ModelCard } from '@/components/model-card'
 import { ErrorNote, Page } from '@/components/page'
@@ -35,6 +36,7 @@ import { countUpdates } from '@/site-status'
 import type {
   ClaudeSettings,
   Closed,
+  GithubView,
   KumaView,
   Overview,
   RecentChat,
@@ -60,6 +62,8 @@ function Dashboard() {
   const router = useRouter()
   const { summaries, refreshing, refresh } = useSiteSummaries(sites, overview)
   const { result, setData: setKuma } = useApi<KumaView>('/uptime-kuma')
+  const { result: githubResult, setData: setGithub } =
+    useApi<GithubView>('/github')
   const kuma = result && 'data' in result ? result.data : null
   const kumaError = result && 'error' in result ? result.error : kuma?.error
 
@@ -159,6 +163,10 @@ function Dashboard() {
           sites={sites}
           onSaved={setKuma}
         />
+      )}
+
+      {githubResult && 'data' in githubResult && sites.length > 0 && (
+        <GithubSettingsCard github={githubResult.data} onSaved={setGithub} />
       )}
 
       <BackupCard onRestored={() => router.invalidate()} />

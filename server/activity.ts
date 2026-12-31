@@ -65,6 +65,7 @@ const ACTIONS: Record<string, (input: Input) => [string, string?]> = {
     active ? 'Activate plugin' : 'Deactivate plugin',
     String(plugin),
   ],
+  'install-plugin': ({ plugin }) => ['Install plugin', String(plugin)],
   'plugin-auto-update': ({ plugin, enabled }) => [
     enabled ? 'Turn on automatic updates' : 'Turn off automatic updates',
     String(plugin),

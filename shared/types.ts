@@ -18,7 +18,21 @@ export type PluginStatus = {
   /** Can be put back. Missing in connectors before 1.7.0. */
   previousVersion?: string | null
   self: boolean
+  /** Its updates come from GitHub, through this app. */
+  fromGithub?: boolean
 }
+
+export type GithubPluginView = {
+  name: string
+  repository: string
+  file: string
+  isPrivate: boolean
+  /** The newest release, or null when it is unknown. */
+  version: string | null
+  error: string | null
+}
+
+export type GithubView = { hasToken: boolean; plugins: GithubPluginView[] }
 
 export type ThemeStatus = {
   slug: string

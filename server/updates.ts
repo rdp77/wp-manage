@@ -1,4 +1,9 @@
-import { type Change, runChecked } from './checked-change.ts'
+import {
+  type Change,
+  errorText,
+  runChecked,
+  SiteBrokenError,
+} from './checked-change.ts'
 import * as connector from './connector.ts'
 import { prepareCoreRollback } from './core-rollback.ts'
 import { findWorkingPages } from './health.ts'
@@ -11,6 +16,7 @@ import {
 import type { Site } from './schema.ts'
 import { backUpBeforeUpdate } from './site-backup/before-update.ts'
 import { withSiteLock } from './site-lock.ts'
+import { WordPressError } from './wordpress.ts'
 
 /** The folder of a plugin or theme, for when its name is not at hand. */
 const slug = (extension: Extension) =>
@@ -53,20 +59,34 @@ export const restoreExtension = (site: Site, extension: Extension) =>
     ),
   )
 
+const activation = (site: Site, plugin: string, active: boolean): Change => ({
+  name: `${active ? 'Activating' : 'Deactivating'} ${slug({ plugin })}`,
+  prepare: async () =>
+    active
+      ? prepareActivation(site, plugin)
+      : {
+          run: () => connector.setPluginActive(site, plugin, true),
+          result: 'The plugin is active again',
+        },
+  run: () => connector.setPluginActive(site, plugin, active),
+})
+
 export const setPluginActive = (site: Site, plugin: string, active: boolean) =>
   withSiteLock(site.id, 'A change of a plugin', async () =>
-    runChecked(
-      {
-        name: `${active ? 'Activating' : 'Deactivating'} ${slug({ plugin })}`,
-        prepare: async () =>
-          active
-            ? prepareActivation(site, plugin)
-            : {
-                run: () => connector.setPluginActive(site, plugin, true),
-                result: 'The plugin is active again',
-              },
-        run: () => connector.setPluginActive(site, plugin, active),
-      },
-      await findWorkingPages(site),
-    ),
+    runChecked(activation(site, plugin, active), await findWorkingPages(site)),
   )
+
+/** Installs a plugin from GitHub and turns it on. */
+export const installPlugin = (site: Site, plugin: string) =>
+  withSiteLock(site.id, 'Installing a plugin', async () => {
+    const pages = await findWorkingPages(site)
+    await connector.installFromGithub(site, plugin)
+    try {
+      await runChecked(activation(site, plugin, true), pages)
+    } catch (error) {
+      if (error instanceof SiteBrokenError) throw error
+      throw new WordPressError(
+        `The plugin is installed, but could not be activated: ${errorText(error)}`,
+      )
+    }
+  })

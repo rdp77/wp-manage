@@ -14,6 +14,7 @@ import type {
   BackupStatus,
   ChatView,
   CheckResult,
+  GithubView,
   IndexReport,
   MergeOverview,
   Overview,
@@ -44,6 +45,7 @@ const { getSecurity, getSeo, saveSeo } = await import('./connector.ts')
 const { addShortsmithJob, getShortsmith, getTurnau } = await import(
   './content-plugins.ts'
 )
+const { updateFromGithub } = await import('./auto-update.ts')
 const { connectorVersion } = await import('./connector-zip.ts')
 const { db } = await import('./db.ts')
 const { indexCheck } = await import('./index-status.ts')
@@ -68,9 +70,33 @@ const realFetch = globalThis.fetch
 let problems: Record<string, unknown[]> = {}
 globalThis.fetch = async (input, init) => {
   const url = new URL(input instanceof Request ? input.url : input)
+  if (url.host === 'api.github.com')
+    return answerGithub(url.pathname, new Headers(init?.headers))
   if (url.host !== 'www.wpvulnerability.net') return realFetch(input, init)
   const vulnerability = problems[url.pathname.split('/')[2]] ?? null
   return Response.json({ error: 0, data: { vulnerability } })
+}
+
+const githubVersion = '0.4.2'
+let githubDigest: string | undefined
+function answerGithub(path: string, headers: Headers) {
+  const authorization = headers.get('authorization')
+  if (path.startsWith('/repos/rdp77/shortsmith'))
+    assert.equal(authorization, null, 'a public repository gets no token')
+  else if (authorization !== 'Bearer good')
+    return Response.json({}, { status: authorization ? 401 : 404 })
+  if (path.endsWith('/assets/1')) return new Response('zip')
+  const [, , , name] = path.split('/')
+  return Response.json({
+    tag_name: githubVersion,
+    assets: [
+      {
+        name: `${name}.zip`,
+        url: `https://api.github.com/repos/rdp77/${name}/releases/assets/1`,
+        digest: githubDigest,
+      },
+    ],
+  })
 }
 
 const readText = async (request: IncomingMessage) => {
@@ -94,6 +120,7 @@ let themes: unknown[] = []
 let activations: boolean[] = []
 let indexFails = false
 let sentConnector: unknown
+let sentPackages: object[] = []
 let wordpressUrl = ''
 let previewUrl = ''
 let editorActive = false
@@ -149,6 +176,10 @@ const routes: Record<string, (message: unknown, url: URL) => Answer> = {
   '/wp-manage/v1/update-connector': (message) => {
     sentConnector = message
     return { data: { version: '1' } }
+  },
+  '/wp-manage/v1/install-package': (message) => {
+    sentPackages.push(message as object)
+    return { data: { version: githubVersion } }
   },
   '/wp-manage/v1/keep-core': () =>
     canRestore
@@ -954,6 +985,91 @@ test('a plugin that breaks the site is turned off again', async () => {
   canRestore = false
   assert.deepEqual(activations, [true, false, true], 'with the recovery key')
   assert.equal(homeStatus, 200)
+})
+
+test('plugins from GitHub are installed and updated, and keep the token here', async () => {
+  const github = async () =>
+    (await (await call('/api/github')).json()) as GithubView
+  const saveToken = (token: string) =>
+    app.request('http://localhost/api/github', {
+      method: 'PUT',
+      headers: { host: 'localhost', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token }),
+    })
+  const [turnau, shortsmith] = (await github()).plugins
+  assert.match(String(turnau.error), /private repository/)
+  assert.deepEqual([shortsmith.version, shortsmith.error], ['0.4.2', null])
+  assert.equal((await saveToken('bad')).status, 400)
+  assert.equal((await github()).hasToken, false)
+  assert.equal((await saveToken('good')).status, 200)
+  assert.doesNotMatch(JSON.stringify(await github()), /good/)
+
+  const plugin = (file: string, version: string, more = {}) => ({
+    file,
+    name: file,
+    version,
+    newVersion: '99',
+    autoUpdate: false,
+    ...more,
+  })
+  const connector = (version: string) =>
+    plugin('wp-manage-connector/wp-manage-connector.php', version, {
+      self: true,
+    })
+  const offers = async () => {
+    const response = await call(`/api/sites/${siteId}/status`)
+    const { plugins } = (await response.json()) as SiteStatus
+    return plugins
+      .slice(1)
+      .map(({ newVersion, canUpdate }) => [newVersion, canUpdate])
+  }
+  installed = [
+    connector('1.10.0'),
+    plugin('turnau-main/turnau.php', '0.4.1'),
+    plugin('shortsmith/shortsmith.php', '0.4.2'),
+  ]
+  assert.deepEqual(await offers(), [
+    ['0.4.2', false],
+    [null, false],
+  ])
+  installed[0] = connector('1.11.0')
+  assert.deepEqual((await offers())[0], ['0.4.2', true])
+
+  const [site] = db.select().from(sites).all()
+  await updateFromGithub(site)
+  assert.deepEqual(sentPackages, [], 'automatic updates are off')
+  installed[1] = plugin('turnau-main/turnau.php', '0.4.1', { autoUpdate: true })
+  await offers()
+  await updateFromGithub(site)
+  const sent = {
+    plugin: 'turnau-main/turnau.php',
+    version: '0.4.2',
+    package: Buffer.from('zip').toString('base64'),
+  }
+  assert.deepEqual(sentPackages, [sent])
+  await updateFromGithub(site)
+  assert.equal(sentPackages.length, 1, 'the same version is tried once')
+
+  sentPackages = []
+  routes['/wp-manage/v1/plugin-active'] = () => ({ data: { active: true } })
+  const install = (file: string) =>
+    call(`/api/sites/${siteId}/install-plugin`, { plugin: file })
+  assert.equal((await install('turnau/turnau.php')).status, 200)
+  assert.deepEqual(sentPackages, [{ ...sent, plugin: 'turnau/turnau.php' }])
+  assert.equal((await install('other/other.php')).status, 404)
+  routes['/wp-manage/v1/plugin-active'] = () => ({
+    data: { message: '<p>Critical error.</p>' },
+    status: 500,
+  })
+  assert.match(
+    await (await install('turnau/turnau.php')).text(),
+    /is installed, but could not be activated: Critical error\."/,
+  )
+
+  githubDigest = 'sha256:0'
+  assert.match(await (await install('turnau/turnau.php')).text(), /damaged/)
+  assert.equal(sentPackages.length, 2)
+  installed = []
 })
 
 test('an update that was cut off is reported at the next start', () => {

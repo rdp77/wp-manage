@@ -119,8 +119,10 @@ async function explainFailure(
       data?.message ??
         'The site blocks API access (403), usually through a security plugin. In All-In-One Security, open Firewall, find "WP REST API settings", then check "wp", "wp-manage" and "mcp" under "Whitelist REST routes".',
     )
+  // WordPress describes a crash in HTML.
+  const message = data?.message?.replace(/<[^>]+>/g, ' ').trim()
   return new WordPressError(
-    data?.message ?? `The site answered with error HTTP ${status}.`,
+    message || `The site answered with error HTTP ${status}.`,
     data?.code,
   )
 }

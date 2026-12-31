@@ -2,6 +2,7 @@ import { createFileRoute, getRouteApi, useRouter } from '@tanstack/react-router'
 import { RefreshCwIcon } from 'lucide-react'
 import { useCallback } from 'react'
 import { api, useAction } from '@/api'
+import { GithubPluginsCard } from '@/components/github-plugins-card'
 import { ConfirmButton, ErrorNote, Page } from '@/components/page'
 import { PluginItem } from '@/components/plugin-item'
 import { ConnectorNotice } from '@/components/setup-notice'
@@ -209,6 +210,16 @@ function UpdateList({ status }: { status: SiteStatus }) {
           </ItemGroup>
         </CardContent>
       </Card>
+
+      <GithubPluginsCard
+        status={status}
+        disabled={disabled}
+        onInstall={({ name, file }) =>
+          act(`Installing ${name}`, () =>
+            post('install-plugin', { plugin: file }),
+          )
+        }
+      />
 
       {themes && (
         <Card>

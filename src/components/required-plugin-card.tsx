@@ -27,8 +27,8 @@ export function RequiredPluginCard<T>({
   mainFile: string
   /** Shown when the plugin is missing. */
   purpose: string
-  /** Where to get the plugin, below wp-admin. */
-  installPath: string
+  /** Where to get the plugin, below wp-admin. Without it, the Updates page installs it. */
+  installPath?: string
   title?: string
   description: string
   children: (

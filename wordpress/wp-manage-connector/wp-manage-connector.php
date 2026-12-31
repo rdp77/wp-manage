@@ -35,7 +35,7 @@ function wpmc_article( $post_id ) {
 
 require __DIR__ . '/includes/updates.php';
 require __DIR__ . '/includes/themes.php';
-require __DIR__ . '/includes/self-update.php';
+require __DIR__ . '/includes/packages.php';
 require_once __DIR__ . '/includes/recovery.php';
 require __DIR__ . '/includes/rollback.php';
 require __DIR__ . '/includes/backup.php';

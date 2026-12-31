@@ -30,6 +30,11 @@ let job: UpdateJob | null = null
 
 export const getUpdateJob = () => job
 
+let finished = Promise.resolve()
+
+/** Resolves when no update runs any more. */
+export const whenUpdated = () => finished
+
 /** Stored, so the page can tell what happened when the app was closed halfway. */
 const remember = () => writeSetting(KEY, JSON.stringify(job))
 
@@ -218,7 +223,7 @@ export function startUpdates(sites: Site[], options: Options = {}): UpdateJob {
   const started: UpdateJob = { items, finishedAt: null }
   job = started
   remember()
-  runJob(sites, items, options).finally(() => {
+  finished = runJob(sites, items, options).finally(() => {
     for (const item of items)
       if (item.state === 'waiting') item.state = 'skipped'
     started.finishedAt = new Date().toISOString()

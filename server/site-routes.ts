@@ -28,7 +28,7 @@ import { startBackup, startRestore } from './site-backup/job.ts'
 import { listBackups, removeBackup } from './site-backup/store.ts'
 import { assertSiteFree } from './site-lock.ts'
 import { speedCheck } from './speed-check.ts'
-import { restoreExtension, setPluginActive } from './updates.ts'
+import { installPlugin, restoreExtension, setPluginActive } from './updates.ts'
 import { checkVulnerabilities } from './vulnerabilities.ts'
 
 /** What the app reads from a site and changes on it, below /api/sites/:siteId. */
@@ -151,6 +151,12 @@ siteRoutes.post('/theme-auto-update', async (c) => {
 siteRoutes.post('/plugin-active', async (c) => {
   const input = await body(c, pluginInput.extend({ active: z.boolean() }))
   await setPluginActive(findSite(c), input.plugin, input.active)
+  return c.json({})
+})
+
+siteRoutes.post('/install-plugin', async (c) => {
+  const { plugin } = await body(c, pluginInput)
+  await installPlugin(findSite(c), plugin)
   return c.json({})
 })
 

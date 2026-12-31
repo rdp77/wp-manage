@@ -20,7 +20,6 @@ function Shortsmith() {
         plugin="Shortsmith"
         mainFile="shortsmith.php"
         purpose="This page uses the Shortsmith plugin, which writes articles from YouTube Shorts."
-        installPath="plugin-install.php"
         title="Articles"
         description="Written from YouTube Shorts."
       >

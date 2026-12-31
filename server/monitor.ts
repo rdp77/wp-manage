@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import type { Uptime } from '../shared/types.ts'
 import { recordActivity } from './activity.ts'
+import { updateFromGithub } from './auto-update.ts'
 import { checkCertificate } from './certificate.ts'
 import { db } from './db.ts'
 import { findOutage } from './health.ts'
@@ -22,6 +23,7 @@ const WEEKLY_CHECKS_EVERY = 60 * MINUTE
 const CERTIFICATE_EVERY = 12 * 60 * MINUTE
 /** Looks whether a day has passed. */
 const VULNERABILITIES_EVERY = 60 * MINUTE
+const GITHUB_EVERY = 60 * MINUTE
 const BACKUP_EVERY = 15 * MINUTE
 const RETRY_AFTER = 20_000
 
@@ -92,6 +94,7 @@ export function startMonitor() {
   repeatTogether((site) => checkUptime(site), UPTIME_EVERY)
   repeatTogether(checkCertificate, CERTIFICATE_EVERY)
   repeat(checkVulnerabilitiesWhenDue, VULNERABILITIES_EVERY)
+  repeat(updateFromGithub, GITHUB_EVERY)
   // Apart from the others: each of these takes minutes for a large site.
   for (const check of [indexCheck, linkCheck, speedCheck])
     repeat(async (site) => {

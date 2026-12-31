@@ -1,8 +1,9 @@
+import { Link } from '@tanstack/react-router'
 import { api, useAction, useApi } from '@/api'
 import { ButtonLink } from '@/components/links'
 import { ErrorNote } from '@/components/page'
 import { SetupNotice } from '@/components/setup-notice'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { findPlugin, useMenuUpdate } from '@/installed-plugins'
@@ -21,7 +22,7 @@ export function MissingPlugin({
   plugin: string
   mainFile: string
   purpose: string
-  installPath: string
+  installPath?: string
   onRetry: () => void
 }) {
   const { result, reload } = useApi<SiteStatus | null>(
@@ -52,9 +53,19 @@ export function MissingPlugin({
       <SetupNotice
         title={`${plugin} is not installed`}
         action={
-          <ButtonLink href={`${site.url}/wp-admin/${installPath}`}>
-            Install in wp-admin
-          </ButtonLink>
+          installPath ? (
+            <ButtonLink href={`${site.url}/wp-admin/${installPath}`}>
+              Install in wp-admin
+            </ButtonLink>
+          ) : (
+            <Link
+              to="/sites/$siteId/updates"
+              params={{ siteId: String(site.id) }}
+              className={buttonVariants()}
+            >
+              Install on the Updates page
+            </Link>
+          )
         }
         onRetry={onRetry}
       >

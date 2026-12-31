@@ -46,7 +46,7 @@ const readTool = <T extends z.ZodObject>(
 export const appTools = (site: Site): [string, SiteTool][] => [
   readTool(
     'wp-manage-check-updates',
-    'Lists the WordPress version, the installed plugins and themes, and the updates available for them. newVersion is null when there is no update. canUpdate is false when a plugin needs a licence first.',
+    'Lists the WordPress version, the installed plugins and themes, and the updates available for them. newVersion is null when there is no update. canUpdate is false when a plugin needs a licence first, or, with fromGithub, a newer connector.',
     z.object({
       refresh: z
         .boolean()

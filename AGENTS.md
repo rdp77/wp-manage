@@ -90,6 +90,7 @@ These rules apply to every change. When two rules conflict, choose the simpler c
 - `server/site-backup/session.ts`: the restore script on a site, from start to clean-up, also after the app was closed. `core-rollback.ts` uses it to put WordPress itself back.
 - `server/site-check.ts`: a weekly check with a stored report. `index-status.ts`, `link-check.ts` and `speed-check.ts` use it. `vulnerabilities.ts`: known security problems. `heartbeat.ts`: when the app was off.
 - `server/uptime-kuma.ts`: reads the monitors of an Uptime Kuma server, and reports to it that this app runs.
+- `server/github-plugins.ts`: plugins that come from GitHub releases, and the token for private ones. `auto-update.ts` installs their new releases. `includes/packages.php` in the connector receives them.
 - `server/merge.ts`: proposals to merge similar posts.
 - `server/backup.ts`: backup and restore of the database. List a new table in `TABLES`.
 - `server/elementor.ts`: calls to Elementor MCP, and the Atomic Editor.
