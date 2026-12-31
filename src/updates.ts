@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import type { SiteStatus, UpdateJob } from '../shared/types'
+import type { SiteStatus, UpdateItem, UpdateJob } from '../shared/types'
 import { api, useApi, usePolling } from './api'
 import { formatCount } from './format'
 import { updatablePlugins, updatableThemes } from './site-status'
@@ -18,6 +18,12 @@ export const describeUpdates = (status: SiteStatus) =>
   ]
     .filter(Boolean)
     .join(', ')
+
+/** What a running update does now, as seen from one site. */
+export function describeJob(item?: UpdateItem) {
+  if (!item) return 'Updating another site'
+  return item.step ?? 'Preparing the update'
+}
 
 const PATH = '/updates'
 

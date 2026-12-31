@@ -17,7 +17,10 @@ export function UpdatableItem({
   id,
   kind,
   item,
-  licenceNote = '. The update needs an active licence.',
+  licenceNote = item.fromGithub
+    ? '. Update the WP Manage Connector first.'
+    : '. The update needs an active licence.',
+  required = false,
   disabled,
   onUpdate,
   onAutoUpdate,
@@ -34,9 +37,12 @@ export function UpdatableItem({
     canUpdate: boolean
     autoUpdate: boolean
     previousVersion?: string | null
+    fromGithub?: boolean
   }
   /** Why an update that exists cannot be installed here. */
   licenceNote?: string
+  /** Highlights an item this app cannot work without. */
+  required?: boolean
   disabled: boolean
   onUpdate: () => void
   onAutoUpdate: (enabled: boolean) => void
@@ -47,10 +53,15 @@ export function UpdatableItem({
   const switchId = `auto-${kind}-${id}`
   const forItem = <span className="sr-only"> {name}</span>
   return (
-    <Item variant="outline" role="listitem">
+    <Item
+      variant="outline"
+      role="listitem"
+      className={required ? 'border-primary bg-muted/50' : undefined}
+    >
       <ItemContent className="min-w-48">
         <ItemTitle className="flex-wrap">
           {name}
+          {required && <Badge>Required</Badge>}
           {!item.active && <Badge variant="outline">Inactive</Badge>}
           {newVersion && (
             <Badge variant="secondary">Version {newVersion}</Badge>

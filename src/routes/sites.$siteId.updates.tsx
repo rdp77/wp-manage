@@ -23,8 +23,8 @@ import { VulnerabilityCard } from '@/components/vulnerability-card'
 import { formatTime } from '@/format'
 import { useMenuUpdate } from '@/installed-plugins'
 import { countUpdates, updatablePlugins, updatableThemes } from '@/site-status'
-import { BACKUP, describeUpdates, useUpdateJob } from '@/updates'
-import type { SiteStatus, UpdateItem } from '../../shared/types'
+import { BACKUP, describeJob, describeUpdates, useUpdateJob } from '@/updates'
+import type { SiteStatus } from '../../shared/types'
 
 export const Route = createFileRoute('/sites/$siteId/updates')({
   loader: ({ params }) =>
@@ -52,13 +52,12 @@ function ConnectorMissing() {
   )
 }
 
-function describeJob(item?: UpdateItem) {
-  if (!item) return 'Updating another site'
-  return item.step ?? 'Preparing the update'
-}
-
 const updatesFirst = <T extends { newVersion: string | null }>(items: T[]) =>
   items.toSorted((a, b) => Number(!a.newVersion) - Number(!b.newVersion))
+
+/** The connector stays on top: this app cannot work without it. */
+const connectorFirst = (plugins: SiteStatus['plugins']) =>
+  updatesFirst(plugins).toSorted((a, b) => Number(!a.self) - Number(!b.self))
 
 function UpdateList({ status }: { status: SiteStatus }) {
   const { core, php, plugins, themes } = status
@@ -181,7 +180,7 @@ function UpdateList({ status }: { status: SiteStatus }) {
         </CardHeader>
         <CardContent>
           <ItemGroup>
-            {updatesFirst(plugins).map((plugin) => (
+            {connectorFirst(plugins).map((plugin) => (
               <PluginItem
                 key={plugin.file}
                 plugin={plugin}

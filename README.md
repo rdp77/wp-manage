@@ -74,9 +74,9 @@ You can also ask for updates in Prompt, for example "update WordPress and all pl
 
 ### Plugins from GitHub
 
-[Turnau](https://github.com/rdp77/turnau) and [Shortsmith](https://github.com/rdp77/shortsmith) are not on wordpress.org. The "Updates" page of a site installs them from their latest GitHub release, and updates them like any other plugin, with the same check afterwards. This app downloads the zip of the release and sends it to the site.
+[Turnau](https://github.com/rdp77/turnau) and [Shortsmith](https://github.com/rdp77/shortsmith) are not on wordpress.org. The "Updates" page of a site installs them from their latest GitHub release, and updates them like any other plugin, with the same check afterwards. Their own pages show the version too, and can look for an update, install it, and turn on automatic updates. This app downloads the zip of the release and sends it to the site.
 
-Turnau is in a private repository, so it needs a GitHub token. Make a fine-grained token for only that repository, with the permission "Contents: Read-only", and enter it on the main dashboard. It is stored encrypted, like the other passwords, and is never sent to a site.
+Turnau is in a private repository, so it needs a GitHub token. Make a fine-grained token for only that repository, with the permission "Contents: Read-only", and enter it on the main dashboard. It is stored encrypted, like the other passwords, and is never sent to a site. Shortsmith is public and works without a token, but GitHub then allows only 60 requests an hour.
 
 When you turn on "Automatic" for one of them, this app installs a new release by itself, within about an hour and only while it runs. A version that failed is not tried again until the app restarts. New releases are looked up once an hour, or at once with "Check for updates".
 

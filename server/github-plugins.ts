@@ -51,11 +51,11 @@ const releaseAnswer = z.object({
 type Release = { version: string; url: string; digest?: string | null }
 
 async function ask(
-  { name, repository, isPrivate }: GithubPlugin,
+  { name, repository, isPrivate }: Omit<GithubPlugin, 'file'>,
   url: string,
   accept: string,
   token: string,
-) {
+): Promise<Response> {
   if (isPrivate && !token)
     throw new Error(
       `${name} is in a private repository. Enter a GitHub token on the main dashboard.`,
@@ -65,13 +65,17 @@ async function ask(
     headers: {
       Accept: accept,
       'User-Agent': 'wp-manage',
-      ...(isPrivate && { Authorization: `Bearer ${token}` }),
+      // Also for a public repository: without it, GitHub allows only 60 requests an hour.
+      ...(token && { Authorization: `Bearer ${token}` }),
     },
     signal: AbortSignal.timeout(60_000),
   }).catch(() => {
     throw new Error('GitHub does not answer. Check the internet connection.')
   })
   if (response.ok) return response
+  // A token that expired, or is for another repository, must not block what everyone can read.
+  if (token && !isPrivate)
+    return ask({ name, repository, isPrivate }, url, accept, '')
   if (response.status === 401)
     throw new Error(
       'GitHub refused the token. It may have expired. Enter a new one on the main dashboard.',

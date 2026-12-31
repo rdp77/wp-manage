@@ -80,11 +80,11 @@ globalThis.fetch = async (input, init) => {
 
 const githubVersion = '0.4.2'
 let githubDigest: string | undefined
+let githubToken = 'Bearer good'
 function answerGithub(path: string, headers: Headers) {
   const authorization = headers.get('authorization')
-  if (path.startsWith('/repos/rdp77/shortsmith'))
-    assert.equal(authorization, null, 'a public repository gets no token')
-  else if (authorization !== 'Bearer good')
+  const isPublic = path.startsWith('/repos/rdp77/shortsmith')
+  if (authorization === null ? !isPublic : authorization !== githubToken)
     return Response.json({}, { status: authorization ? 401 : 404 })
   if (path.endsWith('/assets/1')) return new Response('zip')
   const [, , , name] = path.split('/')
@@ -1126,6 +1126,13 @@ test('plugins from GitHub are installed and updated, and keep the token here', a
     await (await install('turnau/turnau.php')).text(),
     /is installed, but could not be activated: Critical error\."/,
   )
+
+  githubToken = 'Bearer renewed'
+  await call(`/api/sites/${siteId}/status?refresh=1`)
+  const [expired, open] = (await github()).plugins
+  assert.match(String(expired.error), /refused the token/)
+  assert.equal(open.version, '0.4.2', 'an expired token blocks nothing public')
+  githubToken = 'Bearer good'
 
   githubDigest = 'sha256:0'
   assert.match(await (await install('turnau/turnau.php')).text(), /damaged/)

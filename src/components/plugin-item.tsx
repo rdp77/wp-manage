@@ -33,6 +33,7 @@ export function PluginItem({
     return (
       <UpdatableItem
         {...shared}
+        required
         item={{ ...plugin, previousVersion: null }}
         licenceNote=". Upload it by hand in wp-admin this time. After that you can update it here."
       >
@@ -40,15 +41,7 @@ export function PluginItem({
       </UpdatableItem>
     )
   return (
-    <UpdatableItem
-      {...shared}
-      item={plugin}
-      licenceNote={
-        plugin.fromGithub
-          ? '. Update the WP Manage Connector first.'
-          : undefined
-      }
-    >
+    <UpdatableItem {...shared} item={plugin}>
       {plugin.active ? (
         <ConfirmButton
           variant="outline"

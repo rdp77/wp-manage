@@ -1,7 +1,9 @@
 import { createFileRoute, getRouteApi } from '@tanstack/react-router'
+import { useState } from 'react'
 import { api } from '@/api'
 import { Page } from '@/components/page'
 import { PluginLogCard } from '@/components/plugin-log-card'
+import { PluginVersion } from '@/components/plugin-version'
 import { RequiredPluginCard } from '@/components/required-plugin-card'
 import { TurnauCalendarCard } from '@/components/turnau-calendar'
 import { TurnauRecipesCard } from '@/components/turnau-recipes'
@@ -15,12 +17,20 @@ const siteRoute = getRouteApi('/sites/$siteId')
 
 function Turnau() {
   const site = siteRoute.useLoaderData()
+  // A new number loads the page again after an update of the plugin.
+  const [updates, setUpdates] = useState(0)
   const path = `/sites/${site.id}/turnau`
   return (
     <Page title="Turnau" description={site.name}>
-      <TurnauCalendarCard key={`calendar-${site.id}`} site={site} />
+      <PluginVersion
+        key={`version-${site.id}`}
+        site={site}
+        mainFile="turnau.php"
+        onUpdated={() => setUpdates((n) => n + 1)}
+      />
+      <TurnauCalendarCard key={`calendar-${site.id}-${updates}`} site={site} />
       <RequiredPluginCard<TurnauReport>
-        key={site.id}
+        key={`${site.id}-${updates}`}
         site={site}
         path="turnau"
         plugin="Turnau"
