@@ -41,6 +41,17 @@ The main dashboard shows the stored results of the last check at once, and asks 
 
 "Change history" lists what you changed through this app, what Claude ran through Prompt, and when the site was down. Tools that say they only read are left out. Changes made in wp-admin are not in it. The app keeps the last 1,000 entries of each site.
 
+## Uptime Kuma
+
+This app checks the sites only while it runs. [Uptime Kuma](https://github.com/louislam/uptime-kuma) on a server of your own does it all the time, and can send you notifications. Connect it on the main dashboard:
+
+1. In Uptime Kuma, add a monitor for each site with the same address as here, and make an API key under Settings > API Keys.
+2. Enter the address of Uptime Kuma and the key. The dashboards then show the status, the response time and the uptime of each site. A monitor belongs to the site with the same address, with or without `www`. The uptimes need Uptime Kuma 2.
+
+"Warn me when WP Manage is off" works the other way around: this app reports to a push monitor every minute. When that stops, checks and scheduled backups stand still, and Uptime Kuma tells you. Give that monitor a heartbeat interval of at least 180 seconds, so one late report is no alarm.
+
+The app only reads, and uses the `/metrics` and `/api/push` addresses of Uptime Kuma. It does not add or pause monitors: that needs your Uptime Kuma password, over a connection that Uptime Kuma does not support for other programs. So pause a monitor yourself before a long restore. It was tested with Uptime Kuma 1.23.17 and 2.5.14.
+
 ## Updates
 
 The "Updates" page of a site updates WordPress, a single plugin or theme, or everything at once. "Update all" updates the plugins first, then the themes, and WordPress last. An update replaces the files of a theme, so changes made in those files are lost. Use a child theme for them.

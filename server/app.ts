@@ -37,6 +37,7 @@ import { siteInput } from './site-input.ts'
 import { assertSiteFree, assertSitesFree } from './site-lock.ts'
 import { siteRoutes } from './site-routes.ts'
 import { getUpdateJob, startUpdates } from './update-job.ts'
+import { kumaInput, saveKuma, viewKuma } from './uptime-kuma.ts'
 import { WordPressError } from './wordpress.ts'
 
 const LOCAL_NAMES = new Set(['localhost', '127.0.0.1', '[::1]'])
@@ -148,6 +149,13 @@ app.put('/api/claude', async (c) => {
 })
 
 app.get('/api/overview', (c) => c.json(getOverview()))
+
+app.get('/api/uptime-kuma', async (c) => c.json(await viewKuma()))
+
+app.put('/api/uptime-kuma', async (c) => {
+  await saveKuma(await body(c, kumaInput))
+  return c.json(await viewKuma())
+})
 
 app.get('/api/closed', (c) => c.json(readClosed()))
 

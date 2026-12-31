@@ -2,6 +2,7 @@ import { createFileRoute, getRouteApi, Link } from '@tanstack/react-router'
 import { cn } from 'cn'
 import { api, useApi } from '@/api'
 import { ActivityList } from '@/components/activity-list'
+import { KumaCard } from '@/components/kuma-card'
 import { TextLink } from '@/components/links'
 import { ErrorNote, Page } from '@/components/page'
 import { RecentChats } from '@/components/recent-chats'
@@ -51,6 +52,7 @@ function SiteDashboard() {
       description={<TextLink href={site.url}>{site.url}</TextLink>}
     >
       <SiteWarnings summary={stored} />
+      <KumaCard key={`kuma-${site.id}`} site={site} />
       <SiteData key={site.id} site={site} stored={stored} />
       <Card>
         <CardHeader>

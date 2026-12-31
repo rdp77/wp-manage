@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type {
   BackupStatus,
   Certificate,
+  KumaMonitor,
   Overview,
   PluginReport,
   SearchResult,
@@ -26,6 +27,8 @@ export type SiteSummary = {
   uptime?: { data: Uptime }
   certificate?: { data: Certificate }
   backup?: { data: BackupStatus }
+  /** The monitors of Uptime Kuma, if it is connected. */
+  kuma?: KumaMonitor[]
   vulnerabilities?: { data: VulnerabilityReport }
 }
 type Summaries = Record<number, SiteSummary>

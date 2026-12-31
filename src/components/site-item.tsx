@@ -11,7 +11,7 @@ import {
   ItemDescription,
   ItemTitle,
 } from '@/components/ui/item'
-import { formatCount, formatNumber, formatTime } from '@/format'
+import { formatCount, formatNumber, formatTime, formatUptime } from '@/format'
 import type { SiteSummary } from '@/overview'
 import { countUpdates } from '@/site-status'
 import type { SiteView } from '../../shared/types'
@@ -24,7 +24,14 @@ export function SiteItem({
   site: SiteView
   summary: SiteSummary
 }) {
-  const { status, 'search-console': search, seo, security, backup } = summary
+  const {
+    status,
+    'search-console': search,
+    seo,
+    security,
+    backup,
+    kuma = [],
+  } = summary
   const params = { siteId: String(site.id) }
   const button = cn(buttonVariants({ variant: 'outline', size: 'sm' }))
   const forSite = <span className="sr-only"> {site.name}</span>
@@ -40,6 +47,12 @@ export function SiteItem({
       security,
       ({ score, maxScore }) => `${score}/${maxScore}`,
     ),
+    ...kuma
+      .filter((monitor) => monitor.uptimeMonth !== null)
+      .map(
+        ({ name, uptimeMonth }) =>
+          `${kuma.length > 1 ? `${name}, uptime` : 'Uptime'} 30 days: ${formatUptime(uptimeMonth ?? 0)}`,
+      ),
     backup &&
       `Last backup: ${backup.data.last ? formatTime(backup.data.last) : 'none yet'}`,
   ].filter((text) => typeof text === 'string')

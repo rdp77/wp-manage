@@ -6,6 +6,13 @@ export const formatNumber = (
 export const formatPercent = (value: number) =>
   formatNumber(value, { style: 'percent', maximumFractionDigits: 1 })
 
+/** Never rounded up, so "100%" means that there was no outage. */
+export const formatUptime = (value: number) =>
+  formatNumber(Math.floor(value * 10_000 + 1e-6) / 10_000, {
+    style: 'percent',
+    maximumFractionDigits: 2,
+  })
+
 /** A calendar day such as "2026-12-30", whatever the time zone. */
 export const formatDay = (date: string) =>
   new Date(date).toLocaleDateString('en-GB', {

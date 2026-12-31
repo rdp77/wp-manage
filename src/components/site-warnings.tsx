@@ -15,11 +15,11 @@ function certificateWarning(expiresAt: string) {
 
 /** What the checks in the background found wrong with a site. */
 export function SiteWarnings({
-  summary: { status, uptime, certificate, backup, vulnerabilities },
+  summary: { status, uptime, kuma = [], certificate, backup, vulnerabilities },
 }: {
   summary: Pick<
     SiteSummary,
-    'status' | 'uptime' | 'certificate' | 'backup' | 'vulnerabilities'
+    'status' | 'uptime' | 'kuma' | 'certificate' | 'backup' | 'vulnerabilities'
   >
 }) {
   const vulnerable = vulnerabilities
@@ -31,6 +31,9 @@ export function SiteWarnings({
   const warnings = [
     uptime?.data.error &&
       `Down since ${formatTime(uptime.data.since)}: ${uptime.data.error}.`,
+    ...kuma
+      .filter((monitor) => monitor.status === 'down')
+      .map(({ name }) => `Uptime Kuma reports that "${name}" is down.`),
     certificate && certificateWarning(certificate.data.expiresAt),
     vulnerable.length > 0 &&
       `Known security problems in ${vulnerable.map(({ name, version }) => `${name} ${version}`).join(', ')}. See "Updates" of this site.`,

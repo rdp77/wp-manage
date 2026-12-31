@@ -158,6 +158,29 @@ export type VulnerabilityReport = {
   unchecked: string[]
 }
 
+/** A monitor of Uptime Kuma. Uptimes are from 0 to 1, and null in versions before 2.0. */
+export type KumaMonitor = {
+  id: string
+  name: string
+  status: 'up' | 'down' | 'pending' | 'maintenance'
+  responseMs: number | null
+  uptimeDay: number | null
+  uptimeMonth: number | null
+}
+
+export type KumaView = {
+  /** Null when Uptime Kuma is not connected. */
+  url: string | null
+  hasKey: boolean
+  /** Whether this app reports that it runs. */
+  push: boolean
+  pushError: string | null
+  /** Why the monitors could not be read. */
+  error: string | null
+  /** By site id. */
+  sites: Record<number, KumaMonitor[]>
+}
+
 /** When this app did not run, so nothing was checked. */
 export type Closed = { from: string; to: string }
 

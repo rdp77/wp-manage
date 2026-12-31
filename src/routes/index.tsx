@@ -1,10 +1,11 @@
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
 import { cn } from 'cn'
 import { ClockIcon, GlobeIcon, PlusIcon } from 'lucide-react'
-import { api } from '@/api'
+import { api, useApi } from '@/api'
 import { BackupCard } from '@/components/backup-card'
+import { KumaSettingsCard } from '@/components/kuma-settings-card'
 import { ModelCard } from '@/components/model-card'
-import { Page } from '@/components/page'
+import { ErrorNote, Page } from '@/components/page'
 import { RecentChats } from '@/components/recent-chats'
 import { SiteItem } from '@/components/site-item'
 import { Stat } from '@/components/stat'
@@ -34,6 +35,7 @@ import { countUpdates } from '@/site-status'
 import type {
   ClaudeSettings,
   Closed,
+  KumaView,
   Overview,
   RecentChat,
   SiteView,
@@ -57,6 +59,15 @@ function Dashboard() {
   const { sites, overview, recent, claude, closed } = Route.useLoaderData()
   const router = useRouter()
   const { summaries, refreshing, refresh } = useSiteSummaries(sites, overview)
+  const { result, setData: setKuma } = useApi<KumaView>('/uptime-kuma')
+  const kuma = result && 'data' in result ? result.data : null
+  const kumaError = result && 'error' in result ? result.error : kuma?.error
+
+  const refreshAll = () => {
+    refresh()
+    // The page keeps the last data when this fails.
+    api<KumaView>('GET', '/uptime-kuma').then(setKuma, () => {})
+  }
 
   const add = (
     <Link to="/sites/new" className={buttonVariants()}>
@@ -93,6 +104,7 @@ function Dashboard() {
               </AlertDescription>
             </Alert>
           )}
+          <ErrorNote>{kumaError}</ErrorNote>
           <Totals sites={sites} summaries={summaries} />
           <Card>
             <CardHeader>
@@ -113,7 +125,7 @@ function Dashboard() {
                   variant="outline"
                   size="sm"
                   disabled={refreshing}
-                  onClick={refresh}
+                  onClick={refreshAll}
                 >
                   {refreshing && <Spinner data-icon="inline-start" />}
                   {refreshing ? 'Refreshing…' : 'Check again'}
@@ -126,7 +138,10 @@ function Dashboard() {
                   <SiteItem
                     key={site.id}
                     site={site}
-                    summary={summaries[site.id] ?? {}}
+                    summary={{
+                      ...summaries[site.id],
+                      kuma: kuma?.sites[site.id],
+                    }}
                   />
                 ))}
               </ItemGroup>
@@ -136,6 +151,15 @@ function Dashboard() {
       )}
 
       <ModelCard settings={claude} onSaved={() => router.invalidate()} />
+
+      {kuma && sites.length > 0 && (
+        <KumaSettingsCard
+          key={kuma.url}
+          kuma={kuma}
+          sites={sites}
+          onSaved={setKuma}
+        />
+      )}
 
       <BackupCard onRestored={() => router.invalidate()} />
 

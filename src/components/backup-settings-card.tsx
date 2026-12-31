@@ -1,5 +1,6 @@
-import { type ComponentProps, type ReactNode, useState } from 'react'
+import { type ComponentProps, useState } from 'react'
 import { api, useAction } from '@/api'
+import { CheckField, TextField } from '@/components/form-fields'
 import { MissingPrograms } from '@/components/missing-programs'
 import { ErrorNote } from '@/components/page'
 import { Button } from '@/components/ui/button'
@@ -10,17 +11,14 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import { Checkbox } from '@/components/ui/checkbox'
 import {
   Field,
-  FieldContent,
   FieldDescription,
   FieldGroup,
   FieldLabel,
   FieldLegend,
   FieldSet,
 } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Spinner } from '@/components/ui/spinner'
 import type {
@@ -266,40 +264,6 @@ function ProgramOption({
     <NativeSelectOption value={program} disabled={missing && level !== program}>
       {missing ? `${label}, not installed` : label}
     </NativeSelectOption>
-  )
-}
-
-function TextField({
-  name,
-  label,
-  hint,
-  ...props
-}: ComponentProps<typeof Input> & { label: string; hint?: ReactNode }) {
-  const id = `backup-${name}`
-  return (
-    <Field>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Input id={id} name={name} autoComplete="off" {...props} />
-      {hint && <FieldDescription>{hint}</FieldDescription>}
-    </Field>
-  )
-}
-
-function CheckField({
-  name,
-  label,
-  hint,
-  ...props
-}: ComponentProps<typeof Checkbox> & { label: string; hint: string }) {
-  const id = `backup-${name}`
-  return (
-    <Field orientation="horizontal">
-      <Checkbox id={id} name={name} {...props} />
-      <FieldContent>
-        <FieldLabel htmlFor={id}>{label}</FieldLabel>
-        <FieldDescription>{hint}</FieldDescription>
-      </FieldContent>
-    </Field>
   )
 }
 

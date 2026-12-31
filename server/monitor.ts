@@ -13,6 +13,7 @@ import { backUpWhenDue } from './site-backup/schedule.ts'
 import { endInterruptedSessions } from './site-backup/session.ts'
 import { speedCheck } from './speed-check.ts'
 import { closeInterruptedJob } from './update-job.ts'
+import { pushHeartbeat } from './uptime-kuma.ts'
 import { checkVulnerabilitiesWhenDue } from './vulnerabilities.ts'
 
 const MINUTE = 60_000
@@ -86,6 +87,8 @@ export function startMonitor() {
   closeInterruptedJob()
   beat()
   setInterval(beat, MINUTE)
+  pushHeartbeat()
+  setInterval(pushHeartbeat, MINUTE)
   repeatTogether((site) => checkUptime(site), UPTIME_EVERY)
   repeatTogether(checkCertificate, CERTIFICATE_EVERY)
   repeat(checkVulnerabilitiesWhenDue, VULNERABILITIES_EVERY)
