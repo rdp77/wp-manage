@@ -7,6 +7,7 @@ import type {
   SiteBackups,
 } from '../../shared/types.ts'
 import { dataDir } from '../db.ts'
+import { errorText } from '../error-text.ts'
 import { HttpError } from '../http.ts'
 import { readReport, saveReport } from '../reports.ts'
 import type { Site } from '../schema.ts'
@@ -89,7 +90,7 @@ const listS3 = async (site: Site) =>
 export async function listBackups(site: Site): Promise<SiteBackups> {
   let s3Error: string | null = null
   const remote = await listS3(site).catch((error) => {
-    s3Error = error instanceof Error ? error.message : String(error)
+    s3Error = errorText(error)
     return []
   })
   const backups = new Map<string, SiteBackup>()

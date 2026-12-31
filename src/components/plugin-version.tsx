@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useState } from 'react'
 import { api, useAction, useApi } from '@/api'
 import { ErrorNote } from '@/components/page'
 import { PluginActivity } from '@/components/plugin-state'
@@ -35,12 +35,14 @@ export function PluginVersion({
     // After the status, which asks GitHub again.
     github.setData(await api('GET', '/github'))
   }
-  const { setData } = status
-  const finish = useCallback(() => {
+  const finish = () => {
     // The page keeps the last data when this fails.
-    api<SiteStatus | null>('GET', `${path}/status`).then(setData, () => {})
+    api<SiteStatus | null>('GET', `${path}/status`).then(
+      status.setData,
+      () => {},
+    )
     onUpdated()
-  }, [path, setData, onUpdated])
+  }
   const { jobs, running, start } = useUpdateJobs(finish, site.id)
 
   if (!status.result)

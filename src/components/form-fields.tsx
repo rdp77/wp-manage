@@ -15,11 +15,17 @@ export function TextField({
   ...props
 }: ComponentProps<typeof Input> & { label: string; hint?: ReactNode }) {
   const id = useId()
+  const hintId = `${id}-hint`
   return (
     <Field>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Input id={id} autoComplete="off" {...props} />
-      {hint && <FieldDescription>{hint}</FieldDescription>}
+      <Input
+        id={id}
+        autoComplete="off"
+        aria-describedby={hint ? hintId : undefined}
+        {...props}
+      />
+      {hint && <FieldDescription id={hintId}>{hint}</FieldDescription>}
     </Field>
   )
 }
@@ -30,12 +36,13 @@ export function CheckField({
   ...props
 }: ComponentProps<typeof Checkbox> & { label: string; hint: string }) {
   const id = useId()
+  const hintId = `${id}-hint`
   return (
     <Field orientation="horizontal">
-      <Checkbox id={id} {...props} />
+      <Checkbox id={id} aria-describedby={hintId} {...props} />
       <FieldContent>
         <FieldLabel htmlFor={id}>{label}</FieldLabel>
-        <FieldDescription>{hint}</FieldDescription>
+        <FieldDescription id={hintId}>{hint}</FieldDescription>
       </FieldContent>
     </Field>
   )

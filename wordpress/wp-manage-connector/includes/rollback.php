@@ -169,8 +169,8 @@ function wpmc_restore_plugin( WP_REST_Request $request ) {
 	return is_wp_error( $version ) ? $version : array( 'version' => $version );
 }
 
-/** The version that can be put back, or null. */
-function wpmc_previous_version( $file ) {
+/** The version that can be put back, or null. After an update that failed, the copy is of the present version. */
+function wpmc_previous_version( $file, $present ) {
 	$versions = wpmc_previous_versions();
-	return isset( $versions[ $file ] ) && file_exists( WP_CONTENT_DIR . '/' . $versions[ $file ]['path'] ) ? $versions[ $file ]['version'] : null;
+	return isset( $versions[ $file ] ) && $versions[ $file ]['version'] !== $present && file_exists( WP_CONTENT_DIR . '/' . $versions[ $file ]['path'] ) ? $versions[ $file ]['version'] : null;
 }

@@ -8,19 +8,15 @@ defined( 'ABSPATH' ) || exit;
 add_action( 'rest_api_init', 'wpmc_register_page_speed_route' );
 
 function wpmc_register_page_speed_route() {
-	register_rest_route(
-		WPMC_NAMESPACE,
+	wpmc_add_route(
+		'GET',
 		'/page-speed',
+		'wpmc_page_speed',
 		array(
-			'methods'             => 'GET',
-			'callback'            => 'wpmc_page_speed',
-			'permission_callback' => 'wpmc_can_manage_options',
-			'args'                => array(
-				'url' => array(
-					'type'     => 'string',
-					'format'   => 'uri',
-					'required' => true,
-				),
+			'url' => array(
+				'type'     => 'string',
+				'format'   => 'uri',
+				'required' => true,
 			),
 		)
 	);

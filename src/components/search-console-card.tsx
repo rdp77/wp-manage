@@ -2,7 +2,6 @@ import { useApi } from '@/api'
 import { GoogleNotice } from '@/components/google-notice'
 import { ErrorNote } from '@/components/page'
 import { SearchConsoleReport } from '@/components/search-console-report'
-import { Button } from '@/components/ui/button'
 import {
   Card,
   CardContent,
@@ -43,14 +42,7 @@ function Search({ site, stored }: Props) {
       </div>
     )
   if ('error' in result)
-    return (
-      <div className="flex flex-col items-start gap-3">
-        <ErrorNote>{result.error}</ErrorNote>
-        <Button variant="outline" onClick={reload}>
-          Try again
-        </Button>
-      </div>
-    )
+    return <ErrorNote onRetry={reload}>{result.error}</ErrorNote>
   if ('report' in result.data)
     return <SearchConsoleReport {...result.data.report} />
 

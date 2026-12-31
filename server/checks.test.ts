@@ -8,7 +8,8 @@ const { db } = await import('./db.ts')
 const { sites } = await import('./schema.ts')
 const { findLinks, linkCheck } = await import('./link-check.ts')
 const { speedCheck } = await import('./speed-check.ts')
-const { compareVersions, isAffected } = await import('./vulnerabilities.ts')
+const { isAffected } = await import('./vulnerabilities.ts')
+const { compareVersions, isOlder } = await import('./versions.ts')
 const { beat, readClosed } = await import('./heartbeat.ts')
 
 const site = db
@@ -112,6 +113,22 @@ test('a site that is offline keeps its last link report', async () => {
   assert.match(String(linkCheck.status(site).check?.error), /could be read/)
 })
 
+test('a link check that cannot list all posts fails', async () => {
+  const full = Array.from({ length: 100 }, (_, id) => `${own}/${id}`)
+  answers = { ...list('pages', full), ...list('posts', []) }
+  const next = `${own}/wp-json/wp/v2/pages?per_page=100&page=2&_fields=link`
+  answers[next] = () => Response.json({ message: 'Busy' }, { status: 503 })
+  await assert.rejects(linkCheck.run(site), /Busy/)
+  answers[next] = () =>
+    Response.json(
+      { code: 'rest_post_invalid_page_number', message: 'No such page' },
+      { status: 400 },
+    )
+  answers[`${own}/`] = () => html('Home')
+  await linkCheck.run(site)
+  assert.equal(linkCheck.status(site).report?.pages, 101)
+})
+
 test('links are not called broken when this computer goes offline', async () => {
   answers = {
     ...list('pages', []),
@@ -123,7 +140,7 @@ test('links are not called broken when this computer goes offline', async () => 
   }
   await assert.rejects(linkCheck.run(site), /went offline/)
   online = true
-  assert.equal(linkCheck.status(site).report?.pages, 3)
+  assert.equal(linkCheck.status(site).report?.pages, 101)
 })
 
 test('the speed of a page is stored, or what the site lacks for it', async () => {
@@ -147,7 +164,8 @@ test('the speed of a page is stored, or what the site lacks for it', async () =>
 test('versions are compared by their numbers', () => {
   assert.ok(compareVersions('1.10', '1.9.9') > 0)
   assert.equal(compareVersions('5.3', '5.3.0'), 0)
-  assert.ok(compareVersions('2.0-beta1', '2.0') < 0)
+  assert.ok(isOlder('2.0-beta1', '2.0'))
+  assert.ok(!isOlder('1.0', '1.0.0'))
   const range = {
     min_version: '2.0',
     min_operator: 'ge',

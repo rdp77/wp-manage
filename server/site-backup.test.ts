@@ -3,6 +3,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -313,7 +314,10 @@ test('a backup survives a full disk, and names files that became shorter', async
     const answer = answers[name]()
     if (Buffer.isBuffer(answer))
       response.setHeader('X-WPMC-Bytes', 'gzip').end(answer)
-    else response.end(JSON.stringify(answer))
+    else
+      response
+        .writeHead('code' in answer ? 500 : 200)
+        .end(JSON.stringify(answer))
   })
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
   t.after(() => server.close())
@@ -325,7 +329,19 @@ test('a backup survives a full disk, and names files that became shorter', async
   const manifest = await verifyArchive(file, signal, () => {})
   assert.deepEqual(manifest.skipped, ['x.log'])
 
+  const openFiles = () =>
+    readdirSync('/proc/self/fd').filter((fd) => {
+      try {
+        return readlinkSync(`/proc/self/fd/${fd}`).startsWith(dir)
+      } catch {
+        return false
+      }
+    })
   if (process.platform !== 'linux') return
+  // With a code, so it is not tried again.
+  answers.files = () => ({ code: 'broken', message: 'No files' })
+  await assert.rejects(writeBackup(fake, file, 3, progress), /No files/)
+  assert.deepEqual(openFiles(), [], 'the archive is closed after a failure')
   symlinkSync('/dev/full', join(dir, 'full.sql'))
   await assert.rejects(writeBackup(fake, join(dir, 'full'), 3, progress), {
     code: 'ENOSPC',

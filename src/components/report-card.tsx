@@ -25,11 +25,13 @@ export function ReportCard<T>({
   title,
   description,
   result,
+  onRetry,
   children,
 }: {
   title: string
   description: string
   result: Loaded<PluginReport<T>>
+  onRetry: () => void
   children: (report: T) => ReactNode
 }) {
   if (isMissing(result, 'plugin') || isMissing(result, 'connector')) return null
@@ -44,7 +46,7 @@ export function ReportCard<T>({
       ) : (
         <CardContent>
           {result && 'error' in result ? (
-            <ErrorNote>{result.error}</ErrorNote>
+            <ErrorNote onRetry={onRetry}>{result.error}</ErrorNote>
           ) : (
             <div role="status" aria-label={`Loading ${title}`}>
               <Skeleton className="h-24" />

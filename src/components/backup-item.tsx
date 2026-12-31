@@ -116,8 +116,9 @@ function RestoreButton({
     files: !databaseOnly,
     database: true,
   })
+  const [open, setOpen] = useState(false)
   return (
-    <AlertDialog>
+    <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger
         render={<Button variant="outline" size="sm" disabled={disabled} />}
       >
@@ -155,7 +156,10 @@ function RestoreButton({
           <AlertDialogAction
             variant="destructive"
             disabled={!parts.files && !parts.database}
-            onClick={() => onRestore(parts)}
+            onClick={() => {
+              setOpen(false)
+              onRestore(parts)
+            }}
           >
             Restore site
           </AlertDialogAction>

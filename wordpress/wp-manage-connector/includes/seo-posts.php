@@ -8,33 +8,30 @@ defined( 'ABSPATH' ) || exit;
 add_action( 'rest_api_init', 'wpmc_register_seo_posts_routes' );
 
 function wpmc_register_seo_posts_routes() {
-	register_rest_route(
-		WPMC_NAMESPACE,
+	wpmc_add_route(
+		'GET',
 		'/seo-posts',
+		'wpmc_seo_posts',
 		array(
-			'methods'             => 'GET',
-			'callback'            => 'wpmc_seo_posts',
-			'permission_callback' => 'wpmc_can_manage_options',
-			'args'                => array(
-				'ids'     => array(
-					'type'        => 'array',
-					'items'       => array( 'type' => 'integer' ),
-					'default'     => array(),
-					'description' => 'Only these posts. Empty = those with a low score, the lowest first.',
-				),
-				'content' => array(
-					'type'        => 'boolean',
-					'default'     => false,
-					'description' => 'Add the start of the text of each post.',
-				),
+			'ids'     => array(
+				'type'        => 'array',
+				'items'       => array( 'type' => 'integer' ),
+				'default'     => array(),
+				'description' => 'Only these posts. Empty = those with a low score, the lowest first.',
+			),
+			'content' => array(
+				'type'        => 'boolean',
+				'default'     => false,
+				'description' => 'Add the start of the text of each post.',
 			),
 		)
 	);
 }
 
 function wpmc_seo_posts( WP_REST_Request $request ) {
-	if ( ! class_exists( 'RankMath' ) ) {
-		return new WP_Error( 'wpmc_no_rank_math', 'Rank Math is not active on this site.', array( 'status' => 409 ) );
+	$missing = wpmc_rank_math_missing();
+	if ( $missing ) {
+		return $missing;
 	}
 	$posts = $request['ids'] ? get_posts(
 		array(

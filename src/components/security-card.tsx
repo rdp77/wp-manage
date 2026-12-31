@@ -30,6 +30,7 @@ export function SecurityCard({
       title="Security"
       description="From the All-In-One Security plugin."
       result={result}
+      onRetry={reload}
     >
       {(report) => (
         <SecurityReportView site={site} report={report} onChange={setData} />

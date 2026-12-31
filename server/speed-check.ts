@@ -1,6 +1,6 @@
 import type { PageSpeed, SpeedReport } from '../shared/types.ts'
-import { errorText } from './checked-change.ts'
 import { callConnector, reportOrMissing } from './connector.ts'
+import { errorText } from './error-text.ts'
 import { findWorkingPages } from './health.ts'
 import { createSiteCheck } from './site-check.ts'
 

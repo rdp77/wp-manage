@@ -51,7 +51,7 @@ function wpmc_start_restore( WP_REST_Request $request ) {
  */
 function wpmc_keep_core() {
 	wpmc_load_admin_files();
-	$problem = wpmc_backup_problem();
+	$problem = wpmc_agent_problem();
 	return $problem ? new WP_Error( 'wpmc_backup_unsupported', $problem, array( 'status' => 409 ) ) : wpmc_place_agent( wpmc_core_files() );
 }
 
@@ -96,6 +96,7 @@ function wpmc_place_agent( $keep = array() ) {
 		'folder'   => $folder,
 		'script'   => ABSPATH . $script,
 		'prefix'   => $wpdb->prefix,
+		'others'   => wpmc_other_prefixes( wpmc_all_tables() ),
 		'phase'    => 'prepare',
 		'database' => array(
 			'host'     => $wpdb->parse_db_host( DB_HOST ),
@@ -142,7 +143,7 @@ function wpmc_remove_old_restores() {
 		$parts = explode( "\n", (string) @file_get_contents( $folder . '/state.php' ), 2 );
 		$state = json_decode( isset( $parts[1] ) ? $parts[1] : '', true );
 		if ( isset( $state['phase'] ) && 'swap' === $state['phase'] ) {
-			return new WP_Error( 'wpmc_restore_unfinished', 'An earlier restore of this site stopped halfway. Restart WP Manage to undo it.', array( 'status' => 409 ) );
+			return new WP_Error( 'wpmc_restore_unfinished', 'An earlier restore of this site stopped halfway. WP Manage undoes it every few minutes, so try again later.', array( 'status' => 409 ) );
 		}
 		wpmc_delete_tree( ABSPATH . basename( $folder ) . '.php' );
 		wpmc_delete_tree( $folder );

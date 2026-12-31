@@ -1,6 +1,6 @@
-import { useCallback } from 'react'
 import type { DatabaseJob } from '../shared/types'
-import { api, useApi, usePolling } from './api'
+import { api } from './api'
+import { useJob } from './job'
 
 /** What the general cleanup finds, by its name in the plugin. */
 const CLEANUP: Record<string, string> = {
@@ -42,24 +42,16 @@ export const describeFrequency = (frequency: string) => {
 /** Follows a cleanup in the server, which goes on when this page closes. */
 export function useDatabaseJob(siteId: number, onFinished: () => unknown) {
   const base = `/sites/${siteId}/database-cleaner`
-  const { result, setData } = useApi<DatabaseJob | null>(`${base}/job`)
-  const job = result && 'data' in result ? result.data : null
-  const running = job !== null && job.finishedAt === null
-
-  const update = useCallback(
-    (next: DatabaseJob | null) => {
-      setData(next)
-      if (next?.finishedAt) onFinished()
-    },
-    [setData, onFinished],
+  const { job, running, setJob } = useJob<DatabaseJob>(
+    `${base}/job`,
+    onFinished,
   )
-  usePolling(`${base}/job`, running, update)
 
   return {
     job,
     running,
     start: async (action: 'purge' | 'action', body: object) =>
-      setData(await api<DatabaseJob>('POST', `${base}/${action}`, body)),
+      setJob(await api<DatabaseJob>('POST', `${base}/${action}`, body)),
   }
 }
 

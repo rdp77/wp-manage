@@ -4,6 +4,7 @@ import {
   StreamableHTTPClientTransport,
   type Tool,
 } from '@modelcontextprotocol/client'
+import { errorText } from './error-text.ts'
 import type { Site } from './schema.ts'
 import { authorization, WordPressError } from './wordpress.ts'
 
@@ -32,7 +33,7 @@ async function connect(site: Site, url: string) {
     return { client, transport, tools }
   } catch (error) {
     await client.close().catch(() => {})
-    const detail = error instanceof Error ? error.message : String(error)
+    const detail = errorText(error)
     throw new WordPressError(
       `The MCP at ${url} cannot be used. Check that the MCP Adapter or Elementor MCP plugin is active. Details: ${detail.slice(0, 300)}`,
     )

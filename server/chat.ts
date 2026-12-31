@@ -17,6 +17,7 @@ import { appTools } from './app-tools.ts'
 import { history, save, saveResult } from './chat-store.ts'
 import { claudeDir, claudeOptions, explainAiError } from './claude.ts'
 import { db } from './db.ts'
+import { errorText } from './error-text.ts'
 import { HttpError } from './http.ts'
 import { withTools } from './mcp.ts'
 import { chats, type Site } from './schema.ts'
@@ -261,7 +262,7 @@ export function startChat(chat: Chat, site: Site, text: string) {
 function explain(error: unknown) {
   if (error instanceof WordPressError) return error.message
   console.error(error)
-  const detail = error instanceof Error ? error.message : String(error)
+  const detail = errorText(error)
   return `Claude Code stopped with an error: ${detail.slice(0, 300)}`
 }
 

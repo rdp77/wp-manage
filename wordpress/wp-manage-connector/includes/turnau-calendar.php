@@ -8,20 +8,16 @@ defined( 'ABSPATH' ) || exit;
 add_action( 'rest_api_init', 'wpmc_register_turnau_calendar_route' );
 
 function wpmc_register_turnau_calendar_route() {
-	register_rest_route(
-		WPMC_NAMESPACE,
+	wpmc_add_route(
+		'GET',
 		'/turnau/calendar',
+		'wpmc_turnau_calendar',
 		array(
-			'methods'             => 'GET',
-			'callback'            => 'wpmc_turnau_calendar',
-			'permission_callback' => 'wpmc_can_manage_options',
-			'args'                => array(
-				'month' => array(
-					'type'        => 'string',
-					'pattern'     => '^(20[0-9]{2}-(0[1-9]|1[0-2]))?$',
-					'default'     => '',
-					'description' => 'Such as 2027-01. Empty means this month.',
-				),
+			'month' => array(
+				'type'        => 'string',
+				'pattern'     => '^(20[0-9]{2}-(0[1-9]|1[0-2]))?$',
+				'default'     => '',
+				'description' => 'Such as 2027-01. Empty means this month.',
 			),
 		)
 	);

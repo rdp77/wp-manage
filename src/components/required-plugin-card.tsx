@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react'
-import { useApi } from '@/api'
+import { type ReactNode, useEffect } from 'react'
+import { api, useApi } from '@/api'
 import { MissingPlugin } from '@/components/missing-plugin'
 import { isMissing, ReportCard } from '@/components/report-card'
 import { ConnectorNotice } from '@/components/setup-notice'
@@ -15,6 +15,7 @@ export function RequiredPluginCard<T>({
   site,
   path,
   stored,
+  version = 0,
   plugin,
   mainFile,
   purpose,
@@ -28,6 +29,8 @@ export function RequiredPluginCard<T>({
   /** The API route of the report, below the site. */
   path: string
   stored?: Stored<PluginReport<T>>
+  /** A higher number loads the report again. The cards stay, with what was typed in them. */
+  version?: number
   plugin: string
   /** The PHP file of the plugin, without its folder. */
   mainFile: string
@@ -45,6 +48,14 @@ export function RequiredPluginCard<T>({
     `/sites/${site.id}/${path}`,
     stored,
   )
+  useEffect(() => {
+    if (!version) return
+    // The page keeps the last report when this fails.
+    api<PluginReport<T>>('GET', `/sites/${site.id}/${path}`).then(
+      setData,
+      () => {},
+    )
+  }, [version, site.id, path, setData])
   if (isMissing(result, 'connector'))
     return <ConnectorNotice feature={`${plugin} data`} onRetry={reload} />
   if (isMissing(result, 'plugin'))
@@ -60,7 +71,12 @@ export function RequiredPluginCard<T>({
     )
   return (
     <>
-      <ReportCard title={title} description={description} result={result}>
+      <ReportCard
+        title={title}
+        description={description}
+        result={result}
+        onRetry={reload}
+      >
         {(report) => children(report, setData)}
       </ReportCard>
       {result &&

@@ -176,6 +176,12 @@ async function addFile(archive: Archive, name: string, file: string) {
   await entry.close()
 }
 
+async function addBytes(archive: Archive, name: string, bytes: Buffer) {
+  const entry = archive.open(name, bytes.length)
+  await entry.write(bytes)
+  await entry.close()
+}
+
 /** Makes a backup of a site in `file`, and reads it back to be sure. */
 export async function writeBackup(
   site: Site,
@@ -198,16 +204,17 @@ export async function writeBackup(
       listed.files.reduce((sum, { size }) => sum + size, 0),
     )
     const archive = createArchive(file, level, progress.signal)
-    const changed = await copyFiles(site, listed.files, archive, progress)
-    progress.step('Compressing the database')
-    await addFile(archive, DATABASE, sql)
-    const keys = Buffer.from(foreignKeys)
-    const entry = archive.open(FOREIGN_KEYS, keys.length)
-    await entry.write(keys)
-    await entry.close()
-    const skipped = [...listed.skipped, ...changed]
-    progress.step('Finishing the compression')
-    await archive.finish({ ...info, skipped })
+    const skipped = [...listed.skipped]
+    try {
+      skipped.push(...(await copyFiles(site, listed.files, archive, progress)))
+      progress.step('Compressing the database')
+      await addFile(archive, DATABASE, sql)
+      await addBytes(archive, FOREIGN_KEYS, Buffer.from(foreignKeys))
+      progress.step('Finishing the compression')
+      await archive.finish({ ...info, skipped })
+    } finally {
+      await archive.discard()
+    }
     if (skipped.length)
       progress.note(
         `${skipped.length} files were left out because they cannot be read or were changing: ${skipped.slice(0, 5).join(', ')}${skipped.length > 5 ? ', …' : ''}`,

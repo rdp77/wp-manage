@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { recordActivity } from '../activity.ts'
 import { callConnector } from '../connector.ts'
 import { db } from '../db.ts'
+import { errorText } from '../error-text.ts'
 import { findBrokenPage } from '../health.ts'
 import { type Site, sites } from '../schema.ts'
 import { decrypt, encrypt } from '../secrets.ts'
@@ -133,7 +134,7 @@ async function endSession(key: string, value: string) {
       await undo(agent, key)
     }
   } catch (cause) {
-    error = cause instanceof Error ? cause.message : String(cause)
+    error = errorText(cause)
     if (failed.has(key)) return
     failed.add(key)
     console.error(`${action} of ${session.data.url} failed:`, cause)

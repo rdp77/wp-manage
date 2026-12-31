@@ -57,9 +57,16 @@ export function Page({
   )
 }
 
-export function ErrorNote({ children }: { children: ReactNode }) {
+/** With `onRetry` it has a button to try again. */
+export function ErrorNote({
+  children,
+  onRetry,
+}: {
+  children: ReactNode
+  onRetry?: () => void
+}) {
   if (!children) return null
-  return (
+  const note = (
     <Alert variant="destructive">
       <CircleAlertIcon />
       <AlertTitle>Failed</AlertTitle>
@@ -67,6 +74,15 @@ export function ErrorNote({ children }: { children: ReactNode }) {
         {children}
       </AlertDescription>
     </Alert>
+  )
+  if (!onRetry) return note
+  return (
+    <div className="flex flex-col items-start gap-3">
+      {note}
+      <Button variant="outline" onClick={onRetry}>
+        Try again
+      </Button>
+    </div>
   )
 }
 
@@ -115,14 +131,9 @@ export function LoadError({ error }: ErrorComponentProps) {
   const router = useRouter()
   return (
     <Page title="The page could not be loaded">
-      <ErrorNote>{errorMessage(error)}</ErrorNote>
-      <Button
-        variant="outline"
-        className="self-start"
-        onClick={() => router.invalidate()}
-      >
-        Try again
-      </Button>
+      <ErrorNote onRetry={() => router.invalidate()}>
+        {errorMessage(error)}
+      </ErrorNote>
     </Page>
   )
 }

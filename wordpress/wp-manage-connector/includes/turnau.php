@@ -11,97 +11,77 @@ add_action( 'rest_api_init', 'wpmc_register_turnau_routes' );
 add_action( WPMC_TURNAU_HOOK, 'wpmc_turnau_write_now' );
 
 function wpmc_register_turnau_routes() {
-	register_rest_route(
-		WPMC_NAMESPACE,
+	wpmc_add_route(
+		'GET',
 		'/turnau',
+		'wpmc_turnau',
 		array(
-			'methods'             => 'GET',
-			'callback'            => 'wpmc_turnau',
-			'permission_callback' => 'wpmc_can_manage_options',
-			'args'                => array(
-				'status' => array(
-					'type'    => 'string',
-					'enum'    => array( '', 'idea', 'queued', 'processing', 'done', 'failed', 'duplicate' ),
-					'default' => '',
-				),
-				'search' => array(
-					'type'              => 'string',
-					'maxLength'         => 200,
-					'default'           => '',
-					'sanitize_callback' => 'sanitize_text_field',
-				),
-				'page'   => array(
-					'type'    => 'integer',
-					'minimum' => 1,
-					'default' => 1,
-				),
-				'limit'  => array(
-					'type'    => 'integer',
-					'minimum' => 1,
-					'maximum' => 100,
-					'default' => 20,
-				),
+			'status' => array(
+				'type'    => 'string',
+				'enum'    => array( '', 'idea', 'queued', 'processing', 'done', 'failed', 'duplicate' ),
+				'default' => '',
+			),
+			'search' => array(
+				'type'              => 'string',
+				'maxLength'         => 200,
+				'default'           => '',
+				'sanitize_callback' => 'sanitize_text_field',
+			),
+			'page'   => array(
+				'type'    => 'integer',
+				'minimum' => 1,
+				'default' => 1,
+			),
+			'limit'  => array(
+				'type'    => 'integer',
+				'minimum' => 1,
+				'maximum' => 100,
+				'default' => 20,
 			),
 		)
 	);
 
-	register_rest_route(
-		WPMC_NAMESPACE,
+	wpmc_add_route(
+		'POST',
 		'/turnau/keywords',
+		'wpmc_turnau_add',
 		array(
-			'methods'             => 'POST',
-			'callback'            => 'wpmc_turnau_add',
-			'permission_callback' => 'wpmc_can_manage_options',
-			'args'                => array(
-				'keywords' => array(
-					'type'        => 'string',
-					'minLength'   => 1,
-					'required'    => true,
-					'description' => 'One keyword per line, with an optional "| what the article should cover".',
-				),
-				'queue'    => array(
-					'type'    => 'boolean',
-					'default' => false,
-				),
-				'recipe'   => array(
-					'type'    => 'string',
-					'default' => '',
-				),
+			'keywords' => array(
+				'type'        => 'string',
+				'minLength'   => 1,
+				'required'    => true,
+				'description' => 'One keyword per line, with an optional "| what the article should cover".',
+			),
+			'queue'    => array(
+				'type'    => 'boolean',
+				'default' => false,
+			),
+			'recipe'   => array(
+				'type'    => 'string',
+				'default' => '',
 			),
 		)
 	);
 
-	register_rest_route(
-		WPMC_NAMESPACE,
+	wpmc_add_route(
+		'POST',
 		'/turnau/write',
+		'wpmc_turnau_write',
 		array(
-			'methods'             => 'POST',
-			'callback'            => 'wpmc_turnau_write',
-			'permission_callback' => 'wpmc_can_manage_options',
-			'args'                => array(
-				'id'     => array(
-					'type'     => 'integer',
-					'minimum'  => 1,
-					'required' => true,
-				),
-				'forced' => array(
-					'type'        => 'boolean',
-					'default'     => false,
-					'description' => 'Write it although a similar article exists.',
-				),
+			'id'     => array(
+				'type'     => 'integer',
+				'minimum'  => 1,
+				'required' => true,
+			),
+			'forced' => array(
+				'type'        => 'boolean',
+				'default'     => false,
+				'description' => 'Write it although a similar article exists.',
 			),
 		)
 	);
 
-	register_rest_route(
-		WPMC_NAMESPACE,
-		'/turnau/retry',
-		array(
-			'methods'             => 'POST',
-			'callback'            => 'wpmc_turnau_retry',
-			'permission_callback' => 'wpmc_can_manage_options',
-		)
-	);
+	wpmc_add_route( 'POST', '/turnau/retry', 'wpmc_turnau_retry' );
 }
 
 /** Runs $work with Turnau, and turns everything that goes wrong into a WP_Error. */

@@ -70,6 +70,11 @@ async function inParallel<T>(items: T[], run: (item: T) => Promise<unknown>) {
   )
 }
 
+/** WordPress has no empty page after the last one, but this error. */
+const isAfterLastPage = (error: unknown) =>
+  error instanceof WordPressError &&
+  error.code === 'rest_post_invalid_page_number'
+
 /** The home page and all published posts and pages. */
 async function listPages(site: Site) {
   const urls = new Set([withoutHash(new URL(site.url))])
@@ -80,8 +85,7 @@ async function listPages(site: Site) {
         site,
         `wp/v2/${type}?per_page=100&page=${page}&_fields=link`,
       ).catch((error) => {
-        // WordPress answers with this error after the last page.
-        if (error instanceof WordPressError && page > 1) return []
+        if (isAfterLastPage(error)) return []
         throw error
       })
       for (const { link } of items) {

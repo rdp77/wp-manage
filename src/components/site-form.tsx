@@ -1,38 +1,16 @@
-import type { ComponentProps, ReactNode } from 'react'
+import { useState } from 'react'
 import { api, useAction } from '@/api'
+import { TextField } from '@/components/form-fields'
 import { ErrorNote } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import {
-  Field,
   FieldDescription,
   FieldGroup,
-  FieldLabel,
   FieldLegend,
   FieldSet,
 } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import type { SiteView } from '../../shared/types'
-
-function TextField({
-  label,
-  hint,
-  ...props
-}: ComponentProps<typeof Input> & { label: string; hint?: ReactNode }) {
-  const hintId = `${props.name}-hint`
-  return (
-    <Field>
-      <FieldLabel htmlFor={props.name}>{label}</FieldLabel>
-      <Input
-        id={props.name}
-        autoComplete="off"
-        aria-describedby={hint ? hintId : undefined}
-        {...props}
-      />
-      {hint && <FieldDescription id={hintId}>{hint}</FieldDescription>}
-    </Field>
-  )
-}
 
 export function SiteForm({
   site,
@@ -42,19 +20,22 @@ export function SiteForm({
   onSaved: (site: SiteView) => unknown
 }) {
   const { busy, error, run } = useAction()
+  const [saved, setSaved] = useState(false)
 
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault()
         const input = Object.fromEntries(new FormData(event.currentTarget))
-        run('save', async () =>
-          onSaved(
+        setSaved(false)
+        run('save', async () => {
+          await onSaved(
             site
               ? await api<SiteView>('PUT', `/sites/${site.id}`, input)
               : await api<SiteView>('POST', '/sites', input),
-          ),
-        )
+          )
+          setSaved(true)
+        })
       }}
     >
       <FieldGroup>
@@ -102,7 +83,7 @@ export function SiteForm({
               name="mcpUrl"
               label="WordPress and Elementor MCP"
               inputMode="url"
-              defaultValue={site?.mcpUrl}
+              defaultValue={site?.mcpUrl ?? ''}
             />
             <TextField
               name="extraMcpUrl"
@@ -118,6 +99,9 @@ export function SiteForm({
           {busy && <Spinner data-icon="inline-start" />}
           {busy ? 'Checking the connection…' : 'Check connection and save'}
         </Button>
+        <p role="status" className="empty:hidden">
+          {saved && 'Saved.'}
+        </p>
       </FieldGroup>
     </form>
   )

@@ -8,68 +8,60 @@ defined( 'ABSPATH' ) || exit;
 add_action( 'rest_api_init', 'wpmc_register_shortsmith_routes' );
 
 function wpmc_register_shortsmith_routes() {
-	register_rest_route(
-		WPMC_NAMESPACE,
+	wpmc_add_route(
+		'GET',
 		'/shortsmith',
+		'wpmc_shortsmith',
 		array(
-			'methods'             => 'GET',
-			'callback'            => 'wpmc_shortsmith',
-			'permission_callback' => 'wpmc_can_manage_options',
-			'args'                => array(
-				'status' => array(
-					'type'    => 'string',
-					'enum'    => array( '', 'pending', 'processing', 'needs_transcript', 'published', 'scheduled', 'drafted', 'dryrun', 'failed', 'duplicate', 'skipped' ),
-					'default' => '',
-				),
-				'search' => array(
-					'type'              => 'string',
-					'maxLength'         => 200,
-					'default'           => '',
-					'sanitize_callback' => 'sanitize_text_field',
-				),
-				'page'   => array(
-					'type'    => 'integer',
-					'minimum' => 1,
-					'default' => 1,
-				),
-				'limit'  => array(
-					'type'    => 'integer',
-					'minimum' => 1,
-					'maximum' => 100,
-					'default' => 20,
-				),
+			'status' => array(
+				'type'    => 'string',
+				'enum'    => array( '', 'pending', 'processing', 'needs_transcript', 'published', 'scheduled', 'drafted', 'dryrun', 'failed', 'duplicate', 'skipped' ),
+				'default' => '',
+			),
+			'search' => array(
+				'type'              => 'string',
+				'maxLength'         => 200,
+				'default'           => '',
+				'sanitize_callback' => 'sanitize_text_field',
+			),
+			'page'   => array(
+				'type'    => 'integer',
+				'minimum' => 1,
+				'default' => 1,
+			),
+			'limit'  => array(
+				'type'    => 'integer',
+				'minimum' => 1,
+				'maximum' => 100,
+				'default' => 20,
 			),
 		)
 	);
 
-	register_rest_route(
-		WPMC_NAMESPACE,
+	wpmc_add_route(
+		'POST',
 		'/shortsmith/jobs',
+		'wpmc_shortsmith_add_job',
 		array(
-			'methods'             => 'POST',
-			'callback'            => 'wpmc_shortsmith_add_job',
-			'permission_callback' => 'wpmc_can_manage_options',
-			'args'                => array(
-				'kind'    => array(
-					'type'     => 'string',
-					'enum'     => array( 'run', 'fetch', 'complete', 'refresh' ),
-					'required' => true,
-				),
-				'videoId' => array(
-					'type'        => 'string',
-					'default'     => '',
-					'description' => 'Not for "fetch". Empty = the next videos that wait, or every video for "complete" and "refresh".',
-				),
-				'withoutAi' => array(
-					'type'        => 'boolean',
-					'default'     => false,
-					'description' => 'Only for "run" with a video: make the article from the transcript.',
-				),
-				'test'    => array(
-					'type'        => 'boolean',
-					'default'     => false,
-					'description' => 'Only for "run": keep the result as a preview, without an article.',
-				),
+			'kind'    => array(
+				'type'     => 'string',
+				'enum'     => array( 'run', 'fetch', 'complete', 'refresh' ),
+				'required' => true,
+			),
+			'videoId' => array(
+				'type'        => 'string',
+				'default'     => '',
+				'description' => 'Not for "fetch". Empty = the next videos that wait, or every video for "complete" and "refresh".',
+			),
+			'withoutAi' => array(
+				'type'        => 'boolean',
+				'default'     => false,
+				'description' => 'Only for "run" with a video: make the article from the transcript.',
+			),
+			'test'    => array(
+				'type'        => 'boolean',
+				'default'     => false,
+				'description' => 'Only for "run": keep the result as a preview, without an article.',
 			),
 		)
 	);

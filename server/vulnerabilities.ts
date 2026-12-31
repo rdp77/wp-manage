@@ -8,6 +8,7 @@ import type {
 import { getStatus } from './connector.ts'
 import { readReport, saveReport } from './reports.ts'
 import type { Site } from './schema.ts'
+import { compareVersions } from './versions.ts'
 
 /** A free database without a login. It gets names of plugins and themes, but no site. */
 const SOURCE = 'https://www.wpvulnerability.net'
@@ -53,22 +54,6 @@ async function findIssues(path: string) {
   const issues = data.vulnerability ?? []
   remembered.set(path, { at: Date.now(), issues })
   return issues
-}
-
-/** Compares versions such as "1.10" and "1.9.2-beta1". A missing part counts as 0. */
-export function compareVersions(a: string, b: string) {
-  const split = (version: string) => version.match(/\d+|[a-z]+/gi) ?? []
-  const [left, right] = [split(a), split(b)]
-  for (let index = 0; index < Math.max(left.length, right.length); index++) {
-    const difference = rank(left[index]) - rank(right[index])
-    if (difference) return difference
-  }
-  return 0
-}
-
-/** Letters mean a version before the final one, such as "beta". */
-function rank(part = '0') {
-  return /^\d/.test(part) ? Number(part) : -1
 }
 
 const COMPARE: Record<string, (difference: number) => boolean> = {

@@ -44,6 +44,11 @@ function wpmc_write_state( $state ) {
 	}
 }
 
+// When a connection breaks, PHP goes on while the dashboard sends the same request again. The
+// second one waits here until the first is done. The lock ends with the request.
+$wpmc_lock = fopen( __DIR__ . '/lock', 'c' );
+flock( $wpmc_lock, LOCK_EX );
+
 $wpmc_state = wpmc_read_state();
 $wpmc_key   = isset( $_POST['key'] ) && is_string( $_POST['key'] ) ? $_POST['key'] : '';
 if ( ! hash_equals( $wpmc_state['hash'], hash( 'sha256', $wpmc_key ) ) ) {
@@ -123,7 +128,29 @@ function wpmc_do_hash( $state ) {
 
 function wpmc_plan( $state ) {
 	$plan = json_decode( (string) file_get_contents( $state['folder'] . '/plan.json' ), true );
-	return is_array( $plan ) ? $plan : wpmc_fail( 'The plan of this restore is missing.' );
+	if ( ! is_array( $plan ) ) {
+		wpmc_fail( 'The plan of this restore is missing.' );
+	}
+	// Backups of older versions can hold tables of other sites.
+	$plan['tables'] = array_values(
+		array_filter(
+			$plan['tables'],
+			static function ( $name ) use ( $state ) {
+				return ! wpmc_is_of_other_site( $state, $name );
+			}
+		)
+	);
+	return $plan;
+}
+
+/** Whether a table belongs to another site in this database, such as "wp_dev_posts" next to "wp_". */
+function wpmc_is_of_other_site( $state, $name ) {
+	foreach ( $state['others'] ?? array() as $prefix ) {
+		if ( 0 === strpos( $name, $prefix ) ) {
+			return true;
+		}
+	}
+	return false;
 }
 
 function wpmc_connect( $state ) {
@@ -152,12 +179,16 @@ function wpmc_tables( $link ) {
 	return array_column( $rows, 0 );
 }
 
-/** Points a statement of the backup to the table that waits. Null for anything unexpected. */
-function wpmc_to_new_table( $statement, $tables ) {
+/** Points a statement of the backup to the table that waits. Empty for another site, and null for anything unexpected. */
+function wpmc_to_new_table( $state, $statement, $tables ) {
 	if ( ! preg_match( '/^(CREATE TABLE|INSERT INTO) `((?:[^`]|``)+)`/', $statement, $match ) ) {
 		return null;
 	}
-	$index = array_search( str_replace( '``', '`', $match[2] ), $tables, true );
+	$name = str_replace( '``', '`', $match[2] );
+	if ( wpmc_is_of_other_site( $state, $name ) ) {
+		return '';
+	}
+	$index = array_search( $name, $tables, true );
 	return false === $index ? null : $match[1] . " `wpmc_new_$index`" . substr( $statement, strlen( $match[0] ) );
 }
 
@@ -175,7 +206,7 @@ function wpmc_do_sql( $state ) {
 		if ( false === $line ) {
 			wpmc_answer( array( 'cursor' => null ) );
 		}
-		$sql = wpmc_to_new_table( rtrim( $line, ";\n" ), $tables );
+		$sql = wpmc_to_new_table( $state, rtrim( $line, ";\n" ), $tables );
 		if ( null === $sql ) {
 			wpmc_fail( 'Unexpected statement in the backup: ' . substr( $line, 0, 60 ) );
 		}
@@ -183,7 +214,9 @@ function wpmc_do_sql( $state ) {
 			// An earlier try can have made it without getting to remember that.
 			wpmc_query( $link, 'DROP TABLE IF EXISTS ' . strtok( substr( $sql, 13 ), ' (' ) );
 		}
-		wpmc_query( $link, $sql );
+		if ( '' !== $sql ) {
+			wpmc_query( $link, $sql );
+		}
 		$at = ftell( $handle );
 		file_put_contents( $place, $at );
 	}
@@ -258,7 +291,7 @@ function wpmc_do_swap( $state ) {
 		$state['before'] = array();
 		// Tables that are not in the backup go too, so the site is as it was then.
 		foreach ( $tables ? wpmc_tables( $link ) : array() as $name ) {
-			if ( 0 === strpos( $name, $state['prefix'] ) && ! preg_match( '/^wpmc_(new|old)_\d+$/', $name ) ) {
+			if ( 0 === strpos( $name, $state['prefix'] ) && ! wpmc_is_of_other_site( $state, $name ) && ! preg_match( '/^wpmc_(new|old)_\d+$/', $name ) ) {
 				$state['before'][] = $name;
 			}
 		}

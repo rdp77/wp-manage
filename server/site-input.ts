@@ -34,6 +34,10 @@ const optionalText = z
   .nullish()
   .transform((value) => value || null)
 
+/** Used when the user leaves the field empty. */
+export const defaultMcpUrl = (url: string) =>
+  `${url}/wp-json/mcp/mcp-adapter-default-server`
+
 export const siteInput = z
   .object({
     name: z.string().trim().max(100).default(''),
@@ -58,7 +62,6 @@ export const siteInput = z
     return {
       ...site,
       name: site.name || new URL(site.url).host,
-      mcpUrl:
-        site.mcpUrl ?? `${site.url}/wp-json/mcp/mcp-adapter-default-server`,
+      mcpUrl: site.mcpUrl ?? defaultMcpUrl(site.url),
     }
   })

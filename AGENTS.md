@@ -45,7 +45,7 @@ These rules apply to every change. When two rules conflict, choose the simpler c
 | Page with title and actions                    | `Page` in `page.tsx`                                     |
 | Section of a page                              | `Card` with header, content and footer                   |
 | Key number                                     | `Stat` in `stat.tsx`                                     |
-| Error                                          | `ErrorNote` in `page.tsx`                                |
+| Error, also with a "Try again" button          | `ErrorNote` in `page.tsx`                                |
 | Something missing on the site                  | `SetupNotice` or `ConnectorNotice` in `setup-notice.tsx` |
 | Why a plugin cannot work, or its progress      | `PluginProblem`, `PluginActivity` in `plugin-state.tsx`  |
 | Keyword or video with its articles             | `ArticleItem` in `article-item.tsx`                      |
@@ -57,6 +57,7 @@ These rules apply to every change. When two rules conflict, choose the simpler c
 | Loading data after the page opens              | `useApi` in `src/api.ts`                                 |
 | Updating everything on one or more sites       | `useUpdateJobs` in `src/updates.ts`                      |
 | Following a backup or restore                  | `useBackupJob` in `src/backup-job.ts`                    |
+| Following other work in the server             | `useJob` in `src/job.ts`                                 |
 | Following a prompt run                         | `useChatRun` in `src/chat-run.ts`                        |
 | Plugin or theme with its updates               | `UpdatableItem` in `updatable-item.tsx`                  |
 | What the background checks found wrong         | `SiteWarnings` in `site-warnings.tsx`                    |
@@ -99,7 +100,7 @@ These rules apply to every change. When two rules conflict, choose the simpler c
 - `server/backup.ts`: backup and restore of the database. List a new table in `TABLES`.
 - `server/elementor.ts`: calls to Elementor MCP, and the Atomic Editor.
 - `server/preview.ts`: preview of an Elementor page. `src/elementor-page.ts`: which page a chat changed.
-- `server/chat.ts`: a prompt run. `app-tools.ts`: tools this app gives Claude.
+- `server/chat.ts`: a prompt run. `chat-routes.ts`: its API routes. `app-tools.ts`: tools this app gives Claude.
 - `src/components/supported-plugins-card.tsx`: what the dashboard says about each plugin. Change it when support for a plugin changes.
 - `src/theme.ts`: light and dark mode.
 - `src/routes`: pages. `index.tsx` is the dashboard of all sites, `sites.$siteId.index.tsx` the dashboard of one site. `src/components`: shared parts.

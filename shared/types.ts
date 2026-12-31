@@ -3,7 +3,8 @@ export type SiteView = {
   name: string
   url: string
   username: string
-  mcpUrl: string
+  /** Null when it is the default one. */
+  mcpUrl: string | null
   extraMcpUrl: string | null
 }
 

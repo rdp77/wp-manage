@@ -141,6 +141,8 @@ export function DatabaseItemsCard({
     ...Object.fromEntries(
       cleanupKinds.map((name) => [name, `Cleanup: ${describeKind(name)}`]),
     ),
+    // Stays in the list when a cleanup has just emptied it.
+    ...(!(kind in KINDS) && { [kind]: `Cleanup: ${describeKind(kind)}` }),
   }
   return (
     <Card>

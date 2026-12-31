@@ -68,11 +68,13 @@ function wpmc_register_backup_routes() {
 
 /** Why this site cannot be backed up, or null. */
 function wpmc_backup_problem() {
-	if ( is_multisite() ) {
-		return 'Backups of a multisite network are not supported.';
-	}
+	return is_multisite() ? 'Backups of a multisite network are not supported.' : wpmc_agent_problem();
+}
+
+/** Why the script for restores cannot work here, or null. It also keeps the old WordPress during an update. */
+function wpmc_agent_problem() {
 	if ( untrailingslashit( wp_normalize_path( WP_CONTENT_DIR ) ) !== wp_normalize_path( ABSPATH ) . 'wp-content' ) {
-		return 'The wp-content folder of this site is in an unusual place, which backups do not support.';
+		return 'The wp-content folder of this site is in an unusual place, which WP Manage does not support.';
 	}
 	if ( ! $GLOBALS['wpdb']->dbh instanceof mysqli || ! function_exists( 'gzencode' ) ) {
 		return 'The PHP of this site lacks mysqli or zlib.';
@@ -94,20 +96,33 @@ function wpmc_backup_info() {
 	);
 }
 
+function wpmc_all_tables() {
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	return array_column( (array) $GLOBALS['wpdb']->get_results( "SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'", ARRAY_N ), 0 );
+}
+
 /** The tables of this site. The database can hold other sites too. */
 function wpmc_backup_tables() {
-	global $wpdb;
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-	$rows  = $wpdb->get_results( "SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'", ARRAY_N );
-	$names = array_column( (array) $rows, 0 );
-	return array_values(
-		array_filter(
-			$names,
-			static function ( $name ) use ( $wpdb ) {
-				return 0 === strpos( $name, $wpdb->prefix ) && ! preg_match( '/^wpmc_(new|old)_\d+$/', $name );
-			}
-		)
-	);
+	$names  = wpmc_all_tables();
+	$prefix = preg_quote( $GLOBALS['wpdb']->prefix, '/' );
+	$own    = preg_grep( "/^$prefix/", $names );
+	foreach ( wpmc_other_prefixes( $names ) as $other ) {
+		$own = preg_grep( '/^' . preg_quote( $other, '/' ) . '/', $own, PREG_GREP_INVERT );
+	}
+	return array_values( preg_grep( '/^wpmc_(new|old)_\d+$/', $own, PREG_GREP_INVERT ) );
+}
+
+/** The prefixes of other sites that begin with the one of this site, such as "wp_dev_" next to "wp_". */
+function wpmc_other_prefixes( $names ) {
+	$own   = $GLOBALS['wpdb']->prefix;
+	$found = array();
+	foreach ( $names as $name ) {
+		$prefix = substr( $name, 0, -strlen( 'options' ) );
+		if ( $prefix . 'options' === $name && $prefix !== $own && 0 === strpos( $prefix, $own ) && in_array( $prefix . 'posts', $names, true ) && in_array( $prefix . 'postmeta', $names, true ) ) {
+			$found[] = $prefix;
+		}
+	}
+	return $found;
 }
 
 /** WordPress itself, without other folders next to it: those can be other sites. */
@@ -218,6 +233,8 @@ function wpmc_backup_table( WP_REST_Request $request ) {
 	if ( ! in_array( $table, wpmc_backup_tables(), true ) ) {
 		return new WP_Error( 'wpmc_no_table', 'Table not found: ' . $table, array( 'status' => 404 ) );
 	}
+	// The same as when the backup is put back. In the charset of an old site, text would change on the way.
+	mysqli_set_charset( $GLOBALS['wpdb']->dbh, 'utf8mb4' ); // phpcs:ignore WordPress.DB.RestrictedFunctions
 	$after   = $request['after'];
 	$sql     = '';
 	$foreign = '';
@@ -225,6 +242,7 @@ function wpmc_backup_table( WP_REST_Request $request ) {
 		list( $sql, $foreign ) = wpmc_table_structure( $table );
 	}
 	$result = wpmc_table_rows( $table, $after );
+	$GLOBALS['wpdb']->set_charset( $GLOBALS['wpdb']->dbh );
 	if ( is_wp_error( $result ) ) {
 		return $result;
 	}
@@ -251,14 +269,17 @@ function wpmc_table_structure( $table ) {
 	foreach ( $lines as $line ) {
 		if ( preg_match( '/^\s*CONSTRAINT .* FOREIGN KEY /', $line ) ) {
 			$foreign[] = 'ADD ' . rtrim( trim( $line ), ',' );
-		} else {
-			$kept[] = rtrim( trim( $line ), ',' );
+			continue;
 		}
+		if ( 0 === strpos( $line, ')' ) ) {
+			// The line before it may have been followed by a foreign key.
+			$kept[] = rtrim( array_pop( $kept ), ',' );
+		}
+		// MySQL wants the name of a check only once in a database, and the present table still has it.
+		$kept[] = preg_replace( '/^(\s*)CONSTRAINT `(?:[^`]|``)+` CHECK /', '$1CHECK ', $line );
 	}
-	$last = array_pop( $kept );
-	$head = array_shift( $kept );
 	return array(
-		$head . implode( ', ', $kept ) . $last . ";\n",
+		implode( ' ', $kept ) . ";\n",
 		$foreign ? 'ALTER TABLE ' . wpmc_quote_name( $table ) . ' ' . implode( ', ', $foreign ) . ";\n" : '',
 	);
 }

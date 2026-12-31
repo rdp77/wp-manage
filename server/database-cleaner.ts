@@ -6,8 +6,8 @@ import type {
   PluginReport,
 } from '../shared/types.ts'
 import { recordActivity } from './activity.ts'
-import { errorText } from './checked-change.ts'
 import { callConnector, reportOrMissing } from './connector.ts'
+import { errorText } from './error-text.ts'
 import type { Site } from './schema.ts'
 import { backUpDatabase } from './site-backup/before-update.ts'
 import { lockSites } from './site-lock.ts'

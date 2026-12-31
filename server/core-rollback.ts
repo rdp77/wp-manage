@@ -1,5 +1,6 @@
-import { errorText, type Undo } from './checked-change.ts'
+import type { Undo } from './checked-change.ts'
 import { upgradeDatabase } from './connector.ts'
+import { errorText } from './error-text.ts'
 import type { Site } from './schema.ts'
 import {
   clean,

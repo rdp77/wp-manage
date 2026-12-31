@@ -1,4 +1,5 @@
 import { getStatus } from '../connector.ts'
+import { errorText } from '../error-text.ts'
 import { findBrokenPage } from '../health.ts'
 import type { Site } from '../schema.ts'
 import { WordPressError } from '../wordpress.ts'
@@ -224,7 +225,7 @@ async function giveUp(
   key: string,
   cause: unknown,
 ): Promise<never> {
-  const reason = cause instanceof Error ? cause.message : String(cause)
+  const reason = errorText(cause)
   try {
     await undo(agent, key)
   } catch (error) {

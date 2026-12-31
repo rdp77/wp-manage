@@ -3,6 +3,7 @@ import type {
   MissingForGoogle,
   SiteCheck,
 } from '../shared/types.ts'
+import { errorText } from './error-text.ts'
 import { readReport, saveReport } from './reports.ts'
 import type { Site } from './schema.ts'
 
@@ -58,7 +59,7 @@ export function createSiteCheck<T>(
       saveReport(site, kind, result.report)
     } catch (error) {
       failedAt.set(site.id, Date.now())
-      check.error = error instanceof Error ? error.message : String(error)
+      check.error = errorText(error)
       throw error
     } finally {
       check.running = false

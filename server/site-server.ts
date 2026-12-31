@@ -6,6 +6,7 @@ import {
   ListToolsRequestSchema,
   type ListToolsResult,
 } from '@modelcontextprotocol/sdk/types.js'
+import { errorText } from './error-text.ts'
 import type { SiteTool } from './mcp.ts'
 
 const HOUR = 60 * 60 * 1000
@@ -17,7 +18,7 @@ const failure = (text: string): CallToolResult => ({
 
 type Change = { name: string; args: Record<string, unknown>; error?: string }
 
-const errorText = ({ isError, content }: CallToolResult) =>
+const failureText = ({ isError, content }: CallToolResult) =>
   isError
     ? content.map((part) => ('text' in part ? part.text : '')).join(' ')
     : undefined
@@ -42,11 +43,10 @@ export function siteServer(
     if (signal.aborted) return failure('The user stopped this run.')
     const result = await tool.call(args).then(
       (answer) => answer as CallToolResult,
-      (error) =>
-        failure(error instanceof Error ? error.message : String(error)),
+      (error) => failure(errorText(error)),
     )
     if (!tool.definition.annotations?.readOnlyHint)
-      onChange({ name, args, error: errorText(result) })
+      onChange({ name, args, error: failureText(result) })
     return result
   }
 

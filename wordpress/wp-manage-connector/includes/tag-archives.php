@@ -8,33 +8,24 @@ defined( 'ABSPATH' ) || exit;
 add_action( 'rest_api_init', 'wpmc_register_tag_archives_routes' );
 
 function wpmc_register_tag_archives_routes() {
-	register_rest_route(
-		WPMC_NAMESPACE,
+	wpmc_add_route( 'GET', '/tag-archives', 'wpmc_tag_archives' );
+	wpmc_add_route(
+		'POST',
 		'/tag-archives',
+		'wpmc_set_tag_archives',
 		array(
-			array(
-				'methods'             => 'GET',
-				'callback'            => 'wpmc_tag_archives',
-				'permission_callback' => 'wpmc_can_manage_options',
-			),
-			array(
-				'methods'             => 'POST',
-				'callback'            => 'wpmc_set_tag_archives',
-				'permission_callback' => 'wpmc_can_manage_options',
-				'args'                => array(
-					'indexed' => array(
-						'type'     => 'boolean',
-						'required' => true,
-					),
-				),
+			'indexed' => array(
+				'type'     => 'boolean',
+				'required' => true,
 			),
 		)
 	);
 }
 
 function wpmc_tag_archives() {
-	if ( ! class_exists( 'RankMath' ) ) {
-		return new WP_Error( 'wpmc_no_rank_math', 'Rank Math is not active on this site.', array( 'status' => 409 ) );
+	$missing = wpmc_rank_math_missing();
+	if ( $missing ) {
+		return $missing;
 	}
 	$titles = (array) get_option( 'rank-math-options-titles', array() );
 	$custom = isset( $titles['tax_post_tag_custom_robots'] ) && 'on' === $titles['tax_post_tag_custom_robots'];
@@ -52,8 +43,9 @@ function wpmc_tag_archives() {
 
 /** Also takes the tag pages out of the sitemap, which should list only pages meant for Google. */
 function wpmc_set_tag_archives( WP_REST_Request $request ) {
-	if ( ! class_exists( 'RankMath' ) ) {
-		return new WP_Error( 'wpmc_no_rank_math', 'Rank Math is not active on this site.', array( 'status' => 409 ) );
+	$missing = wpmc_rank_math_missing();
+	if ( $missing ) {
+		return $missing;
 	}
 	try {
 		$titles  = (array) get_option( 'rank-math-options-titles', array() );

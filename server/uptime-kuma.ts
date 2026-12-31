@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { KumaMonitor, KumaView } from '../shared/types.ts'
-import { errorText } from './checked-change.ts'
 import { db } from './db.ts'
+import { errorText } from './error-text.ts'
 import { HttpError } from './http.ts'
 import { type Site, sites } from './schema.ts'
 import { decrypt, encrypt } from './secrets.ts'

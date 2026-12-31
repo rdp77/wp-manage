@@ -109,7 +109,7 @@ The page says when 7-Zip or zpaq is not installed on this computer, and how to i
 
 Measured with WordPress and six plugins, 312 MB. "Fast" and "High" are zstd 3 and 12. A zpaq backup takes as long to read as to make, and a restore reads it twice.
 
-Left out are caches, the folders of other backup plugins, links, and folders next to WordPress that do not belong to it. Multisite, and a `wp-content` in another place, are not supported.
+Left out are caches, the folders of other backup plugins, links, and folders next to WordPress that do not belong to it. Multisite, and a `wp-content` in another place, are not supported. When several sites share a database, a backup holds only the tables of its own site, also when the prefixes look alike, such as `wp_` and `wp_dev_`. This needs connector 1.13.0, which also keeps the text of old sites with a `latin1` database intact. Make a new backup after you install it.
 
 A restore first sends only what differs, next to the present site. Then it swaps files and tables, which closes the site for a moment. When the home page fails afterwards, or the app was closed halfway, the old state comes back; in the second case when the app starts again. When the site cannot be reached then, the app tries it again every few minutes. Files and tables that are not in the backup are removed. `wp-config.php` and the connector stay as they are.
 

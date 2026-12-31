@@ -30,7 +30,6 @@ function Settings() {
   const site = siteRoute.useLoaderData()
   const router = useRouter()
   const navigate = useNavigate()
-  const [saved, setSaved] = useState(false)
   const [tools, setTools] = useState<string[] | null>(null)
   const { busy, error, run } = useAction()
 
@@ -97,14 +96,8 @@ function Settings() {
           <SiteForm
             key={site.id}
             site={site}
-            onSaved={async () => {
-              await router.invalidate()
-              setSaved(true)
-            }}
+            onSaved={() => router.invalidate()}
           />
-          <p role="status" className="empty:hidden">
-            {saved && 'Saved.'}
-          </p>
         </CardContent>
       </Card>
 

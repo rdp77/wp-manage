@@ -138,7 +138,13 @@ export function createArchive(
     await written
   }
 
-  return { open, finish }
+  /** Ends the compression, and closes the file. Does nothing when it is finished. */
+  async function discard() {
+    pack.destroy()
+    await written.catch(() => {})
+  }
+
+  return { open, finish, discard }
 }
 
 /** The first bytes of a format. A file that is not finished has another name. */

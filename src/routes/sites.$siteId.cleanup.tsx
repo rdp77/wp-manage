@@ -78,7 +78,7 @@ function CleanupPage() {
       </Card>
       {groups?.map((group) => (
         <MergeGroupItem
-          key={group.mainId}
+          key={[group.mainId, ...group.otherIds].join()}
           siteId={site.id}
           group={group}
           posts={byId}

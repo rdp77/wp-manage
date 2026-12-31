@@ -15,26 +15,22 @@ add_action( 'rest_api_init', 'wpmc_register_turnau_ideas_route' );
 add_action( WPMC_TURNAU_IDEAS_HOOK, 'wpmc_turnau_find_ideas', 10, 2 );
 
 function wpmc_register_turnau_ideas_route() {
-	register_rest_route(
-		WPMC_NAMESPACE,
+	wpmc_add_route(
+		'POST',
 		'/turnau/ideas',
+		'wpmc_turnau_start_ideas',
 		array(
-			'methods'             => 'POST',
-			'callback'            => 'wpmc_turnau_start_ideas',
-			'permission_callback' => 'wpmc_can_manage_options',
-			'args'                => array(
-				'topic' => array(
-					'type'              => 'string',
-					'maxLength'         => 200,
-					'default'           => '',
-					'sanitize_callback' => 'sanitize_text_field',
-				),
-				'count' => array(
-					'type'    => 'integer',
-					'minimum' => 5,
-					'maximum' => 50,
-					'default' => 15,
-				),
+			'topic' => array(
+				'type'              => 'string',
+				'maxLength'         => 200,
+				'default'           => '',
+				'sanitize_callback' => 'sanitize_text_field',
+			),
+			'count' => array(
+				'type'    => 'integer',
+				'minimum' => 5,
+				'maximum' => 50,
+				'default' => 15,
 			),
 		)
 	);

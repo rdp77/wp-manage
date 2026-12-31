@@ -2,8 +2,8 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import { api, useAction } from '@/api'
 import { ConfirmButton, ErrorNote, Page } from '@/components/page'
+import { PluginActivity } from '@/components/plugin-state'
 import { SiteUpdateItem } from '@/components/site-update-item'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { ItemGroup } from '@/components/ui/item'
@@ -79,17 +79,9 @@ function AllUpdates() {
         </div>
       }
     >
-      <div role="status" className="empty:hidden">
-        {running && (
-          <Alert>
-            <Spinner />
-            <AlertTitle>Updating…</AlertTitle>
-            <AlertDescription>
-              Goes on when you close this page, as long as the app runs.
-            </AlertDescription>
-          </Alert>
-        )}
-      </div>
+      <PluginActivity title={running ? 'Updating…' : null}>
+        Goes on when you close this page, as long as the app runs.
+      </PluginActivity>
       <ErrorNote>{error}</ErrorNote>
       {sites.length === 0 ? (
         <Empty className="border">

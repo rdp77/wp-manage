@@ -139,7 +139,7 @@ function wpmc_status( WP_REST_Request $request ) {
 			// Premium plugins without a valid licence announce updates they cannot download.
 			'canUpdate'  => ! empty( $available[ $file ]->package ),
 			'autoUpdate' => in_array( $file, $auto_update, true ),
-			'previousVersion' => wpmc_previous_version( $file ),
+			'previousVersion' => wpmc_previous_version( $file, $data['Version'] ),
 			'self'       => plugin_basename( WPMC_FILE ) === $file,
 		);
 	}

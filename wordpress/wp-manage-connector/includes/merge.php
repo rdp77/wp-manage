@@ -17,49 +17,31 @@ function wpmc_register_merge_routes() {
 		'minimum' => 1,
 	);
 
-	register_rest_route(
-		WPMC_NAMESPACE,
+	wpmc_add_route( 'GET', '/merge-posts', 'wpmc_merge_overview' );
+	wpmc_add_route(
+		'POST',
 		'/merge-posts',
+		'wpmc_merge_posts',
 		array(
-			array(
-				'methods'             => 'GET',
-				'callback'            => 'wpmc_merge_overview',
-				'permission_callback' => 'wpmc_can_manage_options',
-			),
-			array(
-				'methods'             => 'POST',
-				'callback'            => 'wpmc_merge_posts',
-				'permission_callback' => 'wpmc_can_manage_options',
-				'args'                => array(
-					'targetId'  => $post_id + array( 'required' => true ),
-					'sourceIds' => array(
-						'type'     => 'array',
-						'items'    => $post_id,
-						'minItems' => 1,
-						'maxItems' => 20,
-						'required' => true,
-					),
-				),
+			'targetId'  => $post_id + array( 'required' => true ),
+			'sourceIds' => array(
+				'type'     => 'array',
+				'items'    => $post_id,
+				'minItems' => 1,
+				'maxItems' => 20,
+				'required' => true,
 			),
 		)
 	);
 
-	register_rest_route(
-		WPMC_NAMESPACE,
-		'/restore-post',
-		array(
-			'methods'             => 'POST',
-			'callback'            => 'wpmc_restore_post',
-			'permission_callback' => 'wpmc_can_manage_options',
-			'args'                => array( 'id' => $post_id + array( 'required' => true ) ),
-		)
-	);
+	wpmc_add_route( 'POST', '/restore-post', 'wpmc_restore_post', array( 'id' => $post_id + array( 'required' => true ) ) );
 }
 
 /** Runs $work with the redirections of Rank Math, and turns everything that goes wrong into a WP_Error. */
 function wpmc_with_redirections( callable $work ) {
-	if ( ! class_exists( 'RankMath' ) ) {
-		return new WP_Error( 'wpmc_no_rank_math', 'Rank Math is not active on this site.', array( 'status' => 409 ) );
+	$missing = wpmc_rank_math_missing();
+	if ( $missing ) {
+		return $missing;
 	}
 	try {
 		if ( ! RankMath\Helper::is_module_active( 'redirections' ) ) {
@@ -74,13 +56,15 @@ function wpmc_with_redirections( callable $work ) {
 
 /** Every published post, and the posts that were merged. */
 function wpmc_merge_overview() {
-	if ( ! class_exists( 'RankMath' ) ) {
-		return new WP_Error( 'wpmc_no_rank_math', 'Rank Math is not active on this site.', array( 'status' => 409 ) );
+	$missing = wpmc_rank_math_missing();
+	if ( $missing ) {
+		return $missing;
 	}
 	$published = get_posts(
 		array(
 			'post_status' => 'publish',
 			'numberposts' => -1,
+			'fields'      => 'ids',
 		)
 	);
 	$merged    = get_posts(
@@ -91,9 +75,24 @@ function wpmc_merge_overview() {
 		)
 	);
 	return array(
-		'posts'  => array_map( 'wpmc_mergeable_post', $published ),
+		'posts'  => wpmc_mergeable_posts( $published ),
 		'merged' => array_map( 'wpmc_merged_post', $merged ),
 	);
+}
+
+/** In parts: all posts at once, with what page builders store, can need more memory than PHP may use. */
+function wpmc_mergeable_posts( $ids ) {
+	$posts = array();
+	foreach ( array_chunk( $ids, 100 ) as $part ) {
+		_prime_post_caches( $part );
+		foreach ( $part as $id ) {
+			$posts[] = wpmc_mergeable_post( get_post( $id ) );
+		}
+		if ( wp_cache_supports( 'flush_runtime' ) ) {
+			wp_cache_flush_runtime();
+		}
+	}
+	return $posts;
 }
 
 function wpmc_mergeable_post( $post ) {

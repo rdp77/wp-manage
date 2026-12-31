@@ -1,12 +1,8 @@
 import type { SiteStatus, UpdateItem, UpdateJob } from '../shared/types.ts'
 import { recordActivity } from './activity.ts'
-import {
-  type Change,
-  errorText,
-  runChecked,
-  SiteBrokenError,
-} from './checked-change.ts'
+import { type Change, runChecked, SiteBrokenError } from './checked-change.ts'
 import * as connector from './connector.ts'
+import { errorText } from './error-text.ts'
 import { findWorkingPages } from './health.ts'
 import { saveReport } from './reports.ts'
 import type { Site } from './schema.ts'

@@ -45,7 +45,7 @@ export function useSiteSummaries(
   overview: Overview,
   kinds: readonly (typeof KINDS)[number][] = KINDS,
 ) {
-  const [summaries, setSummaries] = useState<Summaries>(overview)
+  const [fetched, setFetched] = useState<Summaries>({})
   const [pending, setPending] = useState(0)
 
   const refresh = useCallback(
@@ -56,7 +56,7 @@ export function useSiteSummaries(
           setPending((count) => count + 1)
           load<never>(`/sites/${id}/${kind}`).then((result) => {
             setPending((count) => count - 1)
-            setSummaries((all) => ({
+            setFetched((all) => ({
               ...all,
               [id]: { ...all[id], [kind]: result },
             }))
@@ -65,9 +65,16 @@ export function useSiteSummaries(
     },
     [sites, overview, kinds],
   )
-  useEffect(() => refresh(true), [refresh])
+  useEffect(() => {
+    // A new overview holds these results already.
+    setFetched({})
+    refresh(true)
+  }, [refresh])
   const refreshAll = useCallback(() => refresh(false), [refresh])
 
+  const summaries: Summaries = Object.fromEntries(
+    sites.map(({ id }) => [id, { ...overview[id], ...fetched[id] }]),
+  )
   return {
     summaries,
     refreshing: pending > 0,

@@ -11,6 +11,8 @@ const router = createRouter({
   defaultErrorComponent: LoadError,
   defaultPendingComponent: Loading,
   defaultPendingMs: 300,
+  // Forms start with this data, and buttons stay busy until it is new.
+  defaultStaleReloadMode: 'blocking',
   defaultNotFoundComponent: NotFound,
 })
 

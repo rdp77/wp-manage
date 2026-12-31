@@ -1,13 +1,12 @@
 import { createFileRoute, getRouteApi, useRouter } from '@tanstack/react-router'
 import { RefreshCwIcon } from 'lucide-react'
-import { useCallback } from 'react'
 import { api, useAction } from '@/api'
 import { GithubPluginsCard } from '@/components/github-plugins-card'
 import { ConfirmButton, ErrorNote, Page } from '@/components/page'
 import { PluginItem } from '@/components/plugin-item'
+import { PluginActivity } from '@/components/plugin-state'
 import { ConnectorNotice } from '@/components/setup-notice'
 import { ThemeItem } from '@/components/theme-item'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -18,7 +17,6 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { ItemGroup } from '@/components/ui/item'
-import { Spinner } from '@/components/ui/spinner'
 import { VulnerabilityCard } from '@/components/vulnerability-card'
 import { formatTime } from '@/format'
 import { useMenuUpdate } from '@/installed-plugins'
@@ -70,8 +68,10 @@ function UpdateList({ status }: { status: SiteStatus }) {
   const site = siteRoute.useLoaderData()
   const router = useRouter()
   const { busy, error, run } = useAction()
-  const reload = useCallback(() => router.invalidate(), [router])
-  const { jobs, running, start } = useUpdateJobs(reload, site.id)
+  const { jobs, running, start } = useUpdateJobs(
+    () => router.invalidate(),
+    site.id,
+  )
   const item = findUpdate(jobs, site.id)
   const finishedAt = jobs[0]?.finishedAt
   const disabled = busy !== null || running
@@ -122,17 +122,11 @@ function UpdateList({ status }: { status: SiteStatus }) {
         </div>
       }
     >
-      <div role="status" className="empty:hidden">
-        {(busy || running) && (
-          <Alert>
-            <Spinner />
-            <AlertTitle>{busy ?? describeJob(item)}…</AlertTitle>
-            <AlertDescription>
-              Goes on when you close this page, as long as the app runs.
-            </AlertDescription>
-          </Alert>
-        )}
-      </div>
+      <PluginActivity
+        title={busy || running ? `${busy ?? describeJob(item)}…` : null}
+      >
+        Goes on when you close this page, as long as the app runs.
+      </PluginActivity>
       {finishedAt && item?.error && (
         <ErrorNote>
           Update {formatTime(finishedAt)}: {item.error}

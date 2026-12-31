@@ -14,30 +14,26 @@ function wpmc_register_search_console_routes() {
 		'required' => true,
 	);
 
-	register_rest_route(
-		WPMC_NAMESPACE,
+	wpmc_add_route(
+		'GET',
 		'/search-console',
+		'wpmc_search_console',
 		array(
-			'methods'             => 'GET',
-			'callback'            => 'wpmc_search_console',
-			'permission_callback' => 'wpmc_can_manage_options',
-			'args'                => array(
-				'startDate'  => $date_arg,
-				'endDate'    => $date_arg,
-				'dimensions' => array(
-					'type'    => 'array',
-					'items'   => array(
-						'type' => 'string',
-						'enum' => array( 'date', 'query', 'page', 'country', 'device' ),
-					),
-					'default' => array(),
+			'startDate'  => $date_arg,
+			'endDate'    => $date_arg,
+			'dimensions' => array(
+				'type'    => 'array',
+				'items'   => array(
+					'type' => 'string',
+					'enum' => array( 'date', 'query', 'page', 'country', 'device' ),
 				),
-				'limit'      => array(
-					'type'    => 'integer',
-					'minimum' => 1,
-					'maximum' => 1000,
-					'default' => 100,
-				),
+				'default' => array(),
+			),
+			'limit'      => array(
+				'type'    => 'integer',
+				'minimum' => 1,
+				'maximum' => 1000,
+				'default' => 100,
 			),
 		)
 	);

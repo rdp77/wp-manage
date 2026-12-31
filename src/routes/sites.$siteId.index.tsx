@@ -11,7 +11,7 @@ import { SecurityCard } from '@/components/security-card'
 import { ConnectorNotice } from '@/components/setup-notice'
 import { SiteOverview } from '@/components/site-overview'
 import { SiteWarnings } from '@/components/site-warnings'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button'
 import {
   Card,
   CardAction,
@@ -109,12 +109,7 @@ function SiteData({
         </div>
       )}
       {result && 'error' in result && (
-        <div className="flex flex-col items-start gap-3">
-          <ErrorNote>{result.error}</ErrorNote>
-          <Button variant="outline" onClick={reload}>
-            Try again
-          </Button>
-        </div>
+        <ErrorNote onRetry={reload}>{result.error}</ErrorNote>
       )}
       {result && 'data' in result && result.data && (
         <SiteOverview site={site} status={result.data} />

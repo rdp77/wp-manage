@@ -38,14 +38,7 @@ export function MissingPlugin({
       </div>
     )
   if ('error' in result)
-    return (
-      <div className="flex flex-col items-start gap-3">
-        <ErrorNote>{result.error}</ErrorNote>
-        <Button variant="outline" onClick={reload}>
-          Try again
-        </Button>
-      </div>
-    )
+    return <ErrorNote onRetry={reload}>{result.error}</ErrorNote>
 
   const installed = findPlugin(status, mainFile)
   if (!installed)

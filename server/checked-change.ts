@@ -1,10 +1,8 @@
+import { errorText } from './error-text.ts'
 import { findBrokenPage } from './health.ts'
 import { WordPressError } from './wordpress.ts'
 
 const RETRY_AFTER = 10_000
-
-export const errorText = (error: unknown) =>
-  error instanceof Error ? error.message : String(error)
 
 /** The site worked before a change, and not after it. */
 export class SiteBrokenError extends WordPressError {

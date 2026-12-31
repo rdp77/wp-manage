@@ -59,7 +59,7 @@ function wpmc_themes() {
 			// As with plugins: some need a licence first.
 			'canUpdate'       => ! empty( $available[ $slug ]['package'] ),
 			'autoUpdate'      => in_array( $slug, $auto_update, true ),
-			'previousVersion' => wpmc_previous_version( WPMC_THEME_PREFIX . $slug ),
+			'previousVersion' => wpmc_previous_version( WPMC_THEME_PREFIX . $slug, (string) $theme->get( 'Version' ) ),
 		);
 	}
 	return $themes;

@@ -1,5 +1,5 @@
 import { createFileRoute, getRouteApi } from '@tanstack/react-router'
-import { useCallback, useState } from 'react'
+import { useState } from 'react'
 import { api } from '@/api'
 import { DatabaseCleanup } from '@/components/database-cleanup'
 import { DatabaseItemsCard, FIRST_VIEW } from '@/components/database-items-card'
@@ -24,13 +24,10 @@ function Database() {
 
 function DatabasePage({ site }: { site: SiteView }) {
   const path = `/sites/${site.id}/database-cleaner`
-  // A new number loads the report again after a cleanup.
+  // A new number loads the data again after a cleanup.
   const [version, setVersion] = useState(0)
   const [view, setView] = useState(FIRST_VIEW)
-  const work = useDatabaseJob(
-    site.id,
-    useCallback(() => setVersion((n) => n + 1), []),
-  )
+  const work = useDatabaseJob(site.id, () => setVersion((n) => n + 1))
   return (
     <Page
       title="Database"
@@ -45,8 +42,8 @@ function DatabasePage({ site }: { site: SiteView }) {
     >
       <JobState work={work} />
       <RequiredPluginCard<DatabaseReport>
-        key={version}
         site={site}
+        version={version}
         path="database-cleaner"
         plugin="Advanced Database Cleaner"
         mainFile="advanced-db-cleaner.php"
@@ -57,6 +54,7 @@ function DatabasePage({ site }: { site: SiteView }) {
         after={(report, onChange) => (
           <>
             <DatabaseItemsCard
+              key={`items ${version}`}
               path={path}
               cleanupKinds={report.cleanup
                 .filter(({ count }) => count > 0)
@@ -73,11 +71,13 @@ function DatabasePage({ site }: { site: SiteView }) {
                 onChange(await api<PluginReport<DatabaseReport>>('GET', path))
               }
             />
-            <DatabaseLogCard path={path} />
+            <DatabaseLogCard key={`log ${version}`} path={path} />
           </>
         )}
       >
-        {({ cleanup }) => <DatabaseCleanup cleanup={cleanup} work={work} />}
+        {({ cleanup }) => (
+          <DatabaseCleanup key={version} cleanup={cleanup} work={work} />
+        )}
       </RequiredPluginCard>
     </Page>
   )

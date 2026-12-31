@@ -1,19 +1,11 @@
-import { and, desc, eq, inArray } from 'drizzle-orm'
-import { type Context, Hono } from 'hono'
-import { streamSSE } from 'hono/streaming'
+import { desc, eq, inArray } from 'drizzle-orm'
+import { Hono } from 'hono'
 import { z } from 'zod'
 import type { SiteView } from '../shared/types.ts'
 import { recordRequests } from './activity.ts'
 import { createBackup, restoreBackup } from './backup.ts'
-import {
-  followChat,
-  forgetSession,
-  isAnyChatRunning,
-  isChatRunning,
-  startChat,
-  stopChat,
-  viewChat,
-} from './chat.ts'
+import { forgetSession, isAnyChatRunning } from './chat.ts'
+import { assertChatsIdle, chatRoutes } from './chat-routes.ts'
 import { getClaudeSettings, listModels, setModel } from './claude.ts'
 import * as connector from './connector.ts'
 import { connectorZip } from './connector-zip.ts'
@@ -30,7 +22,7 @@ import {
   saveBackupSettings,
   viewBackupSettings,
 } from './site-backup/settings.ts'
-import { siteInput } from './site-input.ts'
+import { defaultMcpUrl, siteInput } from './site-input.ts'
 import {
   assertNotRestoring,
   assertSiteFree,
@@ -75,34 +67,14 @@ app.use('/api/*', async (c, next) => {
 
 app.use('/api/sites/*', recordRequests)
 
-function findChat(c: Context) {
-  const site = findSite(c)
-  const chat = db
-    .select()
-    .from(chats)
-    .where(
-      and(
-        eq(chats.id, Number(c.req.param('chatId'))),
-        eq(chats.siteId, site.id),
-      ),
-    )
-    .get()
-  if (!chat) throw new HttpError(404, 'Conversation not found.')
-  return { site, chat }
-}
-
-function assertChatsIdle(owned: { id: number }[]) {
-  if (owned.some(({ id }) => isChatRunning(id)))
-    throw new HttpError(409, 'Claude is still working. Stop the prompt first.')
-}
-
 // Never includes the application password.
 const viewSite = (site: Site): SiteView => ({
   id: site.id,
   name: site.name,
   url: site.url,
   username: site.username,
-  mcpUrl: site.mcpUrl,
+  // So a new address of the site also changes the default.
+  mcpUrl: site.mcpUrl === defaultMcpUrl(site.url) ? null : site.mcpUrl,
   extraMcpUrl: site.extraMcpUrl,
 })
 
@@ -278,72 +250,11 @@ app.post('/api/sites/:siteId/*', async (c, next) => {
 })
 
 app.route('/api/sites/:siteId', siteRoutes)
+app.route('/api/sites/:siteId', chatRoutes)
 
 app.get('/api/sites/:siteId/tools', async (c) =>
   c.json(await withTools(findSite(c), async (tools) => [...tools.keys()])),
 )
-
-app.get('/api/sites/:siteId/chats', (c) =>
-  c.json(
-    db
-      .select({ id: chats.id, title: chats.title })
-      .from(chats)
-      .where(eq(chats.siteId, findSite(c).id))
-      .orderBy(desc(chats.id))
-      .all(),
-  ),
-)
-
-const promptText = z.string().trim().min(1, 'Write a prompt first.').max(50_000)
-
-app.post('/api/sites/:siteId/chats', async (c) => {
-  const site = findSite(c)
-  const { text } = await body(c, z.object({ text: promptText }))
-  const title = text.split('\n', 1)[0].slice(0, 80)
-  const chat = db
-    .insert(chats)
-    .values({ siteId: site.id, title })
-    .returning()
-    .get()
-  return c.json({ id: chat.id }, 201)
-})
-
-app.get('/api/sites/:siteId/chats/:chatId', (c) =>
-  c.json(viewChat(findChat(c).chat)),
-)
-
-app.delete('/api/sites/:siteId/chats/:chatId', async (c) => {
-  const { chat } = findChat(c)
-  assertChatsIdle([chat])
-  await forgetSession(chat)
-  db.delete(chats).where(eq(chats.id, chat.id)).run()
-  return c.json({})
-})
-
-app.post('/api/sites/:siteId/chats/:chatId/run', async (c) => {
-  const { site, chat } = findChat(c)
-  const { text } = await body(c, z.object({ text: promptText }))
-  startChat(chat, site, text)
-  return c.json({}, 202)
-})
-
-app.get('/api/sites/:siteId/chats/:chatId/events', (c) => {
-  const { chat } = findChat(c)
-  return streamSSE(c, async (stream) => {
-    const left = new AbortController()
-    stream.onAbort(() => left.abort())
-    await followChat(
-      chat.id,
-      (event) => stream.writeSSE({ data: JSON.stringify(event) }),
-      left.signal,
-    )
-  })
-})
-
-app.post('/api/sites/:siteId/chats/:chatId/stop', (c) => {
-  stopChat(findChat(c).chat.id)
-  return c.json({})
-})
 
 app.all('/api/*', () => {
   throw new HttpError(404, 'API address not found.')

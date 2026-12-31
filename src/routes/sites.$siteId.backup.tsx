@@ -1,5 +1,4 @@
 import { createFileRoute, getRouteApi, useRouter } from '@tanstack/react-router'
-import { useCallback } from 'react'
 import { api, useAction, useApi } from '@/api'
 import { useBackupJob } from '@/backup-job'
 import { BackupItem } from '@/components/backup-item'
@@ -37,9 +36,7 @@ function Backup() {
   const router = useRouter()
   const path = `/sites/${site.id}`
   const { result, reload } = useApi<SiteBackups>(`${path}/backups`)
-  const { job, running, start, cancel } = useBackupJob(
-    useCallback(() => reload(), [reload]),
-  )
+  const { job, running, start, cancel } = useBackupJob(reload)
   const { busy, error, run } = useAction()
   const disabled = running || busy !== null
   // The chosen compression, when its program is gone.

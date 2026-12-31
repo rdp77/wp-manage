@@ -39,7 +39,15 @@ export function ShortsmithVideoDetails({
         {video.hasPreview ? 'transcript' : 'Transcript'} ({words})
         <span className="sr-only"> of {video.title}</span>
       </Button>
-      {open && <Loaded path={path} videoId={video.videoId} onSaved={onSaved} />}
+      {open && (
+        <Loaded
+          // Loads again when the plugin has a new transcript or test result.
+          key={`${video.transcriptWords} ${video.hasPreview}`}
+          path={path}
+          videoId={video.videoId}
+          onSaved={onSaved}
+        />
+      )}
     </div>
   )
 }
@@ -53,7 +61,7 @@ function Loaded({
   videoId: string
   onSaved: () => Promise<unknown>
 }) {
-  const { result } = useApi<VideoDetails>(
+  const { result, reload } = useApi<VideoDetails>(
     withQuery(`${path}/video`, { videoId }),
   )
   if (!result)
@@ -86,7 +94,10 @@ function Loaded({
           path={path}
           videoId={videoId}
           transcript={transcript}
-          onSaved={onSaved}
+          onSaved={async () => {
+            await onSaved()
+            reload()
+          }}
         />
       ) : (
         <p className="wrap-anywhere max-h-64 overflow-y-auto whitespace-pre-wrap">

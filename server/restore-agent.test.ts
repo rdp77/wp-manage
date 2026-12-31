@@ -72,7 +72,13 @@ echo json_encode($rows);`,
   php = spawn(
     process.env.PHP_BINARY ?? 'php',
     ['-S', `127.0.0.1:${port}`, '-t', root],
-    { stdio: 'ignore' },
+    {
+      stdio: 'ignore',
+      // In a group of its own, so its workers can be stopped too.
+      detached: true,
+      // A hosting answers several requests at once too.
+      env: { ...process.env, PHP_CLI_SERVER_WORKERS: '4' },
+    },
   )
   for (let tries = 0; tries < 100; tries++) {
     if (await fetch(url).catch(() => null)) return
@@ -81,7 +87,7 @@ echo json_encode($rows);`,
   throw new Error('PHP did not start.')
 })
 after(() => {
-  php?.kill()
+  if (php?.pid) process.kill(-php.pid)
   rmSync(dir, { recursive: true, force: true })
 })
 
@@ -218,4 +224,58 @@ test('undoing during the clean-up loses no files', options, async () => {
   assert.deepEqual(await look(), BACKUP)
   await agent.finish('commit')
   assert.deepEqual(await look(), BACKUP)
+})
+
+test(
+  'a request that was cut off and its repeat do not collide',
+  options,
+  async () => {
+    const file = join(folder, 'agent.php')
+    const slow = readFileSync(file, 'utf8')
+      .replace('const WPMC_SECONDS = 0.01;', 'const WPMC_SECONDS = 8;')
+      .replace('if ( ! rename(', 'usleep( 300 ); if ( ! rename(')
+    writeFileSync(file, slow)
+    // The connection breaks, but PHP goes on.
+    await assert.rejects(
+      fetch(`${url}/wpmc-restore-test.php`, {
+        method: 'POST',
+        body: new URLSearchParams({ key: 'key', action: 'swap', cursor: '0' }),
+        signal: AbortSignal.timeout(300),
+      }),
+    )
+    await connect().finish('swap')
+    assert.deepEqual(await look(), BACKUP)
+  },
+)
+
+test('another site in the same database is left alone', options, async () => {
+  const file = join(folder, 'state.php')
+  const [guard, json] = readFileSync(file, 'utf8').split('\n')
+  const state = { ...JSON.parse(json), others: ['wp_dev_'] }
+  writeFileSync(file, `${guard}\n${JSON.stringify(state)}`)
+  // Backups of older versions hold its tables too.
+  const plan = JSON.parse(readFileSync(join(folder, 'plan.json'), 'utf8'))
+  plan.tables = ['wp_dev_options', 'wp_options']
+  writeFileSync(join(folder, 'plan.json'), JSON.stringify(plan))
+  writeFileSync(
+    join(folder, 'database.sql'),
+    `CREATE TABLE \`wp_dev_options\` (v text);
+INSERT INTO \`wp_dev_options\` VALUES ('backup');
+CREATE TABLE \`wp_options\` (v text);
+INSERT INTO \`wp_options\` VALUES ('backup');
+`,
+  )
+  await sql(
+    'DROP TABLE wpmc_new_0',
+    'DROP TABLE IF EXISTS wp_dev_options',
+    'CREATE TABLE wp_dev_options (v text)',
+    "INSERT INTO wp_dev_options VALUES ('staging')",
+  )
+  const agent = connect()
+  await agent.finish('sql')
+  await agent.finish('swap')
+  await agent.finish('commit')
+  assert.deepEqual(await look(), BACKUP)
+  assert.deepEqual(await sql('SELECT v FROM wp_dev_options'), [['staging']])
+  await sql('DROP TABLE wp_dev_options')
 })

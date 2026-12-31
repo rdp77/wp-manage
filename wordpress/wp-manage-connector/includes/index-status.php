@@ -8,25 +8,21 @@ defined( 'ABSPATH' ) || exit;
 add_action( 'rest_api_init', 'wpmc_register_index_status_routes' );
 
 function wpmc_register_index_status_routes() {
-	register_rest_route(
-		WPMC_NAMESPACE,
+	wpmc_add_route(
+		'GET',
 		'/index-status',
+		'wpmc_index_status',
 		array(
-			'methods'             => 'GET',
-			'callback'            => 'wpmc_index_status',
-			'permission_callback' => 'wpmc_can_manage_options',
-			'args'                => array(
-				'offset' => array(
-					'type'    => 'integer',
-					'minimum' => 0,
-					'default' => 0,
-				),
-				'limit'  => array(
-					'type'    => 'integer',
-					'minimum' => 1,
-					'maximum' => 10,
-					'default' => 5,
-				),
+			'offset' => array(
+				'type'    => 'integer',
+				'minimum' => 0,
+				'default' => 0,
+			),
+			'limit'  => array(
+				'type'    => 'integer',
+				'minimum' => 1,
+				'maximum' => 10,
+				'default' => 5,
 			),
 		)
 	);
@@ -72,10 +68,27 @@ function wpmc_inspect_page( $service, $property, $id ) {
 	$request = new Google\Site_Kit_Dependencies\Google\Service\SearchConsole\InspectUrlIndexRequest();
 	$request->setSiteUrl( $property );
 	$request->setInspectionUrl( $url );
-	$status = $service->urlInspection_index->inspect( $request )->getInspectionResult()->getIndexStatusResult();
+	$title = $id ? wpmc_plain_text( get_the_title( $id ) ) : get_bloginfo( 'name' );
+	try {
+		$status = $service->urlInspection_index->inspect( $request )->getInspectionResult()->getIndexStatusResult();
+	} catch ( Google\Site_Kit_Dependencies\Google\Service\Exception $error ) {
+		// A plugin can point a post to another website. Google refuses it, which must not end the check.
+		$is_elsewhere = wp_parse_url( $url, PHP_URL_HOST ) !== wp_parse_url( home_url(), PHP_URL_HOST );
+		if ( ! $is_elsewhere || ! in_array( (int) $error->getCode(), array( 400, 403 ), true ) ) {
+			throw $error;
+		}
+		return array(
+			// Not the other address: several posts can point to the same one.
+			'url'       => home_url( '/?p=' . $id ),
+			'title'     => $title,
+			'indexed'   => false,
+			'reason'    => 'Points to another website',
+			'lastCrawl' => null,
+		);
+	}
 	return array(
 		'url'       => $url,
-		'title'     => $id ? wpmc_plain_text( get_the_title( $id ) ) : get_bloginfo( 'name' ),
+		'title'     => $title,
 		'indexed'   => 'PASS' === $status->getVerdict(),
 		'reason'    => (string) $status->getCoverageState(),
 		'lastCrawl' => $status->getLastCrawlTime() ? $status->getLastCrawlTime() : null,

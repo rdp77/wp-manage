@@ -23,6 +23,7 @@ import type {
   RestoreResult,
   RunEvent,
   SiteStatus,
+  SiteView,
   Stored,
   UpdateJob,
   VulnerabilityReport,
@@ -716,7 +717,9 @@ test('a site without the connector connects, but has no updates', async () => {
 
   const created = await call('/api/sites', { ...site, appPassword: 'secret' })
   assert.equal(created.status, 201)
-  const { id } = (await created.json()) as { id: number }
+  const { id, mcpUrl } = (await created.json()) as SiteView
+  // The default one, which follows the address of the site.
+  assert.equal(mcpUrl, null)
   const status = await call(`/api/sites/${id}/status`)
   assert.equal(await status.json(), null)
   const update = await call(`/api/sites/${id}/tag-archives`, { indexed: true })

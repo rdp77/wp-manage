@@ -1,11 +1,7 @@
-import {
-  type Change,
-  errorText,
-  runChecked,
-  SiteBrokenError,
-} from './checked-change.ts'
+import { type Change, runChecked, SiteBrokenError } from './checked-change.ts'
 import * as connector from './connector.ts'
 import { prepareCoreRollback } from './core-rollback.ts'
+import { errorText } from './error-text.ts'
 import { findWorkingPages } from './health.ts'
 import {
   type Extension,

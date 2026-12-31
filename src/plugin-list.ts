@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { api, useAction } from './api'
 
 type Query = { status: string; search: string; page: number }
@@ -17,29 +17,29 @@ export function usePluginList<T>(path: string, onChange: (result: T) => void) {
   const [query, setQuery] = useState<Query>({ status: '', search: '', page: 1 })
   const { busy, error, run } = useAction()
   const latest = useRef(0)
-  const listPath = useMemo(() => withQuery(path, query), [path, query])
+  const shown = useRef(query)
+  const listPath = withQuery(path, query)
 
-  const load = useCallback(
-    async (from: string) => {
-      const request = ++latest.current
-      const result = await api<T>('GET', from)
-      // An answer that comes late must not replace a newer one.
-      if (request === latest.current) onChange(result)
-    },
-    [onChange],
-  )
+  /** Loads what is shown now, also when that changed since an action began. */
+  const reload = async () => {
+    const request = ++latest.current
+    const result = await api<T>('GET', withQuery(path, shown.current))
+    // An answer that comes late must not replace a newer one.
+    if (request === latest.current) onChange(result)
+  }
   return {
     query,
     /** Of the part that is shown, for polling. */
     listPath,
     loading: busy !== null,
     error,
-    reload: () => load(listPath),
+    reload,
     /** A new filter starts at the first page. */
     show: (change: Partial<Query>) => {
       const next = { ...query, page: 1, ...change }
+      shown.current = next
       setQuery(next)
-      run('list', () => load(withQuery(path, next)))
+      run('list', reload)
     },
   }
 }

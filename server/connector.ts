@@ -14,6 +14,7 @@ import {
   findRelease,
 } from './github-plugins.ts'
 import { HttpError } from './http.ts'
+import { isOlder } from './versions.ts'
 import {
   CONNECTOR,
   ConnectorMissingError,
@@ -43,9 +44,6 @@ export async function getStatus(
     throw error
   }
 }
-
-const isOlder = (version: string, than: string) =>
-  version.localeCompare(than, 'en', { numeric: true }) < 0
 
 /** wordpress.org does not know the connector, so this app announces its updates. */
 function withConnectorUpdate(plugin: PluginStatus): PluginStatus {
